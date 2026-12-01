@@ -1,52 +1,50 @@
-## Current task — production QA follow-up (2026-10-15)
+# Current Task Queue — Menuun Sites
 
-- [x] Squash-merge PR #17 to main: fe24e9052cda5dfdc3b8c239fcb44a7cd8fe7195.
-- [x] Confirm Static Quality 38678593699 and Supabase RLS/pgTAP 38678593706 PASS on final PR head.
-- [x] Add Production MENUUN_PUBLIC_ORIGIN=https://menuun-sites.vercel.app; verify Supabase URL and publishable-key environment values.
-- [x] Deploy merged SHA to Production: dpl_FLKMF3NwUcNg2e18ZWNMhokrGqjB READY.
-- [x] Request one password-recovery email with production redirect target (HTTP 200); do not request another.
-- [ ] Fix 270px horizontal overflow (this follow-up branch) and re-run production responsive checks after deployment.
-- [ ] Verify login with account credentials and confirm recovery email link/callback; mailbox click-through is not available in this run.
-- [ ] Authenticated owner-workspace QA: template picker, social/map links, hours editor, salon switcher, media upload persistence, QR label/URL, and CTA behavior. Do not submit a real booking.
-- [ ] Inspect Oasis card layout and Atelier image/text overlap in an authenticated/member template preview.
-- [ ] After full QA, update this checklist with results and retain production rollback deployment dpl_5cHA72s7xNuPiJjMxUiRgnLzsSRR.
+**Last updated:** 2026-12-02  
+**Active milestone:** F0 — Repository & Production Baseline  
+**Status:** IN PROGRESS
 
----
+## P0 — F0 closure (no production writes)
 
-# Tasks
+- [x] Record current main SHA and repository metadata.
+- [x] Record current Vercel production deployment and exact source SHA.
+- [x] Record current Vercel project domains.
+- [x] Retrieve current open PR inventory.
+- [x] Compare PR #35 and PR #37 against main.
+- [x] Record stale-documentation risk and create a detailed master roadmap.
+- [ ] Retrieve exact main SHA checks/workflow conclusions.
+- [ ] Inspect all open PRs #1–#37 and classify their unique diffs.
+- [ ] Inspect current source routes and map product capabilities.
+- [ ] Inspect Supabase migration ledger, live schema, RLS, grants, functions, Storage and Auth (read-only).
+- [ ] Reconcile all migrations committed in Git against the live migration ledger.
+- [ ] Run safe production browser smoke for public and owner auth-boundary routes.
+- [ ] Build feature/evidence matrix and close F0.
 
-## Active task
-**Polish and verify the public platform foundation** — IN_PROGRESS.
+## P1 — Next milestone selection (blocked on F0)
 
-### Acceptance criteria
-- [x] Next.js App Router replaces Vite as the active framework.
-- [x] Existing marketing UI remains in the new app entry.
-- [x] Arabic RTL and English LTR behavior is retained.
-- [x] Root metadata, robots and sitemap are defined.
-- [x] Owner and Atelier 09 template sources are preserved; build copies them into `public/`.
-- [x] Architecture, repository audit and session handoff are committed with the migration.
-- [x] `npm test`, `npm run typecheck` and `npm run build` passed on implementation commit `e9d97f4` (GitHub Actions run 38321925258).
-- [x] Re-run all CI checks after setting the Vercel framework preset to Next.js (run 38322300996 passed).
-- [x] Verify the `.next` output-directory override on CI run 38322471413 and Vercel preview `dpl_464sbkcgdRteY7wyJoFXjppGLu81`.
-- [x] Re-run CI after the latest account-route metadata refinement (run 38322706018 passed).
-- [x] Import full Arabic and English Menuun SVG wordmarks from Menu V3 and wire language-specific logo assets into the public header/footer/account pages.
-- [x] Reduce the public template showcase to exactly three curated options: Essential, Editorial, and Atelier.
-- [x] Add lightweight CSS entrance/hover motion and disable it for reduced-motion preferences.
-- [x] GitHub Actions run 38324828524 passed contract tests, TypeScript typecheck, Next.js production build, and static checks for commit 27155a3.
-- [x] Latest Vercel preview reached READY; HTTP 200 checks passed for root, account routes, legacy owner/template routes, robots and sitemap; both SVG assets return 200.
-- [ ] Real-browser QA confirms `/`, `/login`, `/signup`, `/owner/`, and `/templates/atelier-09/`; HTTP checks are not visual QA.
-- [ ] RTL/LTR visual QA at mobile, tablet and desktop.
-- [ ] Browser visual QA at desktop/tablet/mobile in Arabic RTL and English LTR, including keyboard focus, language toggle, FAQ, mobile menu, console/network errors and reduced-motion behavior.
+Do not begin until F0 closure report identifies the highest-priority gap:
+- [ ] Choose between F1 onboarding/product UX, F2 security/tenant authorization, F3 booking reliability, or a narrow remediation task.
+- [ ] Define acceptance criteria, data/security impact and rollback.
+- [ ] Create fresh branch from current main.
+- [ ] Add regression tests before behavior changes where feasible.
+- [ ] Run exact required quality gates and review final diff.
+- [ ] Update state, plan, tasks and handoff.
 
-## Backlog
-- [ ] Audit Supabase live migration history and reconcile branch-specific continuity records.
-- [ ] Select and implement server-side authentication with official Next.js/Supabase SSR guidance.
-- [ ] Add deterministic authorization, tenant memberships and RLS tests.
-- [ ] Design and migrate the salon scheduling data model.
-- [ ] Define public tenant routes, QR link contract, and tenant subdomain resolution (for example, `site.menuun.com`).
-- [ ] Build business workspace, template registry and publication lifecycle.
-- [ ] Add E2E, accessibility, performance and SEO quality gates.
-- [ ] Restore Refero access and create a source-backed visual reference lock before major redesign.
+## Open PR disposition queue
+
+- [ ] #37 — TypeSafe Jev routing: diverged (10 ahead / 1 behind); review exact diff, rebase decision, provider smoke evidence.
+- [ ] #35 — Social handle normalization: diverged (1 ahead / 2 behind); determine whether main already contains the behavior.
+- [ ] #5, #8, #10, #11, #12 — historical stacked drafts; inspect exact unique changes before marking superseded/closing.
+- [ ] #1–#4 — historical bootstrap/SIMT prototype work; inspect exact unique changes before archive/closure.
+- [ ] Inspect any additional open PR discovered during the next live inventory.
 
 ## Guardrails
-No production deploy, domain mutation, paid resource, auth enablement, schema migration, data migration or PR merge without explicit authorization and evidence.
+
+- No direct commits to main.
+- No blind PR merges or closures.
+- No migrations or SQL writes during F0.
+- No production deploy or custom-domain/DNS changes.
+- No paid service or plan upgrade.
+- Avoid redundant Vercel Preview deployments; team is on Hobby and a prior daily quota failure is documented.
+- Keep Menuun Sites and Menu_V3 separate.
+- Keep all status claims evidence-based using VERIFIED / INFERRED / PROPOSED / UNKNOWN / BLOCKED.
