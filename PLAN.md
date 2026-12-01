@@ -32,3 +32,14 @@
 - Keep Menuun Sites independent from Menu_V3.
 
 See the master plan for F1–F9 objectives, acceptance criteria, risks, dependencies and commercial pilot metrics.
+
+
+## F0 status correction — 2026-12-02
+
+The detailed F0 baseline addendum in `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md` supersedes earlier statements that live Supabase state had not been inspected. Migration ledger/schema/RLS/Storage review is now partially evidenced; full Auth settings, complete drift review, browser QA and feature evidence matrix remain open.
+
+PR disposition:
+- #35: rebase/port candidate for the owner social editor; main has the shared normalizer but the editor does not yet call it.
+- #37: unique Jev routing candidate, keep Draft pending rebase, overlap cleanup and live configured-provider smoke.
+- #39: docs-only PR, Static Quality passed at head `42da210ba2768eeff7ba63967215e81d4e2f69a2`.
+- Historical #1–#12 stacked PRs are not safe to merge wholesale; extract only individually verified missing test/design cases.
