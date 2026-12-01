@@ -200,3 +200,45 @@ Use the F0 addendum in `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md` as th
 - Recommended next security patch: add role-specific tests, then tighten analytics RPC and notification policy only after intended roles are confirmed; no production SQL changes during F0.
 - Auth settings remain UNKNOWN because available Supabase tools expose project/database metadata but not Auth configuration. Production browser smoke also remains unperformed.
 - No code/SQL/data/config/PR/production changes occurred during this refresh.
+
+
+---
+
+## 15. Latest execution refresh — 2026-12-02
+
+This section is the newest authoritative handoff and supersedes older counts/statuses above where they conflict.
+
+### GitHub
+- PR #39 remains OPEN and unmerged.
+- Exact PR head: d9f2a620d28c5e569c7b5f7e8f89a32ba0d6c606.
+- Exact-head workflow run 46766033337: SUCCESS. Both app-quality and inline-js-and-assets jobs passed.
+- Main remains 4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea; run 46760636437 has both Static Quality jobs SUCCESS; Vercel status SUCCESS for production deployment dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf.
+- PR #39 diff contains 10 documentation/configuration files; no application source or SQL migration files. Do not merge until the owner explicitly approves because the PR also changes vercel.json Git deployment behavior.
+
+### Production HTTP-only smoke
+Read-only Vercel fetch:
+- /: HTTP 200; HTML is lang=ar, dir=rtl; homepage content present.
+- /s/atelier-09: HTTP 200; public salon HTML present in Arabic RTL.
+- /login/: HTTP 200.
+- /owner/: anonymous response is served through matched route /login.
+- /signup/: HTTP 200; this does not prove signup is enabled.
+- These are HTTP/server-rendered evidence only, not visual or interaction tests.
+
+### Browser
+- Opera Browser Connector returned Browser not connected.
+- Mark screenshots, mobile viewport, English LTR, keyboard, console/network and authenticated interaction tests BLOCKED until browser reconnects. Do not describe HTTP fetch as browser QA.
+
+### Supabase refresh
+- Project Menuun_Site, ref kphypflbkbcvgcaupxxm, ACTIVE_HEALTHY, PostgreSQL 17.11.0.003, ap-northeast-2.
+- 15 live migration ledger entries match 15 migration files by version/name.
+- 12 public application tables, all 12 RLS-enabled.
+- Current catalog counts: 8 public functions, 10 private functions, 10 non-internal public triggers, 42 public policies, 12 Storage policies, 82 public constraints, 42 public indexes, 0 public views/materialized views.
+- The previous report's count of 12 public triggers is superseded by the fresh count of 10.
+- Notifications still have two SELECT policies; broad active-member policy remains. Analytics SECURITY DEFINER functions still use active-membership rather than owner/manager-only guard.
+- Full object-definition drift comparison and Auth settings remain UNKNOWN. No SQL writes, migrations, data reads beyond metadata/counts, or Auth/Storage changes.
+
+### Next safe actions
+1. Finish source-to-test-to-live feature evidence using GitHub main files and exact CI history.
+2. Continue read-only schema comparison only where canonical migration/source evidence can be compared reliably; do not infer drift from counts alone.
+3. Keep F0 open until Auth evidence, role decisions/tests, browser QA, and final drift review are resolved or explicitly accepted as deferred by the owner.
+4. Do not implement or deploy analytics/notification policy changes in F0. Do not merge PR #39 without explicit owner approval.
