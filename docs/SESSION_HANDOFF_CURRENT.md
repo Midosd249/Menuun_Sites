@@ -242,3 +242,11 @@ Read-only Vercel fetch:
 2. Continue read-only schema comparison only where canonical migration/source evidence can be compared reliably; do not infer drift from counts alone.
 3. Keep F0 open until Auth evidence, role decisions/tests, browser QA, and final drift review are resolved or explicitly accepted as deferred by the owner.
 4. Do not implement or deploy analytics/notification policy changes in F0. Do not merge PR #39 without explicit owner approval.
+
+
+### Additional migration/test reconciliation — 2026-12-02
+- All 15 migration SQL files were fetched from current main and compared by object name with live catalogs.
+- Exact name parity: 12/12 public application tables, 42/42 public policies, 12/12 Storage policies, 10/10 public triggers, and all 20 explicit migration-created public indexes exist. Live public index count is 42 because 22 additional indexes back primary/unique/exclusion constraints.
+- Live functions total 18 (8 public, 10 private); full signature/body/security/schema-move comparison remains open. Do not infer a function drift from name-only parsing because early functions move into private schema and later migrations replace or overload functions.
+- Remaining semantic drift comparison: all columns/defaults/generated expressions/checks/FKs/exclusion constraints, table and column grants, function bodies/SECURITY DEFINER/search_path/ACLs, trigger-to-function bindings, realtime publication membership, and Storage bucket limits/MIME settings.
+- Test audit: tenant_authorization.test.sql covers owner/manager/receptionist/inactive/outsider and cross-tenant service mutations; owner_analytics_details.test.sql only covers owner success + outsider denial; notification_payload.test.sql covers payload/trigger shape but not SELECT authorization. Analytics and notifications need explicit role-audience decisions and role-matrix tests.
