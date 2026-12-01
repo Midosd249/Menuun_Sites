@@ -34,7 +34,7 @@ Build Menuun as a professional Arabic-first, bilingual SaaS platform for appoint
 ## Active architecture references
 - Read `docs/architecture/nextjs-platform-architecture.md` before route, auth, tenant, booking, template or AI-boundary changes.
 - Read `docs/repository-audit.md` before reusing code from adjacent repositories.
-- Read `docs/SESSION_HANDOFF.md` at the start of a new chat and verify current Git/CI/Vercel state before acting.
+- Read `docs/SESSION_HANDOFF_CURRENT.md` at the start of a new chat and verify current Git/CI/Vercel/Supabase state before acting. Treat older `docs/SESSION_HANDOFF.md` entries as historical unless re-verified.
 
 ## Completion
 - Report exact files/commits, test/build results, deployment status, remaining unknowns, and next task.
