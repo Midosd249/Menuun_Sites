@@ -305,3 +305,20 @@ F0 is complete only when all of the following are evidenced:
 - PR #35 social handle normalization: https://github.com/Midosd249/Menuun_Sites/pull/35
 - Production alias: https://menuun-sites.vercel.app
 - Vercel project: https://vercel.com/midosd2s-projects/menuun-sites
+
+
+## 11. Documentation-branch deployment side effect
+
+During the documentation branch push, Vercel Git integration automatically created multiple Preview deployment records even though the change did not alter application code. One early documentation-only Preview reached READY (`dpl_2QqZn9MviGbu3cMamrV8RCCMxd1o`); it is not a production deployment and does not represent a release candidate. Eight other queued/building Preview attempts for this branch were canceled to avoid unnecessary build work:
+- `dpl_3Rqv1oeggPzMiScQKcvC7g9vjXDX`
+- `dpl_9EqXfgT9zgmuhVSRAxjcWrPfac5u`
+- `dpl_DExVDVU1s87TRwUam9LTZEkjbiYt`
+- `dpl_DegokysyPkwg5HqygNG5poFacrXg`
+- `dpl_36dvPNZ2yazMJ6fTxY5Bdt1TmQd9`
+- `dpl_B8TEvgybYP4VA9uaXxowSrC2LG6d`
+- `dpl_A1a2ooYzM1WPsZGukvwjyMHiSV95`
+- `dpl_ChvJ8UzocrWuVEwBh1NVmZ7mPaUS`
+
+To prevent repeat quota consumption, `vercel.json` now disables automatic Vercel Git deployments for `docs/*` branches, alongside the existing `feat/*`, `fix/*` and `archive/*` exclusions. This is a repository configuration change on the documentation branch only; no Vercel dashboard/project setting or production alias was changed. The final branch head did not produce a new Preview record in the follow-up check.
+
+**Operational note:** do not use Preview deployments for documentation-only branches. Keep the branch exclusion in place unless the owner explicitly requests a docs Preview.
