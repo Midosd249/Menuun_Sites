@@ -646,3 +646,23 @@ The Supabase issue check returned complete security, performance and health chec
 - No analytics/notification policy was selected on the owner's behalf.
 - No production deployment, PR merge or PR closure was performed.
 - **F0 remains IN PROGRESS.** The owner decision on analytics and notification audiences is still required before role-matrix tests can encode expected behavior. Auth settings and browser QA remain blocked by unavailable authorized evidence/browser connectivity. Full semantic migration-to-live comparison remains open.
+
+
+---
+
+## 17. PR #35 social-handle fix ported to current main — 2026-12-02
+
+A focused review of PR #35 against current main confirmed that its one-commit behavior was still absent from `app/owner/media-editor.tsx`: the live form used a local HTTPS-only normalizer, while the repository already contained the stricter platform-aware `normalizeSocialUrl` helper.
+
+A current-main-based implementation was therefore prepared in a separate branch rather than rebasing/merging the stale historical branch.
+
+- **VERIFIED:** PR #35 remains open; its branch is 1 commit ahead and 2 behind main, and its unique patch changes only `app/owner/media-editor.tsx` and `tests/owner-copy-safety.test.mjs`.
+- **VERIFIED:** current main still had the local `normalizeUrl` helper and did not use `normalizeSocialUrl` in the owner form.
+- **VERIFIED:** new PR #40, `fix: normalize owner social handles on save`, is based directly on main SHA `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`; branch `fix/social-link-handle-normalization-current-main`; current head `3fd3cfc6688babdc41272ab5777854cfedbfe7d1`.
+- **VERIFIED:** the patch updates the six form fields to use the existing platform-specific normalizer and removes the generic local helper. The existing shared helper validates official platform hosts and HTTPS-only website URLs.
+- **VERIFIED RED:** test-only commit `2ed49bafc55f824052fe83a6062204d328aae38a` failed `app-quality` in run `46769284985` (a duplicate push-triggered run `46769245762` also failed), confirming the form-contract regression before implementation.
+- **VERIFIED GREEN STATIC:** on implementation head `3fd3cfc6688babdc41272ab5777854cfedbfe7d1`, `app-quality` and `inline-js-and-assets` completed SUCCESS in runs `46769457232` and `46769450393`.
+- **IN PROGRESS:** Browser QA run `46769457336` is still installing the Playwright browser. No final browser conclusion is claimed.
+- **BOUNDARY:** PR #40 remains Draft and unmerged pending the Browser QA result and review. No Preview or Production deployment, database change, Auth/Storage change, or Vercel dashboard change was performed.
+- **DISPOSITION:** keep PR #35 open until PR #40 is approved/merged; then close #35 as superseded with a cross-reference. Do not merge both copies.
+
