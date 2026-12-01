@@ -374,3 +374,82 @@ To prevent repeat quota consumption, `vercel.json` now disables automatic Vercel
 - PR #39 is open and its branch is 12 commits ahead, 0 behind main; mergeability was reported true on the latest PR metadata read.
 
 **F0 status:** IN PROGRESS. Repository, main CI, Vercel source mapping and read-only Supabase migration/schema baseline are now evidenced. Full open-PR diff disposition, intended role/privacy decisions, complete Auth inspection, product journey matrix and fresh production browser QA remain outstanding.
+
+
+---
+
+# F0 Evidence Addendum — 2026-12-02 (authoritative correction)
+
+This addendum supersedes contradictory earlier paragraphs in this report. The initial assessment text above was written before the live Supabase read-only inspection and before the latest PR inventory/diff review. Use this addendum as the current evidence record.
+
+## A. Supabase live baseline — VERIFIED
+
+- Connected project: `Menuun_Site`, project ref `kphypflbkbcvgcaupxxm`, status `ACTIVE_HEALTHY`.
+- PostgreSQL: 17.11.0.003; region `ap-northeast-2`.
+- Live migration ledger: 15 versions; current `main` has 15 migration files. Version/name pairs match exactly from `20261012181200_salon_foundation` to `20261016042937_structured_notification_payload`.
+- 12 application tables in `public` have RLS enabled; `storage.objects` has RLS enabled.
+- Read-only row counts: 1 salon, 1 salon membership, 6 services, 3 barbers, 8 appointments, 11 media assets, 1 site-settings row, 22 notifications. No row contents or personal data were read. Treat these as potentially meaningful business data, not disposable fixtures.
+- Buckets: `salon-media` private (100 MiB, images/video); `salon-public-media` public (10 MiB, images); `salon-public-video` public (100 MiB, video/image).
+- 54 policies returned across public and storage; no public policy with command `ALL` found.
+- Notification privacy review: multiple permissive SELECT policies exist on `public.notifications`. One permits recipient/manager access; another permits any active salon member to read all notifications for the salon. PostgreSQL permissive policies combine with OR semantics. Confirm intended visibility before changing anything.
+- Analytics authorization review: `public.get_salon_analytics_details`, `public.get_salon_revenue_stats_base`, and `public.get_salon_revenue_stats` are SECURITY DEFINER and executable by `authenticated`. They check authenticated active salon membership but do not enforce owner/manager role within the function. Staff/receptionist access to financial analytics is therefore a policy question requiring role-specific tests. This is a potential authorization overbreadth, not a confirmed exploit.
+- Supabase advisor findings: leaked-password protection disabled; three authenticated-executable SECURITY DEFINER analytics functions; multiple permissive notification SELECT policies; 18 unused-index informational findings. Do not upgrade the plan or attempt to enable unavailable Free-plan features without a separate owner decision.
+- Full Auth settings, data classification, complete grants/triggers/schema drift, cron/realtime behavior and backup/restore remain UNKNOWN.
+- No SQL writes, migrations, Auth/Storage changes or data mutations were performed.
+
+## B. GitHub and CI evidence — VERIFIED
+
+- Main remains `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`.
+- Main Actions run `46760636437`: `app-quality` and `inline-js-and-assets` both SUCCESS; combined commit status SUCCESS.
+- Vercel status for main: SUCCESS, production deployment `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf`, source SHA matches main.
+- Documentation PR #39 current head is `42da210ba2768eeff7ba63967215e81d4e2f69a2`. Both jobs passed in run `46762297938` and also in `46762285814`. No successful Vercel status is required for this docs branch; `vercel.json` excludes `docs/*` from Git deployments. PR #39 remains open; it has not been merged.
+- PR #39 diff contains documentation/continuity/roadmap updates plus the `docs/*` Vercel Git-deployment exclusion. No app code, SQL, migration, database or production alias changes are included.
+- PR #39's branch has 13 commits ahead and 0 behind main at the last compare. No merge performed.
+
+## C. Open PR inventory and disposition
+
+The latest open PR search and direct PR metadata reads returned these open PRs: #1, #2, #3, #5, #8, #10, #11, #12, #35, #37 and #39. PR #36 and #38 are merged (AI assistant and homepage alignment). PR #4 did not appear in the latest open inventory; verify its closed/merged state before any archive action.
+
+| PR | Current base / head | Main comparison | Evidence-based disposition |
+|---|---|---:|---|
+| #1 Bootstrap engineering foundation | main / `a9b7a552` | 11 ahead / 19 behind; 11 files | **SUPERSEDED / HISTORICAL.** Main already has the operating contracts, docs and quality workflow. Do not merge its old base. |
+| #2 SIMT barber prototype | stacked on old #1 / `442d049f` | 100 ahead / 19 behind; 41 files | **PROTOTYPE / SUPERSEDED AS PRODUCT IMPLEMENTATION.** Preserve only useful design/media provenance; current Next.js salon product is materially different and has data-backed public pages. |
+| #3 SIMT visual polish | stacked on #2 / `48a332df` | 106 ahead / 19 behind; 6 unique files in its branch diff summary | **PROTOTYPE / DESIGN REFERENCE.** Do not merge the old React prototype wholesale. Any isolated design insight must be reimplemented against current components and re-tested. |
+| #5 Next.js migration | stacked on historical foundation / `242f41a1` | 131 ahead / 19 behind; broad legacy diff | **SUPERSEDED.** Current main is already Next.js 15 and production is built from main. |
+| #8 Supabase SSR auth foundation | stacked on #5 / `5495b90b` | 156 ahead / 19 behind | **SUPERSEDED AS A STACKED PR.** Current main already has Supabase browser/server clients, middleware, verified claims, callback/signout routes and private-route fail-closed behavior. Do not merge the old stack; review any missing edge cases directly on main if evidence finds them. |
+| #10 tenant RLS integration tests | stacked on #8 / `ac6cd7a3` | 228 ahead / 19 behind | **HISTORICAL TEST SOURCE; NOT MERGEABLE AS-IS.** Main has current Supabase migrations and test suites; individual SQL tests may still offer useful cases. Compare each test case against current tests before selectively porting. |
+| #11 data-driven salon template + QR | stacked on #10 / `d769259b` | 248 ahead / 19 behind | **SUPERSEDED AS A STACKED PR.** Current main contains the public salon route, data-backed service/team/hours/media, saved templates, QR sharing and booking RPC integration. Do not merge old stack. |
+| #12 QR + WhatsApp booking | stacked on #11 / `3da1ca66` | 251 ahead / 19 behind | **SUPERSEDED AS A STACKED PR.** Current main has QR sharing and WhatsApp actions. Do not merge old stack. |
+| #35 social handle normalization | main / `c59884d1` | 1 ahead / 2 behind; 2 files | **RELEVANT UNIQUE FIX — REBASE/PORT CANDIDATE.** Main has `normalizeSocialUrl` and unit tests, but `app/owner/media-editor.tsx` still calls its generic HTTPS-only `normalizeUrl` for all six fields. PR #35 switches the form to the existing platform-aware helper and updates the owner-workspace contract test. This addresses a real remaining save-path mismatch. Rebase/port onto latest main and inspect exact final diff; do not merge the stale branch as-is. |
+| #37 TypeSafe Jev provider routing | main / `85938008` | 10 ahead / 1 behind; 5 files | **UNIQUE FEATURE — REVIEW/REBASE CANDIDATE, NOT READY TO MERGE.** Adds Jev Choice-based selection among configured providers, validates returned IDs, preserves provider fallback and the shared 11-second budget. Existing head CI jobs and browser check passed on 2026-10-27; Vercel Preview status was SUCCESS. However a live end-to-end assistant request using actual configured credentials was explicitly not verified. It also contains a narrower Instagram normalization change in `media-editor.tsx`, overlapping the intent of #35; resolve that overlap against the shared `normalizeSocialUrl` helper during rebase. Keep Draft until real provider smoke is completed and the diff is revalidated. |
+| #39 baseline and roadmap | main / `42da210b` | 13 ahead / 0 behind; 10 files | **DOCUMENTATION PR — OPEN, CHECKS GREEN.** Contains current continuity docs, detailed roadmap and docs-branch Vercel deployment exclusion. Awaiting review/merge; no production deployment intended. |
+
+Important: GitHub compare counts for stacked historical PRs include ancestor commits and are not a count of independently authored feature commits. The disposition above is a decision aid, not permission to close PRs. No PR was merged or closed during this assessment.
+
+## D. Current product capability map — source-level, not full E2E proof
+
+| Capability | Main source evidence | What is not yet proven |
+|---|---|---|
+| Marketing site | PR #38 merged; homepage code and metadata on main | Current browser visual QA across devices/locales |
+| Public salon page | `app/s/[slug]/page.tsx`; active + published slug lookup; data-backed services, team, hours, media, locale, social links | Full customer journey on production for every template |
+| Templates | Current page supports saved `atelier`, `oasis`, `rose` variants; owner TemplatePicker | Complete editor parity and visual QA of every variant |
+| Owner workspace | `app/owner/page.tsx`; owner/manager memberships, salon selector, services, team, appointments, hours, settings, media editor, template picker, QR card | Authenticated production browser journey and permission matrix for every role |
+| Public booking | `app/s/[slug]/booking-form.tsx`; `get_public_booking_slots` and `request_salon_appointment` RPCs | Production double-booking race/concurrency, time-zone boundaries, cancellation/reschedule lifecycle, end-to-end notifications |
+| QR / WhatsApp | Current QR share components and WhatsApp links | Real device scan and live salon contact verification |
+| Public AI assistant | PR #36 merged; `app/api/public-salon-assistant/route.ts`; server-side providers, grounded fallback | Actual provider credentials/latency/cost and production per-instance rate-limit behavior |
+| Analytics | Owner workspace and SECURITY DEFINER analytics RPCs | Intended role access, financial data exposure, reconciliation against source data |
+| Auth | Supabase SSR clients, middleware, verified claims, callback/signout | Full Auth settings, email delivery, recovery click-through, MFA, signup lifecycle |
+| Media | Owner editor and Supabase Storage buckets | Upload/replace/delete lifecycle and asset privacy on real production accounts |
+| Subscription/payment | No verified complete billing lifecycle | Do not claim online payment gateway or automated subscription billing |
+
+## E. Remaining F0 tasks — no writes
+
+1. Complete the Auth settings inspection and confirm the identity of the salon/data owner without reading customer PII.
+2. Resolve the intended analytics/notification role matrix; add role-specific tests before proposing any SQL change.
+3. Finish complete schema/grants/triggers/functions/Storage policy drift review; migration-ledger equality alone is not full drift proof.
+4. Perform safe production browser smoke for public homepage, public salon page, login and anonymous owner redirect. Browser connector was unavailable in this session; do not claim browser QA.
+5. Build a feature/evidence matrix with source, tests, CI, preview and production references.
+6. Verify PR #4's current state and inspect any newly opened PRs.
+7. Update the handoff and task queue; close F0 only when every exit criterion is evidenced.
+
+**F0 remains IN PROGRESS.** Do not start feature implementation, run migrations, mutate records, change Auth/Storage settings, merge/close PRs, or trigger deployment as part of this diagnostic stage.
