@@ -505,3 +505,77 @@ Important: GitHub compare counts for stacked historical PRs include ancestor com
 4. A final source/test/CI/Preview/Production feature matrix and F0 exit review remain outstanding.
 
 **F0 remains IN PROGRESS.** No code, migration, data, Auth/Storage configuration, PR state, production alias or production deployment was changed by this refresh.
+
+
+---
+
+## 2026-12-02 execution refresh — exact-head CI, production HTTP smoke and object inventory
+
+This addendum supersedes earlier counts/statuses in this report where they conflict. It is based on a second read-only pass after the original F0 assessment.
+
+### GitHub and PR #39
+
+- **VERIFIED:** PR #39 remains OPEN, not merged, base main, head branch docs/f0-baseline-and-master-roadmap, exact head d9f2a620d28c5e569c7b5f7e8f89a32ba0d6c606.
+- **VERIFIED:** PR #39 changed files are exactly: AGENTS.md, PLAN.md, PROJECT_STATE.md, README.md, SESSION_PROTOCOL.md, TASKS.md, docs/SESSION_HANDOFF_CURRENT.md, this report, docs/roadmap/MASTER_EXECUTION_PLAN.md, and vercel.json.
+- **VERIFIED:** workflow run 46766033337 completed SUCCESS on the exact PR head. Both jobs passed: app-quality (platform contract tests, TypeScript typecheck and Next.js production build) and inline-js-and-assets (inline JavaScript/local asset checks).
+- **VERIFIED:** main SHA remains 4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea; run 46760636437 has both app-quality and inline-js-and-assets SUCCESS. The Vercel status on main is SUCCESS for production deployment dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf.
+- **VERIFIED:** PR #39 has not been merged or closed. The docs branch has no current Vercel deployment requirement. Existing docs-branch deployment records include canceled builds and one older READY Preview; the current project deployment snapshot reports the latest deployment CANCELED. Do not create a replacement Preview for documentation-only changes.
+
+### Fresh production HTTP smoke (not browser QA)
+
+Read-only Vercel URL fetches returned:
+
+| Route | HTTP / matched route | Evidence | Limit |
+|---|---|---|---|
+| / | 200 | Arabic document language and RTL direction; homepage content rendered; product previews explicitly labeled illustrative | No visual viewport, interaction, console or accessibility browser test |
+| /s/atelier-09 | 200 | Arabic RTL public salon page HTML rendered with public service/team/gallery/hours/contact sections | No booking submission, data ownership verification or interaction test |
+| /login/ | 200 | Login route HTML rendered in Arabic RTL | No credential submission or session lifecycle test |
+| /owner/ | 200 response, matched route /login | Anonymous request was routed to login; this is positive boundary evidence | Does not prove authenticated owner workspace works |
+| /signup/ | 200 | Signup route HTML rendered | No signup submitted; do not infer public signup is enabled |
+
+**BLOCKED:** the Opera browser connector is not connected. No screenshot, viewport, keyboard, console, network-interaction, English LTR or mobile visual QA was performed. HTTP fetch is not a substitute for browser QA.
+
+### Fresh Supabase metadata inventory
+
+Project identity re-confirmed as Menuun_Site, ref kphypflbkbcvgcaupxxm, ACTIVE_HEALTHY, PostgreSQL 17.11.0.003, region ap-northeast-2.
+
+- **VERIFIED:** live migration ledger contains 15 versions, matching the 15 migration files previously enumerated on main by version/name. This is migration-ledger parity only, not a full object-definition diff.
+- **VERIFIED:** 12 public application tables; RLS enabled on all 12.
+- **VERIFIED:** catalog aggregate counts: 8 public functions + 10 private functions; 10 non-internal public triggers; 42 public policies; 12 Storage policies; 82 public constraints; 42 public indexes; zero public views/materialized views.
+- **VERIFIED:** public application table names: appointment_events, appointments, barber_services, barbers, business_hours, media_assets, notifications, salon_members, salons, services, site_revisions, site_settings.
+- **VERIFIED:** the two notification SELECT policies remain notifications_read_recipient_or_manager and notifications_read_salon_members; the latter is broad for active salon members and PostgreSQL permissive-policy OR semantics apply.
+- **VERIFIED:** appointment overlap exclusion constraint appointments_no_active_overlap exists. Other appointment constraints include tenant-scoped FKs, status/source/payment checks and customer input length checks.
+- **VERIFIED:** Storage policies are scoped across the private/public salon media buckets and public-video bucket; 12 policies are currently catalogued. Bucket visibility is documented in the preceding Supabase section.
+- **CORRECTION:** an earlier narrative described 12 public triggers. The fresh catalog query counts 10 non-internal triggers in schema public. The earlier count is not retained as current evidence.
+- **CORRECTION:** an earlier narrative counted 18 functions across public/private, which is consistent with the fresh split of 8 public + 10 private.
+- **UNKNOWN:** complete migration-to-catalog reconciliation of every column/default/check/index/policy/grant/function body/trigger definition is still not complete. The connector's table inventory was reviewed, but a full canonical dump comparison was not produced.
+- **UNKNOWN:** Auth settings remain unavailable via the connected Supabase connector. No Auth, Storage, SQL, migration or data mutation was performed.
+
+### F0 feature evidence matrix (current production surface)
+
+| Capability / journey | Current evidence | Status | Not established |
+|---|---|---|---|
+| Marketing homepage | Production HTTP 200; Arabic RTL HTML; merged PR #38 documented homepage scope | VERIFIED — HTTP only | Visual QA, mobile, EN LTR, interactions |
+| Public salon page | Production HTTP 200 at /s/atelier-09; rendered RTL page sections | VERIFIED — HTTP only | Data classification/owner approval, interactive behavior |
+| Login route | Production HTTP 200 | VERIFIED — route only | Credential sign-in, verification, recovery delivery |
+| Anonymous owner boundary | /owner/ request matched /login | VERIFIED — anonymous routing only | Authenticated workspace behavior and role matrix |
+| Signup route | Production HTTP 200 | VERIFIED — route only | Whether signup is enabled or completes safely |
+| Availability and appointment request | Migration/RPC definitions and existing prior test descriptions are recorded in the earlier baseline | PARTIALLY VERIFIED | Current production slot query, request submission, concurrency, notification end-to-end |
+| Owner analytics | Live SECURITY DEFINER definitions and grants were inspected; authorization role mismatch recorded | REVIEW REQUIRED | Role matrix runtime tests |
+| Notifications | Live policies and trigger metadata inspected; broad SELECT policy recorded | REVIEW REQUIRED | Intended audience and payload sensitivity decision |
+| AI assistant | PR #36 merged description documents server-side provider adapters and grounded fallback | VERIFIED — merged source scope only | Current live provider credential health and end-to-end assistant request |
+| Media upload/publish | Schema, RLS and Storage metadata present | PARTIALLY VERIFIED | Authenticated upload/publish interaction and persistence |
+| Arabic/English parity | Current production HTML observed Arabic RTL | PARTIALLY VERIFIED | English LTR visual and functional QA |
+| Responsive/accessibility | Repository has test scripts and prior PR descriptions | UNKNOWN in this refresh | Fresh production viewport, keyboard, focus, screen-reader and reduced-motion evidence |
+
+### Current F0 blockers and exit decision
+
+F0 remains **IN PROGRESS**. Do not claim F0 closure because:
+
+1. **BLOCKED:** Auth configuration evidence requires an authorized dashboard review/export; connector does not expose it.
+2. **BLOCKED:** real browser smoke requires reconnecting Opera Browser Connector or another authorized browser.
+3. **OPEN:** intended audience for analytics and notifications must be confirmed before role-matrix tests and any security migration are finalized. The conservative proposal is owner/manager-only for analytics and recipient/manager-scoped notifications, but this is not an owner-approved product decision.
+4. **OPEN:** full schema/object drift comparison remains incomplete despite the expanded catalog inventory.
+5. **OPEN:** final disposition of historical PRs requires exact diff/unique-commit review; do not mass-close or merge.
+
+No code, SQL, data, Auth/Storage setting, PR state, Vercel project setting, domain or Production deployment was changed in this refresh.
