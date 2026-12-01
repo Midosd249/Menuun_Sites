@@ -159,3 +159,24 @@ Vercel Git integration initially generated multiple Preview deployment records f
 - Main SHA `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`: both Static Quality jobs SUCCESS in run `46760636437`; combined status SUCCESS; Vercel status SUCCESS for production deployment `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf`.
 - PR #39 current head `84b2395726aebfd015c6d3884e7cc646e01b8425`: both Static Quality jobs succeeded in runs `46761433035` and `46761439203`.
 - Current PR #39 remains open; no merge performed.
+
+
+## 12. Current verified Supabase + PR disposition update (2026-12-02)
+
+Use the F0 addendum in `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md` as the authoritative current record. It supersedes the older Supabase UNKNOWN statements and the previous incomplete PR disposition in this handoff.
+
+- Supabase project `Menuun_Site` (`kphypflbkbcvgcaupxxm`) is ACTIVE_HEALTHY; PostgreSQL 17.11.0.003, ap-northeast-2.
+- All 15 live migration ledger entries match the 15 migration files in main. All 12 public app tables and `storage.objects` have RLS enabled.
+- Existing data counts: 1 salon, 1 membership, 6 services, 3 barbers, 8 appointments, 11 media assets, 1 site settings, 22 notifications. Do not assume this is disposable or read row-level PII.
+- Notification SELECT policy is broader than recipient-only; analytics SECURITY DEFINER RPCs check active membership but not owner/manager role. Treat both as role/privacy review items, not confirmed exploits.
+- Full Auth settings and complete schema/grant/trigger drift remain UNKNOWN. No SQL writes, migrations, Auth/Storage changes or data mutations were performed.
+- Open PRs currently identified: #1, #2, #3, #5, #8, #10, #11, #12, #35, #37, #39. PR #35 is a relevant owner social-handle fix candidate; #37 is a unique Jev routing candidate requiring rebase and live provider smoke; #1–#12 are historical stacked branches and must not be merged wholesale; #39 is the documentation PR.
+- Main SHA remains `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`; run `46760636437` checks passed; production Vercel deployment `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf` matches main.
+- Documentation PR #39 head `42da210ba2768eeff7ba63967215e81d4e2f69a2`; checks passed in run `46762297938`; PR remains open and unmerged.
+- Browser QA was not completed because the connected browser session was unavailable. Do not claim current visual/browser QA.
+
+### Next exact actions
+1. Complete read-only Auth configuration inspection and role matrix review.
+2. Build feature-to-source/test/CI/production evidence matrix.
+3. Run production browser smoke only when browser connection is available; do not trigger a Vercel deployment.
+4. Finalize F0 closure report; only then select F1/F2/F3 work based on evidence.
