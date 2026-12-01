@@ -453,3 +453,13 @@ Important: GitHub compare counts for stacked historical PRs include ancestor com
 7. Update the handoff and task queue; close F0 only when every exit criterion is evidenced.
 
 **F0 remains IN PROGRESS.** Do not start feature implementation, run migrations, mutate records, change Auth/Storage settings, merge/close PRs, or trigger deployment as part of this diagnostic stage.
+
+
+## F. Additional read-only database metadata — VERIFIED 2026-12-02
+
+- Installed PostgreSQL extensions returned: `btree_gist`, `pg_stat_statements`, `pgcrypto`, `plpgsql`, `supabase_vault`, `uuid-ossp`.
+- 12 public-schema triggers were returned across appointments, barbers, business_hours, notifications, salons, services and site_settings. Appointment triggers include update guard, lifecycle notification and appointment-event recording; updated_at triggers are present for the expected mutable entities.
+- Public grants show anonymous SELECT is limited to the public-facing data tables returned (salons, services, barbers, barber_services, business_hours, media_assets); authenticated access is granted according to the table-level grant listing and remains subject to RLS. Service-role grants are broad as expected for the privileged server role. This is a grant inventory, not a proof that every policy predicate is correct.
+- No Supabase development branches or Edge Functions were returned.
+- Attempt to query `cron.job` returned relation-not-found; this means the expected pg_cron catalog was not available at that path, not proof that no external scheduled jobs exist. Cron/scheduled-job state remains UNKNOWN.
+- Full Auth project settings are not exposed by the available read-only project/database tools and remain UNKNOWN.
