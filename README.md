@@ -39,7 +39,9 @@ Menuun is an Arabic-first, bilingual SaaS platform for salons, barbershops and o
 - `AGENTS.md` — operating and engineering contract
 - `PROJECT_STATE.md` — current verified state and blockers
 - `PLAN.md` / `TASKS.md` — active milestone and acceptance criteria
-- `SESSION_PROTOCOL.md` / `docs/SESSION_HANDOFF.md` — how to resume in a new conversation
+- `SESSION_PROTOCOL.md` / `docs/SESSION_HANDOFF_CURRENT.md` — how to resume in a new conversation
+- `docs/roadmap/MASTER_EXECUTION_PLAN.md` — detailed F0–F9 product and engineering roadmap
+- `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md` — latest dated repository/production baseline
 - `docs/architecture/nextjs-platform-architecture.md` — route, tenant, auth, booking, template and AI boundary decisions
 - `docs/repository-audit.md` — review of the target and adjacent repositories
 - `docs/roadmap/public-platform-foundation.md` — phased delivery plan
