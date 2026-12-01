@@ -1,0 +1,138 @@
+# Menuun Sites — Current Session Handoff
+
+**Last updated:** 2026-12-02  
+**Repository:** `Midosd249/Menuun_Sites`  
+**Current verified main:** `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`  
+**Current working branch for documentation:** `docs/f0-baseline-and-master-roadmap`  
+**Active phase:** F0 — Repository & Production Baseline (IN PROGRESS)
+
+This file is the entry point for every new ChatGPT conversation working on Menuun Sites. It is not permission to perform production, database or account changes. Always re-fetch current state before acting.
+
+## 1. Read first
+
+Read these files in order:
+1. `AGENTS.md`
+2. `docs/SESSION_HANDOFF_CURRENT.md` (this file)
+3. `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md`
+4. `docs/roadmap/MASTER_EXECUTION_PLAN.md`
+5. `PROJECT_STATE.md`
+6. `PLAN.md`
+7. `TASKS.md`
+8. `SESSION_PROTOCOL.md`
+9. `docs/architecture/nextjs-platform-architecture.md`
+10. `docs/ops/ci-policy.md`
+11. Relevant source, tests, SQL migrations and latest PR diffs for the requested task.
+
+If the current repository has changed since this handoff, the current GitHub main branch and latest direct tool evidence override this document.
+
+## 2. Product identity and repository boundaries
+
+- Product: Menuun Sites.
+- Purpose: Arabic-first, bilingual digital presence and appointment platform for salons, barbershops and other appointment-led service businesses.
+- Repository: `Midosd249/Menuun_Sites`.
+- Production project: Vercel `menuun-sites`.
+- Current production alias recorded by Vercel: `https://menuun-sites.vercel.app`.
+- Separate repository: `Midosd249/Menu_V3`. Never merge the codebases or share databases directly.
+- Use Menu_V3 as a read-only engineering reference only when the specific pattern is relevant.
+- AI Agent Foundation is a process/security reference, not automatically a runtime dependency.
+
+## 3. Last known verified baseline
+
+### GitHub
+- Default branch: `main`.
+- Main SHA: `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`.
+- Last main commit date from GitHub: 2026-11-05 03:39:37 UTC.
+- PR #38 merged: homepage aligned to actual owner/public salon product.
+- PR #36 merged: bilingual public salon AI assistant.
+- PR #37 open draft: TypeSafe Jev routing; branch diverged from main (10 ahead / 1 behind).
+- PR #35 open: owner social handle normalization; branch diverged from main (1 ahead / 2 behind).
+- PRs #1–#12 include older stacked/historical work. Do not merge or close them blindly.
+- GitHub reported main branch protection disabled at last inspection.
+
+### Stack
+- Next.js 15.5.x, React 19, TypeScript 5.8.x.
+- Supabase JS 2.117.3 and Supabase SSR 0.12.7.
+- Playwright 1.55.x.
+- Current scripts: `npm test`, `npm run typecheck`, `npm run build`, `npm run test:e2e`.
+
+### Vercel
+- Team: `midosd2s-projects`, plan reported as Hobby.
+- Project ID: `prj_Dk7gCGFFPQhxK45qFA0R1njT6a1S`.
+- Latest production deployment: `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf`, READY.
+- Deployment SHA matches main: `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`.
+- Production alias: `menuun-sites.vercel.app`.
+- Only this Vercel default domain was returned by the project domain list; custom Menuun domains are not verified.
+- Deployment metadata returned `framework: null`; investigate only after reading current project settings/config evidence.
+- A previous README note records a daily deployment quota HTTP 402. Avoid unnecessary Preview deployments.
+
+### Supabase
+- Migration files exist in Git.
+- Live migration ledger, schema, RLS, grants, Storage and Auth state were NOT inspected in the latest baseline.
+- Do not apply SQL or migrations until F0.5 read-only reconciliation is completed and a separate change is approved.
+
+## 4. Immediate task
+
+Continue F0, not feature implementation:
+1. Retrieve exact GitHub check suite / workflow runs for main SHA.
+2. Connect to the correct Supabase project and perform read-only migration/schema/RLS/Storage/Auth inspection.
+3. Inspect all open PR diffs and classify each as complete, unique, superseded, risky or blocked.
+4. Map current product journeys to source, tests, CI and production evidence.
+5. Run production browser smoke only if safe and available; do not create a new Vercel deployment solely for this.
+6. Update the F0 report and project state with exact evidence.
+7. Close F0 only when all exit criteria in the master plan are satisfied.
+
+## 5. Hard constraints
+
+- No direct commits to main.
+- Fresh task branch from latest main for each task.
+- Squash merges only.
+- No PR merge or closure without exact diff review and explicit disposition.
+- No production deploy, Vercel settings change, DNS/domain change, Supabase migration, SQL write, Auth/Storage change, destructive action or paid-resource creation without explicit approval.
+- No secrets in chat, docs, commits, test output or logs.
+- Do not claim a feature is live based on a branch PR description alone.
+- Do not treat a migration file as proof of an applied migration.
+- Do not treat HTTP 200 as proof of an end-to-end workflow.
+- Do not claim AI can book/manage appointments unless the implementation and tests prove it.
+- Respect Vercel Hobby quotas; group work to minimize deployment count.
+- Do not require OpenCode. Use the connected GitHub and other authorized tools directly when available.
+
+## 6. Evidence language
+
+Use exactly these labels:
+- `VERIFIED`
+- `INFERRED`
+- `PROPOSED`
+- `UNKNOWN`
+- `BLOCKED`
+
+Every important status claim must be tied to one of:
+- GitHub source / commit / PR / diff.
+- Test output.
+- Exact CI run and SHA.
+- Vercel deployment record and SHA.
+- Read-only Supabase output.
+- Browser evidence with route, viewport and result.
+
+## 7. New-chat instruction prompt
+
+Copy the prompt below into a new conversation:
+
+> Continue the existing Menuun Sites project. Repository: `Midosd249/Menuun_Sites`. Do not confuse it with `Menu_V3`; they are separate applications.
+>
+> First read `AGENTS.md`, `docs/SESSION_HANDOFF_CURRENT.md`, `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md`, `docs/roadmap/MASTER_EXECUTION_PLAN.md`, `PROJECT_STATE.md`, `PLAN.md`, `TASKS.md`, and `SESSION_PROTOCOL.md`.
+>
+> Then re-fetch current GitHub main SHA, open PRs and diffs, exact CI checks, Vercel deployment/domain state, and read-only Supabase state. Never trust old chat memory or stale docs over live repository evidence. Label findings `VERIFIED`, `INFERRED`, `PROPOSED`, `UNKNOWN`, or `BLOCKED`.
+>
+> The active phase is F0 (Repository & Production Baseline), not a new feature sprint. The latest known main SHA is `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`; recheck it before acting. Latest known Vercel production deployment `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf` was READY for that exact SHA, with alias `menuun-sites.vercel.app`. Live Supabase migration/schema/RLS/Auth/Storage state remains UNKNOWN.
+>
+> Do not merge/close PRs, deploy, change domains/settings, apply SQL/migrations, mutate production data, create paid resources, or expose secrets without explicit approval. Do not require OpenCode. Continue with connected GitHub/Supabase/Vercel tools if available, complete all safe read-only work, update the durable docs, and report exact evidence and next action.
+
+## 8. Update discipline
+
+After every meaningful task:
+- Update this handoff.
+- Update `PROJECT_STATE.md`, `PLAN.md` and `TASKS.md`.
+- Update the F0 report or create a dated milestone report.
+- Record commit SHA, PR number, workflow IDs, deployment IDs and database migration status.
+- Clearly state what was not done.
+- Keep previous reports as historical evidence; do not rewrite history.
