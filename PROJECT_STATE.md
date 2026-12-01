@@ -75,3 +75,18 @@ The current F0 baseline report addendum is authoritative for Supabase and PR dis
 - PR #39 current head `42da210ba2768eeff7ba63967215e81d4e2f69a2`, both Static Quality jobs passed in run `46762297938`.
 - Browser QA remains UNKNOWN because browser connector was unavailable.
 - No production/database writes, migrations, setting changes, merges or PR closures were performed.
+
+
+## Latest execution state — 2026-12-02
+
+- PR #39 remains OPEN and unmerged; current head before this task-queue update was d9f2a620d28c5e569c7b5f7e8f89a32ba0d6c606. Re-fetch the final PR head after all documentation commits.
+- Exact PR-head workflow run 46766033337 passed both app-quality and inline-js-and-assets. Main run 46760636437 passed both jobs; production Vercel status is SUCCESS for deployment dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf at main SHA 4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea.
+- Production HTTP-only checks returned 200 for homepage, public salon page, login and signup. Anonymous /owner/ resolved to /login. These are HTTP route checks, not visual/browser or authenticated workflow tests.
+- Opera browser connector is currently disconnected; visual/mobile/keyboard/console/English LTR QA is BLOCKED.
+- Fresh Supabase catalog counts: 12 public app tables with RLS, 8 public + 10 private functions, 10 non-internal public triggers, 42 public policies, 12 Storage policies, 82 public constraints, 42 public indexes and 0 public views/materialized views. 15 migration ledger entries match 15 migration files by version/name.
+- The earlier report's public trigger count of 12 is superseded by the fresh count of 10.
+- Analytics SECURITY DEFINER role scope and broad notifications SELECT policy remain review items. Do not change live SQL without role decisions, tests, drift reconciliation and explicit approval.
+- Full Auth configuration and exhaustive migration-to-object drift comparison remain UNKNOWN/OPEN. F0 remains IN PROGRESS.
+- No application code, SQL, data, Auth/Storage settings, domain, production deployment, merge or PR closure was changed.
+
+See docs/SESSION_HANDOFF_CURRENT.md and docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md for the full evidence and exact remaining gates.
