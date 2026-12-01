@@ -250,3 +250,9 @@ Read-only Vercel fetch:
 - Live functions total 18 (8 public, 10 private); full signature/body/security/schema-move comparison remains open. Do not infer a function drift from name-only parsing because early functions move into private schema and later migrations replace or overload functions.
 - Remaining semantic drift comparison: all columns/defaults/generated expressions/checks/FKs/exclusion constraints, table and column grants, function bodies/SECURITY DEFINER/search_path/ACLs, trigger-to-function bindings, realtime publication membership, and Storage bucket limits/MIME settings.
 - Test audit: tenant_authorization.test.sql covers owner/manager/receptionist/inactive/outsider and cross-tenant service mutations; owner_analytics_details.test.sql only covers owner success + outsider denial; notification_payload.test.sql covers payload/trigger shape but not SELECT authorization. Analytics and notifications need explicit role-audience decisions and role-matrix tests.
+
+
+### Column-name comparison refresh — 2026-12-02
+- Parsed all public CREATE TABLE blocks and subsequent ALTER TABLE ADD COLUMN statements across the 15 migrations and compared them with live information_schema.columns.
+- Exact name parity: 145/145 expected public application column names across 12 tables; no missing/extra names detected.
+- Types, nullability, defaults, generated expressions, constraints and grants still require semantic comparison; do not claim full schema drift closure.
