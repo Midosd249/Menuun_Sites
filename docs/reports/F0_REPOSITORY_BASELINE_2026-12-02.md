@@ -579,3 +579,23 @@ F0 remains **IN PROGRESS**. Do not claim F0 closure because:
 5. **OPEN:** final disposition of historical PRs requires exact diff/unique-commit review; do not mass-close or merge.
 
 No code, SQL, data, Auth/Storage setting, PR state, Vercel project setting, domain or Production deployment was changed in this refresh.
+
+
+### Migration-to-catalog name reconciliation — additional read-only comparison
+
+All 15 migration SQL files were fetched from the current main branch and compared by object name against live PostgreSQL catalogs. This is stronger than ledger parity but is still not a byte-for-byte or semantic definition diff.
+
+- **VERIFIED:** all 12 application tables declared by the migration sequence exist in live public schema; no extra public application table names were found.
+- **VERIFIED:** all 42 final public policy names inferred from the migration sequence match the 42 live public policies exactly.
+- **VERIFIED:** all 12 final Storage policy names inferred from the migration sequence match the 12 live Storage policies exactly.
+- **VERIFIED:** all 10 non-internal public trigger names inferred from migrations match the 10 live public triggers exactly.
+- **VERIFIED:** all 20 explicit public index names found in migration SQL exist in live public indexes. Live catalog contains 42 indexes total; the additional 22 are constraint-backed indexes (primary/unique/exclusion), not unexplained missing/extra explicit migration indexes.
+- **VERIFIED:** live public/private function inventory totals 18 (8 public, 10 private). Function identity/signature and schema moves require further semantic comparison; a naive name-only parser is not authoritative because early functions are moved from public to private and later replaced/overloaded. Do not interpret the initial parser's name-only discrepancy as proven drift.
+- **UNKNOWN:** exact column/default/generated expression/check/FK/exclusion definitions, grant and column-grant semantics, function bodies/security attributes/search paths, trigger function bindings, publication membership and bucket configuration still need complete migration-to-live semantic comparison.
+
+### Role-matrix test audit
+
+- `supabase/tests/tenant_authorization.test.sql` covers owner, manager, receptionist, inactive membership, outsider and cross-tenant service mutation boundaries. It does not test analytics RPC access for those roles.
+- `supabase/tests/owner_analytics_details.test.sql` currently creates an owner and outsider only; owner analytics calls are allowed and outsider analytics call is denied. It does not create manager/receptionist/staff memberships or assert role denial.
+- `supabase/tests/notification_payload.test.sql` validates notification payload normalization and trigger behavior, not notification SELECT authorization by role.
+- Therefore the role-scope findings remain real gaps in current test coverage. The notification and analytics audience must be decided before writing the role matrix and SQL patch.
