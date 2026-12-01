@@ -69,3 +69,17 @@ Do not begin until F0 closure report identifies the highest-priority gap:
 - #37: keep Draft; rebase/review Jev routing and resolve overlapping social-normalization change; live configured-provider smoke remains outstanding.
 - #39: documentation PR; both Static Quality jobs passed for head `42da210ba2768eeff7ba63967215e81d4e2f69a2`; no merge yet.
 - #1–#12: historical stacked/prototype branches; no wholesale merge or blind close.
+
+
+## 2026-12-02 — latest F0 verification
+
+- [x] Confirm PR #39 exact-head Static Quality checks both SUCCESS: 46764695176 and 46764689703.
+- [x] Confirm PR #4 remains open on obsolete prototype base; exclude from current product merge path.
+- [x] Refresh Supabase security/performance/health advisors.
+- [x] Inspect live analytics SECURITY DEFINER function definitions and notification SELECT policies.
+- [x] Confirm owner workspace loads only owner/manager memberships.
+- [ ] Confirm Auth settings through authorized dashboard review (not exposed by current connected read-only tools).
+- [ ] Add role-matrix tests for analytics and notification access before any policy/function changes.
+- [ ] Complete exhaustive schema/policy/grant/function/trigger drift review.
+- [ ] Complete production browser smoke when browser connection is available.
+- [ ] Produce final feature evidence matrix and F0 exit decision.
