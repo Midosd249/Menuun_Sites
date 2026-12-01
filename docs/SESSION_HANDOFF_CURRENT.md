@@ -180,3 +180,10 @@ Use the F0 addendum in `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md` as th
 2. Build feature-to-source/test/CI/production evidence matrix.
 3. Run production browser smoke only when browser connection is available; do not trigger a Vercel deployment.
 4. Finalize F0 closure report; only then select F1/F2/F3 work based on evidence.
+
+
+### 13. Additional Supabase metadata — 2026-12-02
+- Installed extensions: btree_gist, pg_stat_statements, pgcrypto, plpgsql, supabase_vault, uuid-ossp.
+- Twelve public triggers found, including appointment update guard, lifecycle notification, appointment event recording, and updated_at triggers.
+- Public grants inventory was read; public-facing anon SELECT grants are on salons/services/barbers/barber_services/business_hours/media_assets. RLS still governs row access.
+- No Supabase branches or Edge Functions returned. Cron metadata remains UNKNOWN (cron.job relation not present); full Auth settings remain UNKNOWN.
