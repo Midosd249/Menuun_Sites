@@ -83,3 +83,23 @@ Do not begin until F0 closure report identifies the highest-priority gap:
 - [ ] Complete exhaustive schema/policy/grant/function/trigger drift review.
 - [ ] Complete production browser smoke when browser connection is available.
 - [ ] Produce final feature evidence matrix and F0 exit decision.
+
+
+## Latest execution refresh — 2026-12-02
+
+- [x] Verify PR #39 exact head d9f2a620d28c5e569c7b5f7e8f89a32ba0d6c606 and exact-head CI run 46766033337 (both jobs SUCCESS).
+- [x] Refresh main CI run 46760636437 (both Static Quality jobs SUCCESS) and Vercel production status/source SHA.
+- [x] Run production HTTP-only checks for /, /s/atelier-09, /login/, /owner/ and /signup/; see the F0 feature evidence matrix in the baseline report.
+- [x] Refresh read-only Supabase catalog inventory: 12 public tables/RLS, 18 functions split 8 public + 10 private, 10 public triggers, 42 public policies, 12 Storage policies, 82 constraints and 42 indexes.
+- [x] Correct previous public-trigger count in the report from 12 to 10 based on fresh pg_catalog evidence.
+- [ ] Full migration-to-live-object definition comparison (columns, defaults, constraints, indexes, policies, grants, function bodies and trigger definitions).
+- [ ] Authorized Auth settings evidence; connected Supabase tools do not expose it.
+- [ ] Owner decision on intended analytics and notification role audiences; no production policy change until confirmed.
+- [ ] Browser visual/interaction QA; Opera connector currently reports Browser not connected.
+- [ ] Final review of every historical PR's unique commits/diff and disposition; no mass merge/closure.
+- [ ] F0 exit review only after the above are complete or explicitly deferred by owner.
+
+### Latest PR #39 disposition
+- OPEN / unmerged; exact head and CI evidence recorded above.
+- Diff is docs/config only (10 files), including vercel.json docs-branch deployment suppression.
+- No docs Preview is required; latest Vercel deployment snapshot for docs branch is CANCELED. Do not create a new Preview.
