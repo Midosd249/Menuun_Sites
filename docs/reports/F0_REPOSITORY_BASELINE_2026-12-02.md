@@ -608,3 +608,41 @@ A follow-up parser compared all public CREATE TABLE blocks and subsequent ALTER 
 - **VERIFIED:** 145 live columns across 12 public application tables.
 - **VERIFIED:** all 145 expected column names are present; no missing or extra public application column names were detected by the migration parser.
 - **LIMIT:** this comparison checks names and table membership only. Exact data types, nullability, defaults, generated expressions, collation, identity behavior and constraint definitions still require semantic comparison. It does not establish absence of manual drift in other schemas.
+
+
+---
+
+## 16. Read-only Supabase authorization and linter refresh — 2026-12-02
+
+This addendum records a fresh connected Supabase catalog/linter read after the previous F0 report. It supersedes only the matching current findings; it does not close F0.
+
+### Fresh project and migration state
+- **VERIFIED:** project `Menuun_Site`, ref `kphypflbkbcvgcaupxxm`, is `ACTIVE_HEALTHY`; PostgreSQL `17.11.0.003`, region `ap-northeast-2`.
+- **VERIFIED:** live migration ledger still contains the same 15 versions/names previously reconciled with the 15 migration files.
+- **VERIFIED:** the connected table catalog returned all 12 public application tables with RLS enabled. This read was metadata-only; no business/customer row values were selected.
+- **LIMIT:** the verbose table-list response included row-estimate fields that conflicted with earlier count evidence. Do not use those estimates to claim that business data is absent or disposable. Preserve the prior warning that business data exists and must be treated as potentially meaningful.
+
+### Fresh linter results
+The Supabase issue check returned complete security, performance and health check coverage. Findings:
+- **VERIFIED:** three authenticated-executable SECURITY DEFINER RPCs are flagged: `public.get_salon_analytics_details(uuid,date,date)`, `public.get_salon_revenue_stats_base(uuid,date,date)`, and `public.get_salon_revenue_stats(uuid,date,date)`.
+- **VERIFIED:** `public.notifications` has two permissive authenticated SELECT policies; the linter identifies the multiple-permissive-policy condition.
+- **VERIFIED:** 18 unused-index informational findings were returned. This is not sufficient evidence to drop indexes; retain them unless workload evidence and a separate review justify removal.
+- **OWNER DECISION PRESERVED:** the leaked-password-protection warning appeared again in the linter output. The owner previously marked this limitation CLOSED because the feature is unavailable on the current Supabase Free plan. Do not reopen it, recommend an upgrade, or treat it as a new task unless the owner explicitly revisits that decision.
+- No health issue was returned by the current complete check set.
+
+### Authorization definition evidence
+- **VERIFIED:** `private.is_salon_member(uuid)` is SECURITY DEFINER, uses an empty search_path, requires a non-null `auth.uid()`, and checks for an active membership without restricting the role.
+- **VERIFIED:** `private.is_salon_manager(uuid)` is SECURITY DEFINER, uses an empty search_path, requires a non-null `auth.uid()`, and restricts active membership to `owner` or `manager`.
+- **VERIFIED:** each of the three public analytics RPCs is SECURITY DEFINER, has an empty search_path, is executable by `authenticated` and `service_role`, and directly checks `auth.uid()` plus `private.is_salon_member(p_salon_id)`. The inspected function definitions do not use `private.is_salon_manager`.
+- **VERIFIED:** the live notification policies are:
+  - `notifications_read_recipient_or_manager`: `user_id = auth.uid() OR private.is_salon_manager(salon_id)`.
+  - `notifications_read_salon_members`: `private.is_salon_member(salon_id)`.
+  Both are PERMISSIVE for authenticated SELECT. PostgreSQL OR-combination means the second policy broadens effective visibility to every active salon member, regardless of recipient.
+- **INFERRED / DECISION REQUIRED:** the mismatch between owner workspace's owner/manager analytics surface and the RPC's all-active-member gate is a potential role-boundary inconsistency. Whether receptionists should see any or all financial/operational analytics must be decided by the owner before a security migration.
+- **INFERRED / DECISION REQUIRED:** notification audience cannot be safely narrowed solely from policy names. Confirm whether all team members should see shared appointment notifications, or whether only direct recipients plus managers should read them. The trigger's recipient selection and notification content should be considered together.
+
+### Security and change boundary
+- No SQL, migration, policy, function, grant, data, Auth or Storage changes were made.
+- No analytics/notification policy was selected on the owner's behalf.
+- No production deployment, PR merge or PR closure was performed.
+- **F0 remains IN PROGRESS.** The owner decision on analytics and notification audiences is still required before role-matrix tests can encode expected behavior. Auth settings and browser QA remain blocked by unavailable authorized evidence/browser connectivity. Full semantic migration-to-live comparison remains open.
