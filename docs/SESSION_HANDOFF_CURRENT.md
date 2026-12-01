@@ -136,3 +136,8 @@ After every meaningful task:
 - Record commit SHA, PR number, workflow IDs, deployment IDs and database migration status.
 - Clearly state what was not done.
 - Keep previous reports as historical evidence; do not rewrite history.
+
+
+## 9. Documentation-only Vercel deployment note
+
+Vercel Git integration initially generated multiple Preview deployment records for the documentation branch. One early docs Preview reached READY (`dpl_2QqZn9MviGbu3cMamrV8RCCMxd1o`); eight queued/building records were canceled. The branch's `vercel.json` now includes `"docs/*": false` under `git.deploymentEnabled` to prevent future docs-branch Preview builds. No Production deployment or project dashboard setting was changed. Avoid creating docs Preview deployments.
