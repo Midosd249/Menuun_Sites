@@ -464,3 +464,22 @@ Before coding any new feature:
 7. In parallel, retrieve exact GitHub checks for current main and inspect the complete diffs of all open PRs.
 
 Only after F0 closure should the next implementation milestone be selected.
+
+
+## 10. Security findings to resolve before F0 closure / implementation selection
+
+The 2026-12-02 live review confirmed two authorization-scope mismatches that must be handled deliberately, not patched blindly:
+
+1. **Analytics RPC role boundary:** Owner workspace filters memberships to `owner` and `manager`, but the three SECURITY DEFINER analytics RPCs authorize any active salon member. Existing tests cover owner and outsider only. Next: define role matrix, add owner/manager/receptionist/staff/outsider tests, then propose a reviewed migration that enforces the agreed boundary.
+2. **Notification SELECT boundary:** the recipient-or-manager policy overlaps with an all-active-members policy. PostgreSQL OR semantics mean the latter grants every active salon member visibility of salon notifications. Next: confirm intended audience and notification payload sensitivity, add role tests, then narrow the policy if owner/manager-only is intended.
+
+Do not apply either database change in F0. Existing business data is present and production SQL changes require a reviewed migration, isolated test evidence, live drift reconciliation and explicit release approval.
+
+## 11. Current F0 blockers
+
+- Supabase Auth settings are not exposed by the current connected read-only tools; obtain authorized dashboard evidence without changing settings.
+- Production browser smoke is pending browser connectivity.
+- Complete object-level schema/policy/grant/function/trigger drift comparison is pending.
+- Final feature evidence matrix and F0 exit review are pending.
+
+PR #39's latest exact-head Static Quality runs `46764695176` and `46764689703` both succeeded. It remains open and unmerged; do not assume CI success alone authorizes merge or production deployment.
