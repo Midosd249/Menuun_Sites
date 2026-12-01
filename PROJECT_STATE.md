@@ -58,3 +58,20 @@ The older October entries below remain as historical evidence. Their branch name
 
 ---
 
+
+
+## F0 evidence update — 2026-12-02
+
+The current F0 baseline report addendum is authoritative for Supabase and PR disposition.
+
+- Supabase project `Menuun_Site` / `kphypflbkbcvgcaupxxm`: ACTIVE_HEALTHY; PostgreSQL 17.11.0.003; ap-northeast-2.
+- Live migration ledger: 15 versions matching all 15 main migration files.
+- RLS enabled on all 12 public app tables and `storage.objects`.
+- Existing business data is present: 1 salon, 1 membership, 6 services, 3 barbers, 8 appointments, 11 media assets, 1 settings row and 22 notifications. Treat as potentially meaningful data.
+- Review items: notification SELECT policy allows all active salon members to read salon notifications; three authenticated SECURITY DEFINER analytics RPCs check membership but do not impose manager-only role. No exploit confirmed; role policy and regression tests required.
+- Full Auth settings and complete object/grant/trigger drift remain UNKNOWN.
+- Main checks run `46760636437`: both Static Quality jobs SUCCESS. Vercel production deployment `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf` matches main SHA.
+- Open PR inventory: #1, #2, #3, #5, #8, #10, #11, #12, #35, #37, #39. PR #35 and #37 are unique candidates needing rebase/review; historical #1–#12 stacks must not be merged wholesale; #39 is documentation-only and still open.
+- PR #39 current head `42da210ba2768eeff7ba63967215e81d4e2f69a2`, both Static Quality jobs passed in run `46762297938`.
+- Browser QA remains UNKNOWN because browser connector was unavailable.
+- No production/database writes, migrations, setting changes, merges or PR closures were performed.
