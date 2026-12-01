@@ -90,3 +90,13 @@ The current F0 baseline report addendum is authoritative for Supabase and PR dis
 - No application code, SQL, data, Auth/Storage settings, domain, production deployment, merge or PR closure was changed.
 
 See docs/SESSION_HANDOFF_CURRENT.md and docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md for the full evidence and exact remaining gates.
+
+
+## Fresh read-only audit — 2026-12-02
+
+- Supabase issue checks are complete for security, performance and health. Three authenticated-executable SECURITY DEFINER analytics RPCs, two permissive notifications SELECT policies, and 18 unused-index informational findings were returned.
+- The analytics RPCs explicitly use active-membership authorization, not the owner/manager helper. Notification policies combine permissively with OR semantics, so the active-member policy broadens access beyond direct recipients/managers.
+- Analytics and notification audience decisions remain **BLOCKED / OWNER DECISION REQUIRED**. No database changes were made.
+- The leaked-password-protection warning reappeared but remains **CLOSED BY OWNER** due to the current Free-plan limitation; do not reopen or recommend upgrade.
+- PR #39 remains OPEN/unmerged at head `fc513c24fd0aaf1cf655c2e1c5d64045e9364d1c`; exact-head run `46767844626` SUCCESS. Do not merge without explicit approval because it includes Vercel Git deployment behavior.
+- F0 remains IN PROGRESS. Full semantic drift, Auth settings, browser QA and historical PR disposition remain unresolved.
