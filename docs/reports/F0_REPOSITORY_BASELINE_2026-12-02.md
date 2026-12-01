@@ -463,3 +463,45 @@ Important: GitHub compare counts for stacked historical PRs include ancestor com
 - No Supabase development branches or Edge Functions were returned.
 - Attempt to query `cron.job` returned relation-not-found; this means the expected pg_cron catalog was not available at that path, not proof that no external scheduled jobs exist. Cron/scheduled-job state remains UNKNOWN.
 - Full Auth project settings are not exposed by the available read-only project/database tools and remain UNKNOWN.
+
+
+## G. Final F0 verification refresh — 2026-12-02
+
+### GitHub checks — VERIFIED
+- Documentation PR #39 remains OPEN and mergeable; current head `d9dda7f16c3fb216d1e0c889ec4c78a66f4415cc`, base `main` at `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`.
+- Both Static Quality workflow runs for the exact PR head completed SUCCESS: `46764695176` and `46764689703`.
+- Main SHA remains unchanged. Main production status remains the previously verified Vercel deployment; no new Production deployment was triggered.
+- PR #39 has 20 commits, 10 changed files, 1,338 additions and 194 deletions. No merge has been performed.
+- Current open PR inventory now includes #1, #2, #3, #4, #5, #8, #10, #11, #12, #35, #37 and #39. PR #4 is confirmed OPEN and based on obsolete `analysis/grok-workspace-review`, not `main`; it is an isolated SIMT prototype branch and is not suitable for merging into the current product.
+- PR #35 remains OPEN, one commit ahead and two commits behind its recorded base; it is a narrowly scoped candidate to port after current-main refresh. Its change is valid in intent: owner editor currently uses generic HTTPS-only normalization while the shared platform-aware helper already exists.
+- PR #37 remains OPEN and Draft, ten commits ahead and one behind its recorded base. It includes Jev Choice routing and a small social-editor overlap. Its description records successful Static Quality, local Browser QA and a Vercel Preview for its head, but the actual live provider-key assistant request is explicitly unverified. Rebase and re-review before any merge decision.
+- Historical stacked PRs #1–#12 (excluding separately assessed #4) must not be merged wholesale. Their current base branches are historical and comparisons include stacked commits.
+
+### Supabase advisor refresh — VERIFIED
+- Security advisor findings (observed 2026-12-01): `auth_leaked_password_protection` warning and three authenticated-executable SECURITY DEFINER analytics functions. No health advisor findings were returned.
+- Performance advisor findings: 18 unused-index informational findings and one multiple-permissive-policy warning on `public.notifications`.
+- Do not remove indexes based only on unused-index advisories; low traffic and recently created databases can produce zero-use counters. Reassess after meaningful production workload.
+- The Leaked Password Protection finding is an Auth configuration warning. The connected Supabase tools do not expose the project's Auth settings or a supported way to change this setting. It remains UNKNOWN whether this plan tier supports enabling it. No upgrade or setting change is recommended or performed.
+
+### Confirmed analytics authorization overbreadth — VERIFIED
+- The current owner workspace source filters salon memberships to roles `owner` and `manager` before loading the workspace.
+- The three SECURITY DEFINER analytics functions currently check only `auth.uid() IS NOT NULL AND private.is_salon_member(p_salon_id)`; they do not enforce `private.is_salon_manager(p_salon_id)`.
+- The live definitions are owned by `postgres`, have empty search_path, reject unauthenticated/non-member callers and validate date range. They still allow any active salon member who can invoke the RPC to receive detailed financial/operational analytics. This is a confirmed mismatch with the Owner/Manager-only workspace boundary, not proof of cross-tenant access.
+- Existing SQL regression test `supabase/tests/owner_analytics_details.test.sql` tests owner success and outsider denial only; it does not test receptionist/staff denial.
+- Recommended remediation for a later controlled security patch: add role-specific tests (owner allowed, manager allowed, receptionist denied, staff denied, outsider denied) then change the authorization guard in all three functions to the manager/owner predicate, generate a reviewed migration, test against an isolated local/test database, reconcile live migration state, and only then request a separately approved production migration. Do not apply SQL during F0.
+
+### Confirmed notification policy overbreadth — VERIFIED
+- Live policies on `public.notifications` include:
+  - `notifications_read_recipient_or_manager`: recipient OR salon manager.
+  - `notifications_read_salon_members`: any active salon member.
+- PostgreSQL permissive policies combine with OR semantics; the second policy makes the recipient/manager restriction ineffective for any active member.
+- The current owner workspace reads notifications by `salon_id`; its main route only loads owner/manager roles. This reduces exposure through the current UI but does not remove direct API/RLS access by other authenticated active members.
+- Recommended remediation: first decide whether notifications are intended for owner/manager only or a wider set of roles; then add SQL tests for each role and payload fields. If owner/manager only is intended, remove or narrow the broad policy in a reviewed migration. No policy was changed during F0.
+
+### Remaining F0 blockers
+1. Supabase Auth configuration remains unavailable through the connected read-only tool surface; obtain settings evidence through an authorized dashboard review or owner-provided export. Do not change settings.
+2. Production browser smoke was not performed in this session; no connected browser session was available.
+3. Full object-level schema/grant/policy/function/trigger comparison against migration history is not yet complete. The findings above are targeted evidence, not an exhaustive drift proof.
+4. A final source/test/CI/Preview/Production feature matrix and F0 exit review remain outstanding.
+
+**F0 remains IN PROGRESS.** No code, migration, data, Auth/Storage configuration, PR state, production alias or production deployment was changed by this refresh.
