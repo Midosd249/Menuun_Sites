@@ -25,12 +25,15 @@
 
 ## Current unknowns / blockers
 
-- **UNKNOWN:** live Supabase migration ledger, schema, RLS, grants, functions, Storage and Auth settings.
-- **UNKNOWN:** exact GitHub checks on current main SHA.
+- **VERIFIED:** live Supabase migration ledger contains 15 versions matching the 15 files in main; 12 public application tables have RLS enabled and storage.objects has RLS enabled.
+- **VERIFIED:** database contains existing salon/business data (1 salon, 8 appointments, 22 notifications among counted tables); do not treat it as disposable.
+- **REVIEW REQUIRED:** active salon members can read all salon notifications under a permissive policy; analytics SECURITY DEFINER RPCs enforce active membership but not manager-only role.
+- **UNKNOWN:** full Auth settings, complete schema/grant/trigger drift, and data classification.
+- **VERIFIED:** main SHA Static Quality checks and Vercel status are SUCCESS (run 46760636437; deployment dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf).
 - **UNKNOWN:** full current production browser QA and authenticated owner journey.
 - **UNKNOWN:** whether every old open PR has unique work not yet represented in main.
 - **UNKNOWN:** current live Vercel framework metadata is null in deployment response; investigate before changing project settings.
-- **BLOCKED:** database changes until read-only migration/schema reconciliation is completed.
+- **BLOCKED:** database changes until notification/analytics role decisions, complete Auth/schema review and backup/restore readiness are resolved.
 
 ## Product and technical boundary
 

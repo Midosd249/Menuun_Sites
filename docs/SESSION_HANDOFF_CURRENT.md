@@ -141,3 +141,21 @@ After every meaningful task:
 ## 9. Documentation-only Vercel deployment note
 
 Vercel Git integration initially generated multiple Preview deployment records for the documentation branch. One early docs Preview reached READY (`dpl_2QqZn9MviGbu3cMamrV8RCCMxd1o`); eight queued/building records were canceled. The branch's `vercel.json` now includes `"docs/*": false` under `git.deploymentEnabled` to prevent future docs-branch Preview builds. No Production deployment or project dashboard setting was changed. Avoid creating docs Preview deployments.
+
+
+## 10. Supabase read-only evidence added 2026-12-02
+
+- Project: `Menuun_Site`, ref `kphypflbkbcvgcaupxxm`, `ACTIVE_HEALTHY`, PostgreSQL 17.11.0.003, region `ap-northeast-2`.
+- Live migration ledger has 15 versions and matches the 15 migration files currently on main.
+- 12 public application tables have RLS enabled; `storage.objects` also has RLS enabled.
+- Storage buckets: `salon-media` is private; `salon-public-media` and `salon-public-video` are public.
+- Database is not empty: read-only counts include 1 salon, 1 membership, 6 services, 3 barbers, 8 appointments, 11 media assets, 1 site-settings row and 22 notifications. No row contents or customer PII were read.
+- Review required: all active salon members can read all salon notifications under a permissive SELECT policy; financial analytics SECURITY DEFINER RPCs check active membership but not manager-only role. This is a role/privacy policy decision requiring review and tests, not a confirmed exploit.
+- Supabase linter warnings: leaked-password protection disabled; three authenticated-executable SECURITY DEFINER analytics functions; multiple permissive notifications SELECT policies; 18 unused-index informational findings.
+- Auth settings are not fully inspected. No SQL writes, migrations, Auth/Storage setting changes or data mutations were performed.
+
+## 11. Current GitHub checks
+
+- Main SHA `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`: both Static Quality jobs SUCCESS in run `46760636437`; combined status SUCCESS; Vercel status SUCCESS for production deployment `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf`.
+- PR #39 current head `84b2395726aebfd015c6d3884e7cc646e01b8425`: both Static Quality jobs succeeded in runs `46761433035` and `46761439203`.
+- Current PR #39 remains open; no merge performed.

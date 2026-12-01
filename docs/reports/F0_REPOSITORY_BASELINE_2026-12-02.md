@@ -212,30 +212,64 @@ The repository contains a sequence of SQL migrations under `supabase/migrations/
 
 The migration filenames and SQL content in Git prove only that migration files are committed to the repository.
 
-### 5.2 What is not proven
+### 5.2 Live read-only baseline — VERIFIED 2026-12-02
 
-This assessment did not connect to Supabase or inspect the live database. Therefore all of the following remain **UNKNOWN**:
-- Which migration versions have actually been applied in the active production project.
-- Whether the production schema matches current main.
-- Whether RLS is enabled and correctly enforced for every tenant-owned table.
-- Whether all policies and grants match the committed SQL.
-- Whether the `salon-media` bucket exists and is private.
-- Whether Storage object policies are correct.
-- Whether current Auth settings, redirect URLs, email delivery and recovery are configured as expected.
-- Whether scheduled jobs, notification delivery, or Realtime subscriptions work in production.
-- Whether existing records can be safely migrated or rolled back.
+The connected Supabase project was identified as `Menuun_Site`, ref `kphypflbkbcvgcaupxxm`, and returned `ACTIVE_HEALTHY`. PostgreSQL is 17.11.0.003 in `ap-northeast-2`.
 
-**Hard stop:** no migration, SQL write, schema change, Auth configuration change, Storage policy change, or data mutation until a read-only database baseline and migration reconciliation are completed.
+**Migration reconciliation:**
+- Live migration ledger contains 15 versions.
+- Current main contains 15 migration files under `supabase/migrations/`.
+- The 15 versions and names match exactly, from `20261012181200_salon_foundation` through `20261016042937_structured_notification_payload`.
+- This verifies the migration ledger matches the migration files currently listed in main. It does not prove every object in the database is free of manual drift.
 
-### 5.3 Required database audit in a later F0 subtask
+**Schema and tenant data:**
+- 12 application tables were returned in the `public` schema; all 12 have RLS enabled.
+- `storage.objects` has RLS enabled.
+- Read-only counts show the database is not empty: 1 salon, 1 salon membership, 6 services, 3 barbers, 8 appointments, 11 media assets, 1 site-settings row and 22 notifications. Counts were queried only; no customer names, phone numbers, message bodies or other row contents were read.
+- Do not treat this data as disposable test data. Confirm ownership and business purpose before any destructive or schema operation.
 
-1. Identify the exact Supabase project linked to the Vercel production environment without revealing secret values.
-2. Read the migration ledger and compare it with every committed migration in timestamp order.
-3. Inspect schema objects, RLS enablement, policies, grants, functions, triggers, extensions and Storage buckets.
-4. Compare the live state against current main's SQL and tests.
-5. Produce a drift report with exact object-level differences.
-6. Only then propose migrations with preconditions, backup/restore plan, forward plan, rollback/compensation and verification queries.
-7. Obtain explicit owner approval before any write.
+**Storage:**
+- `salon-media`: private bucket; 100 MiB limit; image and video MIME types allowed.
+- `salon-public-media`: public bucket; 10 MiB limit; image MIME types allowed.
+- `salon-public-video`: public bucket; 100 MiB limit; video and image MIME types allowed.
+- Storage policies are present for member/manager access. The public video bucket has an anonymous/authenticated SELECT policy scoped to that bucket, consistent with public media delivery. Confirm that only intentionally public assets are placed there.
+
+**RLS and policy review:**
+- 54 policies were returned across `public` and `storage`; no public-schema policy using command `ALL` was found.
+- All 12 application tables have RLS enabled.
+- The Supabase linter reports multiple permissive SELECT policies on `public.notifications`. Two SELECT policies combine with OR semantics: one permits recipient/manager reads and another permits any active salon member to read all notifications for that salon. This may be intentional for team-wide operations, but it is broader than recipient-only visibility and requires an explicit product/privacy decision.
+- The private membership helper checks `auth.uid()` and active membership. The manager helper additionally restricts roles to `owner` and `manager`.
+
+**Security-definer analytics RPCs:**
+- `public.get_salon_analytics_details`, `public.get_salon_revenue_stats_base` and `public.get_salon_revenue_stats` are SECURITY DEFINER functions and executable by `authenticated`.
+- All three functions check that the caller is authenticated and is an active salon member; their search path is empty.
+- They do not use the manager-only helper. Consequently, any active salon member role can call the revenue/analytics RPCs unless a separate server-side restriction prevents it. The current database function itself does not impose an owner/manager-only check.
+- Existing pgTAP coverage verifies a non-member is rejected, but the inspected tests do not establish that receptionist/staff members are denied analytics. Confirm the intended role matrix before treating this as a confirmed defect. Track it as a high-priority authorization review, not as a proven exploit.
+
+**Supabase issues/advisors returned:**
+- Security warning: leaked-password protection is disabled.
+- Security warning: three authenticated-executable SECURITY DEFINER analytics functions (reviewed above; membership guard exists, role scope remains open).
+- Performance warning: multiple permissive notifications SELECT policies.
+- 18 unused-index informational findings; do not drop indexes solely from this signal, especially with low table usage.
+- Security, performance and health issue checks all reported `complete`.
+- No Supabase Edge Functions were listed.
+
+### 5.3 Still UNKNOWN
+
+- Full Auth configuration: Site URL, redirect allowlist, email provider/delivery, recovery templates, rate limits, MFA and signup settings.
+- Whether the single salon and associated rows are owner test data, pilot data or customer data.
+- Whether every live object, grant, trigger, function and policy matches the full intended source contract; migration-ledger equality is not a complete schema diff.
+- Whether scheduled jobs, notification delivery, realtime behavior, booking concurrency and real email delivery work end-to-end.
+- Whether backups and restore are configured and tested.
+
+### 5.4 Required follow-up
+
+1. Review the role policy for financial analytics and notifications. Add role-specific regression tests before any proposed SQL change.
+2. Confirm the data owner and classification of the existing salon/appointment records.
+3. Complete Auth configuration inspection without changing settings.
+4. Inspect all grants, functions, triggers, cron jobs and Storage object metadata/policies against migrations and tests.
+5. Obtain explicit approval and a tested backup/restore path before any database write.
+6. Do not apply any migration as part of F0.
 
 ## 6. CI and quality baseline
 
@@ -287,8 +321,8 @@ F0 is complete only when all of the following are evidenced:
 - [x] Main/PR divergence inspected for PR #35 and #37.
 - [x] Current Vercel project and production deployment matched to main SHA.
 - [x] Current Vercel project domain list retrieved.
-- [ ] Exact GitHub checks for current main SHA recorded.
-- [ ] Read-only Supabase migration/schema/RLS/Storage/Auth baseline completed.
+- [x] Exact GitHub checks for current main SHA recorded (Static Quality jobs and Vercel status succeeded).
+- [x] Read-only Supabase migration ledger, public schema/RLS, Storage buckets/policies and key security warnings inspected; Auth settings remain partly UNKNOWN.
 - [ ] All open PRs #1–#37 classified by exact diff and commit ancestry.
 - [ ] Current production browser smoke and responsive evidence recorded.
 - [ ] Product feature matrix mapped to source, tests, CI, Preview and Production evidence.
@@ -322,3 +356,21 @@ During the documentation branch push, Vercel Git integration automatically creat
 To prevent repeat quota consumption, `vercel.json` now disables automatic Vercel Git deployments for `docs/*` branches, alongside the existing `feat/*`, `fix/*` and `archive/*` exclusions. This is a repository configuration change on the documentation branch only; no Vercel dashboard/project setting or production alias was changed. The final branch head did not produce a new Preview record in the follow-up check.
 
 **Operational note:** do not use Preview deployments for documentation-only branches. Keep the branch exclusion in place unless the owner explicitly requests a docs Preview.
+
+
+## 12. GitHub check evidence and updated F0 status
+
+**Current main SHA:** `4d80f9e56cd865a692a984e9f3bf3b8d1e8a54ea`.
+- Static Quality `app-quality`: SUCCESS.
+- Static Quality `inline-js-and-assets`: SUCCESS.
+- Latest run: `46760636437`, completed 2026-12-01 UTC.
+- Earlier main run: `41962975839`, both jobs SUCCESS.
+- Combined commit status: SUCCESS.
+- Vercel deployment status for this SHA: SUCCESS, target `dpl_6uePDFYQ2yJfn9SczVDg4CmuEEpf`.
+
+**Documentation PR #39 head:** `84b2395726aebfd015c6d3884e7cc646e01b8425`.
+- Both Static Quality jobs completed successfully in runs `46761433035` and `46761439203`.
+- No Vercel status check is expected for this docs-only branch because `vercel.json` now disables `docs/*` deployments.
+- PR #39 is open and its branch is 12 commits ahead, 0 behind main; mergeability was reported true on the latest PR metadata read.
+
+**F0 status:** IN PROGRESS. Repository, main CI, Vercel source mapping and read-only Supabase migration/schema baseline are now evidenced. Full open-PR diff disposition, intended role/privacy decisions, complete Auth inspection, product journey matrix and fresh production browser QA remain outstanding.

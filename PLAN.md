@@ -15,8 +15,8 @@
 - [x] Verify latest Vercel production deployment and its source SHA.
 - [x] Verify current Vercel project domain list.
 - [x] Create durable master execution plan and current session handoff.
-- [ ] Retrieve exact GitHub check suite / workflow runs for current main SHA.
-- [ ] Perform read-only Supabase migration/schema/RLS/Storage/Auth reconciliation.
+- [x] Retrieve exact GitHub check suite / workflow runs for current main SHA (Static Quality and Vercel status succeeded).
+- [x] Perform read-only Supabase migration ledger, schema/RLS/Storage and issue inspection; full Auth settings remain UNKNOWN.
 - [ ] Inspect all open PR diffs and commit ancestry; document final dispositions.
 - [ ] Map current product journeys to code, tests, CI and production evidence.
 - [ ] Perform safe production browser smoke and responsive/RTL/LTR verification.

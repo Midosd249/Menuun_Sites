@@ -12,11 +12,11 @@
 - [x] Retrieve current open PR inventory.
 - [x] Compare PR #35 and PR #37 against main.
 - [x] Record stale-documentation risk and create a detailed master roadmap.
-- [ ] Retrieve exact main SHA checks/workflow conclusions.
+- [x] Retrieve exact main SHA checks/workflow conclusions (Static Quality and Vercel status SUCCESS).
 - [ ] Inspect all open PRs #1–#37 and classify their unique diffs.
 - [ ] Inspect current source routes and map product capabilities.
-- [ ] Inspect Supabase migration ledger, live schema, RLS, grants, functions, Storage and Auth (read-only).
-- [ ] Reconcile all migrations committed in Git against the live migration ledger.
+- [x] Inspect Supabase migration ledger, public schema/RLS, policies, key functions, Storage buckets and linter issues (read-only); complete Auth settings still UNKNOWN.
+- [x] Reconcile the 15 migration files in main against the 15 live migration ledger entries; versions/names match.
 - [ ] Run safe production browser smoke for public and owner auth-boundary routes.
 - [ ] Build feature/evidence matrix and close F0.
 
