@@ -256,3 +256,19 @@ Read-only Vercel fetch:
 - Parsed all public CREATE TABLE blocks and subsequent ALTER TABLE ADD COLUMN statements across the 15 migrations and compared them with live information_schema.columns.
 - Exact name parity: 145/145 expected public application column names across 12 tables; no missing/extra names detected.
 - Types, nullability, defaults, generated expressions, constraints and grants still require semantic comparison; do not claim full schema drift closure.
+
+
+---
+
+## 16. Fresh Supabase authorization/linter refresh — 2026-12-02
+
+- **VERIFIED:** Supabase project `Menuun_Site` (`kphypflbkbcvgcaupxxm`) remains `ACTIVE_HEALTHY`, PostgreSQL 17.11.0.003, `ap-northeast-2`; 15 live migration versions still match the 15 migration files by version/name; all 12 public application tables have RLS enabled.
+- **VERIFIED:** Supabase issue checks report complete security/performance/health coverage. Current findings include three authenticated-executable SECURITY DEFINER analytics RPCs, two permissive authenticated SELECT policies on notifications, and 18 unused-index informational findings.
+- **OWNER DECISION PRESERVED:** leaked-password protection appeared again in the linter. The owner previously closed this item because it is unavailable on the current Free plan. Do not reopen it or recommend an upgrade.
+- **VERIFIED:** all three analytics RPC definitions check active membership through `private.is_salon_member`, not owner/manager through `private.is_salon_manager`. Each is SECURITY DEFINER with empty search_path and executable by authenticated/service_role.
+- **VERIFIED:** notification SELECT policies are recipient-or-manager AND all-active-members as two PERMISSIVE policies; effective access is their OR, so any active member can read all salon notifications.
+- **BLOCKED:** no role-matrix implementation until the owner confirms analytics and notification audiences. No SQL/migration/database change was made.
+- **LIMIT:** a verbose table-list row-estimate field conflicted with earlier exact counts; do not use that estimate to claim business data is absent. Treat existing salon/appointment records as potentially meaningful.
+- PR #39 remains OPEN and unmerged at head `fc513c24fd0aaf1cf655c2e1c5d64045e9364d1c`. Exact-head run `46767844626` is SUCCESS. Main and production state remain as previously verified; no deployment or merge was performed.
+- **F0 remains IN PROGRESS.** Remaining gates: owner role decisions, Auth dashboard evidence, browser visual/interaction QA, complete semantic schema/grant/function/trigger/storage comparison, and historical PR disposition.
+
