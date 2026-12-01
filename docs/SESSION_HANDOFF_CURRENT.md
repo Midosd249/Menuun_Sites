@@ -187,3 +187,16 @@ Use the F0 addendum in `docs/reports/F0_REPOSITORY_BASELINE_2026-12-02.md` as th
 - Twelve public triggers found, including appointment update guard, lifecycle notification, appointment event recording, and updated_at triggers.
 - Public grants inventory was read; public-facing anon SELECT grants are on salons/services/barbers/barber_services/business_hours/media_assets. RLS still governs row access.
 - No Supabase branches or Edge Functions returned. Cron metadata remains UNKNOWN (cron.job relation not present); full Auth settings remain UNKNOWN.
+
+
+## 14. Latest F0 verification refresh — 2026-12-02
+
+- PR #39 exact head `d9dda7f16c3fb216d1e0c889ec4c78a66f4415cc`; both Static Quality runs `46764695176` and `46764689703` SUCCESS. PR remains open, unmerged, and main unchanged.
+- Current open PR inventory includes #1, #2, #3, #4, #5, #8, #10, #11, #12, #35, #37, #39. #4 is a separate SIMT prototype based on obsolete `analysis/grok-workspace-review`; do not merge it into the current app.
+- PR #35 remains a small port candidate for social-handle normalization. PR #37 remains Draft; local QA/Preview recorded in its description, but live external provider request remains unverified.
+- Live Supabase advisors: one leaked-password-protection Auth warning; three authenticated SECURITY DEFINER analytics functions; 18 unused-index info findings; one multiple-permissive notification policy warning; no health findings.
+- Confirmed role mismatch: Owner workspace only loads owner/manager memberships, but analytics SECURITY DEFINER RPCs check active membership only. Existing analytics SQL test covers owner and outsider, not receptionist/staff.
+- Confirmed notification policy mismatch: recipient-or-manager SELECT policy overlaps with all-active-salon-members SELECT policy. PostgreSQL OR semantics make the broad member policy decisive.
+- Recommended next security patch: add role-specific tests, then tighten analytics RPC and notification policy only after intended roles are confirmed; no production SQL changes during F0.
+- Auth settings remain UNKNOWN because available Supabase tools expose project/database metadata but not Auth configuration. Production browser smoke also remains unperformed.
+- No code/SQL/data/config/PR/production changes occurred during this refresh.
