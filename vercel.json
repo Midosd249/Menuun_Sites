@@ -6,6 +6,7 @@
     "deploymentEnabled": {
       "feat/*": false,
       "fix/*": false,
+      "docs/*": false,
       "archive/*": false
     }
   }
