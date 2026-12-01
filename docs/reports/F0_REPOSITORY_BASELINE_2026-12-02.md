@@ -599,3 +599,12 @@ All 15 migration SQL files were fetched from the current main branch and compare
 - `supabase/tests/owner_analytics_details.test.sql` currently creates an owner and outsider only; owner analytics calls are allowed and outsider analytics call is denied. It does not create manager/receptionist/staff memberships or assert role denial.
 - `supabase/tests/notification_payload.test.sql` validates notification payload normalization and trigger behavior, not notification SELECT authorization by role.
 - Therefore the role-scope findings remain real gaps in current test coverage. The notification and analytics audience must be decided before writing the role matrix and SQL patch.
+
+
+### Column-name reconciliation — 2026-12-02
+
+A follow-up parser compared all public CREATE TABLE blocks and subsequent ALTER TABLE ... ADD COLUMN statements in the 15 current main migrations with live information_schema.columns metadata.
+
+- **VERIFIED:** 145 live columns across 12 public application tables.
+- **VERIFIED:** all 145 expected column names are present; no missing or extra public application column names were detected by the migration parser.
+- **LIMIT:** this comparison checks names and table membership only. Exact data types, nullability, defaults, generated expressions, collation, identity behavior and constraint definitions still require semantic comparison. It does not establish absence of manual drift in other schemas.
