@@ -48,3 +48,24 @@ Do not begin until F0 closure report identifies the highest-priority gap:
 - Avoid redundant Vercel Preview deployments; team is on Hobby and a prior daily quota failure is documented.
 - Keep Menuun Sites and Menu_V3 separate.
 - Keep all status claims evidence-based using VERIFIED / INFERRED / PROPOSED / UNKNOWN / BLOCKED.
+
+
+## 2026-12-02 F0 evidence update
+
+- [x] Inspect live Supabase migration ledger, public-table RLS, Storage buckets and high-signal policy/function findings (read-only).
+- [x] Confirm 15 live migration versions match 15 migration files in main.
+- [x] Record exact main Static Quality checks and Vercel production source SHA.
+- [x] Inspect diffs and main divergence for open PRs #1, #2, #3, #5, #8, #10, #11, #12, #35, #37 and #39.
+- [x] Build provisional evidence-based disposition for each open PR; historical stacked PRs are not to be merged wholesale.
+- [ ] Complete full Auth configuration and complete grants/triggers/schema drift review.
+- [ ] Confirm intended role permissions for analytics and notifications, then add tests before any proposed policy change.
+- [ ] Complete source/test/CI/Preview/Production feature evidence matrix.
+- [ ] Complete production browser smoke; browser connector was unavailable in this session.
+- [ ] Verify PR #4 state and refresh PR inventory.
+- [ ] Close F0 only after the remaining exit criteria are met.
+
+### PR handling decisions
+- #35: rebase/port candidate; owner editor still uses generic HTTPS normalizer despite shared platform-aware helper being present in main.
+- #37: keep Draft; rebase/review Jev routing and resolve overlapping social-normalization change; live configured-provider smoke remains outstanding.
+- #39: documentation PR; both Static Quality jobs passed for head `42da210ba2768eeff7ba63967215e81d4e2f69a2`; no merge yet.
+- #1–#12: historical stacked/prototype branches; no wholesale merge or blind close.
