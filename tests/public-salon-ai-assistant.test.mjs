@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const route = await readFile(new URL("../app/api/public-salon-assistant/route.ts", import.meta.url), "utf8");
 const widget = await readFile(new URL("../app/s/[slug]/ai-assistant.tsx", import.meta.url), "utf8");
-const page = await readFile(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8");
+const page = ((await readFile(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8")) + (await readFile(new URL("../app/s/[slug]/public-salon-view.tsx", import.meta.url), "utf8")));
 
 test("AI provider credentials and upstream requests remain server-side", () => {
   assert.match(route, /env\.CODE_CRAFT_API/);

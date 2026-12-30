@@ -31,6 +31,9 @@ const copy = {
     internalNotesHint: "تظهر للفريق فقط، ولا تصل إلى العميلة.",
     saveNotes: "حفظ الملاحظات", eventHistory: "سجل الأحداث",
     cancellationReason: "سبب الإلغاء", reasonPlaceholder: "اكتب سبب الإلغاء (إلزامي)",
+    showReasonToClient: "إظهار هذا السبب للعميل في صفحة موعدي",
+    showReasonHint: "إن أوقفته يبقى السبب داخلياً للفريق فقط، ويرى العميل أن الصالون ألغى الموعد دون تفاصيل.",
+    clientReasonNotSaved: "تم الإلغاء، لكن إظهار السبب للعميل ينتظر تحديث قاعدة البيانات.",
     confirmCancel: "تأكيد الإلغاء", keepAppointment: "إبقاء الموعد",
     confirmNoShow: "تأكيد: لم تحضر", back: "رجوع",
     newDate: "التاريخ الجديد", newTime: "الوقت الجديد", saveReschedule: "حفظ الموعد الجديد",
@@ -71,6 +74,9 @@ const copy = {
     internalNotesHint: "Visible to staff only, never sent to the customer.",
     saveNotes: "Save notes", eventHistory: "Event history",
     cancellationReason: "Cancellation reason", reasonPlaceholder: "Reason for cancelling (required)",
+    showReasonToClient: "Show this reason to the client on their appointment page",
+    showReasonHint: "If off, the reason stays internal to staff and the client only sees that the salon cancelled.",
+    clientReasonNotSaved: "Cancelled, but showing the reason to the client awaits the database update.",
     confirmCancel: "Confirm cancellation", keepAppointment: "Keep appointment",
     confirmNoShow: "Confirm no-show", back: "Back",
     newDate: "New date", newTime: "New time", saveReschedule: "Save new time",
@@ -105,6 +111,7 @@ export function degradedMessage(code: DegradedCode | undefined, lang: Lang): str
   const t = copy[lang];
   switch (code) {
     case "reason-not-saved": return t.reasonNotSaved;
+    case "client-reason-not-saved": return t.clientReasonNotSaved;
     case "notes-unavailable": return t.notesUnavailable;
     case "manual-create-unavailable": return t.manualUnavailable;
     case "events-unavailable": return t.eventsUnavailable;
@@ -231,6 +238,7 @@ export function AppointmentDetailSheet(props: SheetCommon & {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [reason, setReason] = useState("");
+  const [showReason, setShowReason] = useState(false);
   const [notes, setNotes] = useState(props.appointment.internal_note || "");
   const [amount, setAmount] = useState(String(Number(props.appointment.price_sar_snapshot || 0)));
   const [method, setMethod] = useState<"cash" | "card" | "transfer">("cash");
@@ -285,7 +293,9 @@ export function AppointmentDetailSheet(props: SheetCommon & {
 
   const doTransition = (to: "confirmed" | "completed" | "cancelled" | "no_show", withReason?: string) =>
     run(async () => {
-      const res = await adapter.transition(appt.id, to, withReason);
+      const res = await adapter.transition(
+        appt.id, to, withReason,
+        to === "cancelled" && showReason ? withReason : null);
       setAppt((a) => ({ ...a, status: to }));
       return degradedMessage(res.degraded, lang) || t.done;
     });
@@ -326,6 +336,7 @@ export function AppointmentDetailSheet(props: SheetCommon & {
       </dl>
       {appt.customer_note && <p className="appt-note"><strong>{t.customerNote}:</strong> {appt.customer_note}</p>}
       {appt.cancellation_reason && <p className="appt-note"><strong>{t.cancellationReason}:</strong> {appt.cancellation_reason}</p>}
+      {appt.cancellation_reason_client && <p className="appt-note"><strong>{t.showReasonToClient}:</strong> {appt.cancellation_reason_client}</p>}
 
       <div className="appt-contact-row">
         <span dir="ltr">{appt.customer_phone}</span>
@@ -460,6 +471,12 @@ export function AppointmentDetailSheet(props: SheetCommon & {
             <textarea rows={3} maxLength={500} value={reason} placeholder={t.reasonPlaceholder}
               onChange={(e) => setReason(e.target.value)} />
           </label>
+          <label className="appt-check-row">
+            <input type="checkbox" checked={showReason}
+              onChange={(e) => setShowReason(e.target.checked)} />
+            <span>{t.showReasonToClient}</span>
+          </label>
+          <p className="appt-hint">{t.showReasonHint}</p>
           <div className="appt-action-grid">
             <button type="button" className="owner-small-primary" disabled={busy}
               onClick={() => setPanel("main")}>{t.keepAppointment}</button>

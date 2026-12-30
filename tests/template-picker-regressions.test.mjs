@@ -16,7 +16,7 @@ test("template picker reports safe codes and rolls back optimistic state on fail
 });
 
 test("public metadata uses salon name and rejects demo/placeholder copy", async () => {
-  const source = await readFile(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8");
+  const source = ((await readFile(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8")) + (await readFile(new URL("../app/s/[slug]/public-salon-view.tsx", import.meta.url), "utf8")));
   assert.match(source, /export const dynamic = "force-dynamic"/);
   assert.match(source, /\bdemo\b/);
   assert.match(source, /تجريبي/);

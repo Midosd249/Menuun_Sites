@@ -17,7 +17,7 @@ const wizard = read("app/owner/activation-wizard.tsx");
 const subscription = read("app/owner/subscription-panel.tsx");
 const admin = read("app/admin/admin-panel.tsx");
 const ownerPage = read("app/owner/page.tsx");
-const publicPage = read("app/s/[slug]/page.tsx");
+const publicPage = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
 const bookingForm = read("app/s/[slug]/booking-form.tsx");
 
 test("plan contract mirrors the agreed prices and specialist caps", () => {

@@ -38,7 +38,7 @@ test("booking CTA targets booking form with services, WhatsApp without, nothing 
 });
 
 test("public page and booking form consume the honest CTA resolution", () => {
-  const page = read("app/s/[slug]/page.tsx");
+  const page = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
   assert.match(page, /resolvePublicSalonCtas\(\{ serviceCount: services\.length/);
   assert.match(page, /ctas\.bookTarget &&/);
   assert.match(page, /ctas\.showExploreServices &&/);

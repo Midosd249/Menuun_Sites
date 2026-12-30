@@ -1575,3 +1575,6 @@ input,select,textarea{font-size:16px}
   font-size:var(--text-caption);font-weight:800;line-height:1.5}
 .homepage-template-card.majlis .homepage-template-art{background:#F3EEE6;color:#1C1A17}
 .homepage-template-card.majlis .homepage-template-art b{color:#24382E}
+
+.appt-check-row{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}
+.appt-check-row input{width:22px;height:22px;flex:0 0 auto}

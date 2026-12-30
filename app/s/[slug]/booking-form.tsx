@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./public-salon.module.css";
 import { emptyStateMessage } from "@/lib/public-salon-cta.mjs";
@@ -30,6 +30,9 @@ type Props = {
     enabled: boolean; amountSar: number; holdHours: number;
     instructions: string;
   } | null;
+  /** Controlled selection from the service cards (in-place, no reload). */
+  selectedServiceId?: string;
+  onServiceChange?: (id: string) => void;
 };
 
 type Confirmation = {
@@ -105,7 +108,7 @@ function localDateTime(value: string, timeZone: string, language: "ar" | "en") {
   }).format(new Date(value));
 }
 
-export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false, salonName = "", currency = "SAR", cancelNoticeHours = null, rescheduleNoticeHours = null, deposit = null }: Props) {
+export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false, salonName = "", currency = "SAR", cancelNoticeHours = null, rescheduleNoticeHours = null, deposit = null, selectedServiceId, onServiceChange }: Props) {
   const english = language === "en";
   const num = (n: number) => fmtPublicNum(n, language);
   const today = useMemo(() => dateInZone(timezone || "Asia/Riyadh"), [timezone]);
@@ -114,12 +117,14 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     date.setUTCDate(date.getUTCDate() + 90);
     return date.toISOString().slice(0, 10);
   }, [today]);
-  const [serviceId, setServiceId] = useState(services[0]?.id ?? "");
+  const [ownServiceId, setOwnServiceId] = useState(services[0]?.id ?? "");
+  const serviceId = selectedServiceId ?? ownServiceId;
+  const setServiceId = (id:string) => { setOwnServiceId(id); onServiceChange?.(id); };
   const [barberId, setBarberId] = useState("");
   const [date, setDate] = useState(today);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState("");
-  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [loadingSlots, setLoadingSlots] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [appointmentId, setAppointmentId] = useState("");
@@ -127,36 +132,49 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
   const [copied, setCopied] = useState(false);
   const [alternatives, setAlternatives] = useState<Slot[]>([]);
 
+  const slotsCache = useRef(new Map<string,{at:number;slots:Slot[]}>());
+  const englishRef = useRef(english); englishRef.current = english;
   useEffect(() => {
-    const requestedService = new URLSearchParams(window.location.search).get("service");
-    if (requestedService && services.some((service) => service.id === requestedService)) setServiceId(requestedService);
-  }, [services]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setSlots([]);
-    setSelectedSlot("");
-    setNotice(null);
-    if (!serviceId || !date) return;
+    if (!serviceId || !date) { setLoadingSlots(false); return; }
+    const key = [slug,serviceId,date,barberId].join("|");
+    const cached = slotsCache.current.get(key);
+    if (cached && Date.now() - cached.at < 45000) {
+      setSlots(cached.slots); setLoadingSlots(false); return;
+    }
+    const controller = new AbortController();
     setLoadingSlots(true);
     const db = createSupabaseBrowserClient();
-    db.rpc("get_public_booking_slots", {
+    Promise.resolve(db.rpc("get_public_booking_slots", {
       p_salon_slug: slug,
       p_service_id: serviceId,
       p_date: date,
       p_barber_id: barberId || null,
-    }).then(({ data, error }) => {
-      if (cancelled) return;
+    }).abortSignal(controller.signal)).then(({ data, error }) => {
+      if (controller.signal.aborted) return;
       if (error) {
         setSlots([]);
-        setNotice({ kind: "error", text: english ? "Could not load available times. Try refreshing the date." : "تعذّر تحميل المواعيد المتاحة. حاول تحديث اليوم." });
+        setNotice({ kind: "error", text: englishRef.current ? "Could not load available times. Try refreshing the date." : "تعذّر تحميل المواعيد المتاحة. حاول تحديث اليوم." });
       } else {
-        setSlots((data ?? []) as Slot[]);
+        const fresh = (data ?? []) as Slot[];
+        slotsCache.current.set(key,{at:Date.now(),slots:fresh});
+        setSlots(fresh);
       }
       setLoadingSlots(false);
-    });
-    return () => { cancelled = true; };
-  }, [slug, serviceId, date, barberId, english]);
+    }).catch(()=>{ if (!controller.signal.aborted) setLoadingSlots(false); });
+    return () => controller.abort();
+    // Language is deliberately NOT a dependency: switching language
+    // must never refetch slots or lose the chosen time/form state.
+  }, [slug, serviceId, date, barberId]);
+
+  // Clear the chosen slot only when the slot universe changes.
+  const slotUniverse = useRef("");
+  useEffect(()=>{
+    const key=[serviceId,date,barberId].join("|");
+    if (slotUniverse.current && slotUniverse.current!==key) {
+      setSelectedSlot(""); setAlternatives([]);
+    }
+    slotUniverse.current=key;
+  },[serviceId,date,barberId]);
 
   const uniqueSlots = useMemo(() => {
     const seen = new Set<string>();
@@ -167,8 +185,26 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     });
   }, [slots]);
 
+  const submittingRef = useRef(false);
+  const successRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(()=>{
+    if (notice?.kind !== "success") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const id = window.setTimeout(()=>{
+      successRef.current?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});
+      successRef.current?.focus({preventScroll:true});
+    }, 30);
+    return ()=>window.clearTimeout(id);
+  },[notice?.kind]);
+  useEffect(()=>{
+    if (notice?.kind !== "error") return;
+    errorRef.current?.scrollIntoView({behavior:"smooth",block:"center"});
+  },[notice]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return; // synchronous double-submit guard
     if (!serviceId || !selectedSlot) {
       setNotice({ kind: "error", text: english ? "Choose a service and time first." : "اختر الخدمة والموعد أولًا." });
       return;
@@ -196,6 +232,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setNotice(null);
     const db = createSupabaseBrowserClient();
@@ -216,6 +253,8 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     // cause behind a second identical failure and a generic message.
     let result;
     try {
+      // No client timeout on creation: aborting a committed booking
+      // would invite a duplicate resubmit (no idempotency key yet).
       result = await db.rpc(
         "request_salon_appointment_with_manage_link", bookingArgs);
     } catch (thrown) {
@@ -225,7 +264,9 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     if (error && error.code === "PGRST202") {
       ({ data, error } = await db.rpc("request_salon_appointment", bookingArgs));
     }
+    submittingRef.current = false;
     setSubmitting(false);
+    slotsCache.current.clear(); // availability changed either way
     if (error || !data) {
       const failure = bookingErrorMessage(error ?? { message: "BOOKING_FAILED" }, english);
       setNotice({ kind: "error", text: failure.text });
@@ -297,7 +338,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       <div><p className={styles.eyebrow}>{english ? "BOOKING" : "الحجز المباشر"}</p><h2>{english ? "Your next appointment, made simple." : "موعدك القادم، بخطوات بسيطة."}</h2></div>
       <p>{english ? "Choose a service and a convenient time. The salon will review your request." : "اختر الخدمة والوقت المناسب. سيصل طلبك إلى الصالون بانتظار التأكيد."}</p>
     </div>
-    {notice?.kind === "success" ? <div className={styles.bookingSuccess} role="status">
+    {notice?.kind === "success" ? <div ref={successRef} tabIndex={-1} className={styles.bookingSuccess} role="status" style={{scrollMarginTop:96}}>
       <span className={styles.successMark}>✓</span><h3>{english ? "Booking request sent" : "تم إرسال طلب الحجز"}</h3><p>{notice.text}</p>
       {confirmation && <div className={styles.confirmSummary}>
         <strong>{confirmation.serviceName}</strong>
@@ -351,12 +392,12 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       </div> : <p className={styles.bookingHint}>{english
         ? "The salon can send you a private link to manage this appointment; keep your booking code meanwhile."
         : "يمكن للصالون إرسال رابط خاص لإدارة هذا الموعد؛ احتفظ برقم الحجز حتى يصلك."}</p>}
-      <button type="button" className={styles.secondaryButton} onClick={() => { setNotice(null); setAppointmentId(""); setConfirmation(null); }}>{english ? "Request another appointment" : "طلب موعد آخر"}</button>
-    </div> : <form className={styles.bookingForm} onSubmit={submit}>
+      <button type="button" className={styles.secondaryButton} onClick={() => { setNotice(null); setAppointmentId(""); setConfirmation(null); slotsCache.current.clear(); setDate(today); window.setTimeout(()=>document.getElementById("booking-service")?.focus({preventScroll:false}),50); }}>{english ? "Request another appointment" : "طلب موعد آخر"}</button>
+    </div> : <form className={styles.bookingForm} onSubmit={submit} aria-busy={submitting || loadingSlots}>
       <div className={styles.bookingFields}>
-        <label>{english ? "Service" : "الخدمة"}<select value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {num(service.duration_minutes)} {english ? "min" : "دقيقة"}{Number(service.price_sar) > 0 ? ` · ${money(Number(service.price_sar))}` : ""}</option>)}</select></label>
-        <label>{english ? "Barber" : "مقدم الخدمة"}<select value={barberId} onChange={(event) => setBarberId(event.target.value)}><option value="">{english ? "Any available barber" : "أقرب موعد متاح"}</option>{barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.display_name}</option>)}</select></label>
-        <label>{english ? "Date" : "التاريخ"}<input type="date" value={date} min={today} max={maxDate} onChange={(event) => setDate(event.target.value)} required /></label>
+        <label>{english ? "Service" : "الخدمة"}<select id="booking-service" value={serviceId} disabled={submitting} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {num(service.duration_minutes)} {english ? "min" : "دقيقة"}{Number(service.price_sar) > 0 ? ` · ${money(Number(service.price_sar))}` : ""}</option>)}</select></label>
+        <label>{english ? "Barber" : "مقدم الخدمة"}<select value={barberId} disabled={submitting} onChange={(event) => setBarberId(event.target.value)}><option value="">{english ? "Any available barber" : "أقرب موعد متاح"}</option>{barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.display_name}</option>)}</select></label>
+        <label>{english ? "Date" : "التاريخ"}<input type="date" disabled={submitting} value={date} min={today} max={maxDate} onChange={(event) => setDate(event.target.value)} required /></label>
       </div>
       {selectedService && <div className={styles.selectionSummary} role="status">
         <strong>{english ? (selectedService.name_en || selectedService.name_ar) : selectedService.name_ar}</strong>
@@ -367,8 +408,8 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
         {selectedSlot && <span>{localDateTime(selectedSlot, timezone || "Asia/Riyadh", language)}</span>}
       </div>}
       <div className={styles.slotBlock}><div className={styles.slotHeading}><h3>{english ? "Available times" : "الأوقات المتاحة"}</h3><span>{fmtPublicDate(date, language)}</span></div>
-        {loadingSlots ? <p className={styles.bookingHint} role="status">{english ? "Loading available times..." : "جارٍ تحميل المواعيد..."}</p>
-          : uniqueSlots.length ? <div className={styles.slotGrid}>{uniqueSlots.map((slot) => <button key={slot.starts_at} type="button" className={selectedSlot === slot.starts_at ? styles.slotSelected : styles.slotButton} onClick={() => setSelectedSlot(slot.starts_at)} aria-pressed={selectedSlot === slot.starts_at}><strong>{localDateTime(slot.starts_at, timezone || "Asia/Riyadh", language).split(english ? ", " : "، ").slice(-1)[0]}</strong><small>{slot.barber_name}</small></button>)}</div>
+        {loadingSlots && !uniqueSlots.length ? <div role="status" aria-label={english ? "Loading available times" : "جارٍ تحميل المواعيد"}><p className={styles.bookingHint}>{english ? "Loading available times..." : "جارٍ تحميل المواعيد..."}</p><div className={styles.slotGrid} aria-hidden="true">{[0,1,2,3,4,5].map(i=><span key={i} className={styles.slotSkeleton} />)}</div></div>
+          : uniqueSlots.length ? <div className={styles.slotGrid} style={loadingSlots?{opacity:.45,pointerEvents:"none"}:undefined} aria-busy={loadingSlots}>{uniqueSlots.map((slot) => <button key={slot.starts_at} type="button" className={selectedSlot === slot.starts_at ? styles.slotSelected : styles.slotButton} onClick={() => setSelectedSlot(slot.starts_at)} aria-pressed={selectedSlot === slot.starts_at}><strong>{localDateTime(slot.starts_at, timezone || "Asia/Riyadh", language).split(english ? ", " : "، ").slice(-1)[0]}</strong><small>{slot.barber_name}</small></button>)}</div>
           : <p className={styles.bookingHint}>{english ? "No appointments available that day. Try another date." : "لا توجد مواعيد متاحة في هذا اليوم. جرّب تاريخًا آخر."}</p>}
       </div>
       <div className={styles.bookingFields}>
@@ -376,7 +417,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
         <label>{english ? "Phone number" : "رقم الجوال"}<input name="customer_phone" type="tel" autoComplete="tel" inputMode="tel" minLength={8} maxLength={24} placeholder="+966 5X XXX XXXX" required /></label>
         <label className={styles.noteField}>{english ? "Notes (optional)" : "ملاحظات (اختياري)"}<textarea name="customer_note" maxLength={1000} rows={3} placeholder={english ? "Anything that will help us prepare for your visit" : "أي تفاصيل تساعدنا على تجهيز زيارتك"} /></label>
       </div>
-      {notice?.kind === "error" && <p className={styles.bookingError} role="alert">{notice.text}</p>}
+      {notice?.kind === "error" && <p ref={errorRef} className={styles.bookingError} role="alert">{notice.text}</p>}
       {alternatives.length > 0 && (
         <div className={styles.alternatives} role="group"
           aria-label={english ? "Nearby available times" : "أوقات قريبة متاحة"}>
@@ -404,7 +445,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
           ? <>By submitting, you agree that the salon receives your name and mobile number to manage this appointment, under the <a href="/privacy/?lang=en" target="_blank" rel="noopener noreferrer">privacy policy</a> and <a href="/terms/?lang=en" target="_blank" rel="noopener noreferrer">terms of use</a>. We do not sell your data.</>
           : <>بإرسال الحجز توافق على وصول اسمك ورقم جوالك إلى الصالون لإدارة موعدك، وفق <a href="/privacy/" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="/terms/" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a>. لا نبيع بياناتك.</>}
       </p>
-      <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || !selectedSlot}>{submitting ? english ? "Sending request..." : "جارٍ إرسال الطلب..." : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
+      <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || !selectedSlot}>{submitting ? <><span className={styles.spinner} aria-hidden="true" />{english ? "Sending request..." : "جارٍ إرسال الطلب..."}</> : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
       {(cancelNoticeHours != null || rescheduleNoticeHours != null) && (
         <p className={styles.policyLine} role="note">
           {english

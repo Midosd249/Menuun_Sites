@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const page = read("app/s/[slug]/page.tsx");
+const page = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
 const css = read("app/s/[slug]/public-salon.module.css");
 const picker = read("app/owner/template-picker.tsx");
 const wizard = read("app/owner/activation-wizard.tsx");

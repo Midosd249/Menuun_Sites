@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const owner = readFileSync(new URL("../app/owner/page.tsx", import.meta.url), "utf8");
-const publicSalon = readFileSync(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8");
+const publicSalon = (readFileSync(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8") + readFileSync(new URL("../app/s/[slug]/public-salon-view.tsx", import.meta.url), "utf8"));
 const stats = readFileSync(new URL("../app/owner/notifications-stats.tsx", import.meta.url), "utf8");
 
 test("owner workspace uses language-specific Menuun wordmarks without the website-design descriptor", () => {

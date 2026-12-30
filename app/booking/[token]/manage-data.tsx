@@ -62,7 +62,12 @@ export type ManagedAppointment = {
   canReschedule: boolean | null;
   /** false when the salon is inactive/unpublished: view+cancel only. */
   salonAvailable: boolean;
+  /** Client-visible reason only. The salon internal reason is never
+   *  sent by the backend and is deliberately not read here. */
   cancellationReason: string | null;
+  cancelledAt: string | null;
+  cancellationCode: string | null;
+  cancellationActor: string | null;
   depositStatus: string | null;
   depositAmountSar: number | null;
   depositDeadline: string | null;
@@ -219,7 +224,10 @@ export function normalizeManagedAppointment(data: unknown): ManagedAppointment |
     canCancel: bool(row, "can_cancel"),
     canReschedule: bool(row, "can_reschedule"),
     salonAvailable: bool(row, "salon_available") ?? true,
-    cancellationReason: str(row, "cancellation_reason"),
+    cancellationReason: str(row, "cancellation_reason_client"),
+    cancelledAt: str(row, "cancelled_at"),
+    cancellationCode: str(row, "cancellation_code"),
+    cancellationActor: str(row, "cancellation_actor"),
     depositStatus: str(row, "deposit_status"),
     depositAmountSar: num(row, "deposit_amount_sar"),
     depositDeadline: str(row, "deposit_deadline"),
@@ -276,6 +284,7 @@ export function canSelfReschedule(a: ManagedAppointment, now = Date.now()): bool
 /** Display state for terminal / past appointments. */
 export function displayState(a: ManagedAppointment, now = Date.now()):
   "active" | "cancelled" | "completed" | "no_show" | "expired" {
+  if (a.status === "cancelled" && a.cancellationCode === "expired_unconfirmed") return "expired";
   if (a.status === "cancelled") return "cancelled";
   if (a.status === "completed") return "completed";
   if (a.status === "no_show") return "no_show";

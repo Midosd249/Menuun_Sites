@@ -1213,3 +1213,175 @@
   .templateMajlis .heroCopy,.templateMajlis .heroVisual{animation:none}
   .majlisBar,.majlisBarVisible{transition:none}
 }
+
+/* ==========================================================================
+   MAJLIS REBORN (2026-12-31) — Ahmed: previous Majlis barely differed,
+   services had no images, logo was small/invisible. New structure:
+   full-width identity masthead (logo plate + giant name + marquee),
+   cinematic full-bleed hero, horizontal visual service rail with
+   images, dark palm/ink world. Scoped to .templateMajlis only.
+   ========================================================================== */
+.templateMajlis{--tpl-bg:#0E1712;--tpl-surface:#16241B;--tpl-surface-2:#1D2F23;
+  --tpl-ink:#F5EFE2;--tpl-muted:#CFC4A8;--tpl-accent:#C89B6A;--tpl-line:rgba(200,155,106,.35);
+  background:#0E1712;color:#F5EFE2}
+.templateMajlis .topline{background:#08100B;color:#C89B6A;border-bottom:1px solid rgba(200,155,106,.35)}
+.majlisMasthead{position:relative;overflow:hidden;background:
+  radial-gradient(900px 420px at 85% -80px,rgba(200,155,106,.35),transparent 60%),
+  radial-gradient(700px 380px at 5% 110%,rgba(36,84,58,.65),transparent 60%),
+  linear-gradient(160deg,#1B2C23,#0B140F 70%);
+  border-bottom:1px solid rgba(200,155,106,.45);padding:clamp(22px,4vw,44px) clamp(18px,6vw,84px) 0}
+.majlisMastheadGlow{position:absolute;inset:auto -10% -55% -10%;height:70%;
+  background:radial-gradient(50% 100% at 50% 100%,rgba(200,155,106,.28),transparent 70%);pointer-events:none}
+.majlisLogoPlate{position:relative;width:100%;min-height:clamp(150px,26vw,280px);
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,rgba(245,239,226,.97),rgba(232,223,201,.94));
+  border:1px solid rgba(200,155,106,.7);border-radius:28px 28px 6px 6px;
+  box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 0 0 6px rgba(200,155,106,.18);overflow:hidden}
+.majlisLogoPlate img{width:100%;height:clamp(150px,26vw,280px);object-fit:cover;object-position:center}
+.majlisLogoPlate span{font-size:clamp(64px,12vw,120px);color:#24382E;line-height:1}
+.majlisMastheadCopy{position:relative;text-align:center;padding:clamp(18px,3vw,30px) 8px 8px}
+.majlisMastheadCopy p{margin:0 0 6px;color:#C89B6A;letter-spacing:.18em;font-size:.78rem;font-weight:800}
+.majlisMastheadCopy strong{display:block;font-family:var(--tpl-heading);font-weight:700;
+  font-size:clamp(2.6rem,9vw,6.5rem);line-height:1.25;color:#F5EFE2;text-wrap:balance}
+.majlisMastheadCopy small{display:block;margin-top:6px;color:#CFC4A8;font-size:clamp(.95rem,2.4vw,1.15rem)}
+.majlisMarquee{display:flex;gap:0;overflow:hidden;white-space:nowrap;border-top:1px solid rgba(200,155,106,.35);
+  margin-top:18px;padding:12px 0;color:#C89B6A;font-weight:800;letter-spacing:.08em}
+.majlisMarquee span{flex:0 0 auto;min-width:100%;animation:majlisMarquee 22s linear infinite}
+@keyframes majlisMarquee{from{transform:translateX(0)}to{transform:translateX(100%)}}
+.templateMajlis[dir="ltr"] .majlisMarquee span{animation-name:majlisMarqueeLtr}
+@keyframes majlisMarqueeLtr{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.templateMajlis .header{position:sticky;top:0;z-index:30;background:rgba(11,20,15,.88);
+  backdrop-filter:blur(14px);border-bottom:1px solid rgba(200,155,106,.35)}
+.templateMajlis .brand strong,.templateMajlis .header nav a{color:#F5EFE2}
+.templateMajlis .brand small{color:#C89B6A}
+.templateMajlis .brandLogo{background:#F5EFE2;border-radius:12px;padding:4px 10px}
+.templateMajlis .shareButton,.templateMajlis .languageToggle{border-color:rgba(200,155,106,.6);color:#F5EFE2;background:transparent}
+.templateMajlis .hero{position:relative;display:block;padding:0;min-height:min(92svh,880px);overflow:hidden}
+.templateMajlis .heroVisual{position:absolute;inset:0;min-height:0;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.templateMajlis .heroImage{width:100%;height:100%;object-fit:cover;filter:saturate(.95) contrast(1.05)}
+.templateMajlis .heroVisual:after{background:linear-gradient(180deg,rgba(8,16,11,.18) 0%,rgba(8,16,11,.05) 35%,rgba(8,16,11,.88) 100%)}
+.templateMajlis .heroCopy{position:relative;z-index:2;max-width:900px;border-top:0;
+  padding:clamp(240px,42svh,460px) clamp(18px,6vw,84px) clamp(34px,6vw,64px)}
+.templateMajlis .hero h1{font-size:clamp(2.7rem,8.5vw,5.8rem);line-height:1.3;color:#FFF9EC;
+  text-shadow:0 4px 34px rgba(0,0,0,.45)}
+.templateMajlis .description{color:#EFE6D2;font-size:1.12rem}
+.templateMajlis .eyebrow{color:#E3BC85}
+.templateMajlis .primaryButton{background:#C89B6A;border-color:#C89B6A;color:#14100A;border-radius:999px;
+  padding:16px 32px;font-weight:900;box-shadow:0 16px 40px rgba(200,155,106,.35)}
+.templateMajlis .primaryButton:hover{background:#E3BC85;color:#14100A}
+.templateMajlis .secondaryButton{border-color:rgba(245,239,226,.65);color:#F5EFE2;border-radius:999px;background:rgba(8,16,11,.35)}
+.templateMajlis .quickFacts{color:#EFE6D2;border-top-color:rgba(200,155,106,.4)}
+.templateMajlis .quickFacts a{color:#E3BC85}
+.templateMajlis .artCard{background:radial-gradient(circle at 50% 38%,rgba(200,155,106,.5),transparent 42%),linear-gradient(165deg,#2C4438,#0B140F 75%)}
+.majlisRitual{background:#0E1712;border-top:1px solid rgba(200,155,106,.3)}
+.majlisRitualHead h2{color:#F5EFE2}.majlisRitualHead p{color:#CFC4A8}
+.majlisRitualGrid{border-color:rgba(200,155,106,.35)}
+.majlisStep+.majlisStep{border-inline-start-color:rgba(200,155,106,.35)}
+.majlisStep h3{color:#F5EFE2}.majlisStep p{color:#CFC4A8}.majlisStep b{color:#C89B6A}
+.templateMajlis [id="services"]{background:linear-gradient(180deg,#0E1712,#122019)}
+.templateMajlis .sectionHeading{border-bottom-color:rgba(200,155,106,.5)}
+.templateMajlis .sectionHeading h2{color:#F5EFE2}
+.templateMajlis .sectionHeading p{color:#CFC4A8}
+.templateMajlis [id="services"] .sectionHeading{max-width:none}
+.templateMajlis .services{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;
+  max-width:none;padding:6px 2px 22px;scrollbar-width:thin}
+.templateMajlis .service{flex:0 0 min(340px,82vw);scroll-snap-align:start;display:flex;flex-direction:column;
+  align-items:stretch;gap:0;background:#16241B;border:1px solid rgba(200,155,106,.4);border-radius:24px;
+  overflow:hidden;padding:0;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.templateMajlis .serviceImage{display:block;height:230px;flex:0 0 230px;overflow:hidden}
+.templateMajlis .serviceImage img{width:100%;height:100%;object-fit:cover;display:block;
+  transition:transform .6s cubic-bezier(.22,.61,.21,1)}
+.templateMajlis .service:hover .serviceImage img{transform:scale(1.06)}
+.templateMajlis .serviceArt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  background:radial-gradient(circle at 50% 35%,rgba(200,155,106,.55),transparent 46%),linear-gradient(160deg,#2C4438,#101D15)}
+.templateMajlis .serviceArt span{font-family:var(--tpl-heading);font-size:84px;line-height:1;color:#F5EFE2}
+.templateMajlis .serviceArt small{color:#E3BC85;font-weight:800;letter-spacing:.06em}
+.templateMajlis .serviceIndex{padding:16px 20px 0;color:#C89B6A}
+.templateMajlis .serviceInfo{padding:4px 20px 0}
+.templateMajlis .serviceInfo h3{color:#F5EFE2}
+.templateMajlis .serviceInfo p{color:#CFC4A8}
+.templateMajlis .price{padding:10px 20px 0;color:#E3BC85}
+.templateMajlis .serviceActions{padding:16px 20px 20px;margin-top:auto}
+.templateMajlis .serviceAction{border-color:#C89B6A;color:#14100A;background:#C89B6A;border-radius:999px;
+  font-weight:900;min-height:52px}
+.templateMajlis .serviceAction:hover{background:#E3BC85;color:#14100A}
+.templateMajlis .groomPackage{max-width:none;background:linear-gradient(140deg,#24382E,#101D15);
+  border-color:rgba(200,155,106,.5);border-radius:24px}
+.templateMajlis .bookingSection{background:#0E1712;border-top:1px solid rgba(200,155,106,.3)}
+.templateMajlis .bookingForm{background:#16241B;border-color:rgba(200,155,106,.4);border-radius:24px;color:#F5EFE2}
+.templateMajlis .bookingFields label{color:#F5EFE2}
+.templateMajlis .bookingFields input,.templateMajlis .bookingFields select,.templateMajlis .bookingFields textarea{
+  background:#0E1712;border-color:rgba(200,155,106,.45);color:#F5EFE2;color-scheme:dark;border-radius:14px}
+.templateMajlis .slotButton{background:#0E1712;border-color:rgba(200,155,106,.45);color:#F5EFE2;border-radius:14px}
+.templateMajlis .slotSelected{background:#C89B6A;border-color:#C89B6A;color:#14100A}
+.templateMajlis .bookingSubmit{background:#C89B6A;border-color:#C89B6A;color:#14100A;border-radius:999px;font-weight:900}
+.templateMajlis .bookingSuccess{background:#16241B;border-color:rgba(200,155,106,.5);color:#F5EFE2;border-radius:24px}
+.templateMajlis .teamSection,.templateMajlis .gallerySection{background:#0E1712}
+.templateMajlis .person h3{color:#F5EFE2}.templateMajlis .person p{color:#CFC4A8}
+.templateMajlis .personImage{border-color:rgba(200,155,106,.4);border-radius:20px}
+.templateMajlis .workItem{background:#16241B;border-color:rgba(200,155,106,.35);border-radius:20px;color:#F5EFE2}
+.templateMajlis .infoSection{background:#08100B}
+.templateMajlis .locationFeature{background:#0E1712;color:#F5EFE2}
+.templateMajlis .locationFeatureCopy h2{color:#F5EFE2}
+.templateMajlis .locationFeatureCopy>p:not(.eyebrow){color:#CFC4A8}
+.templateMajlis .footer{background:#08100B;color:#CFC4A8;border-top-color:rgba(200,155,106,.3)}
+.templateMajlis .footerBrand{color:#F5EFE2}
+.templateMajlis .empty{border-color:rgba(200,155,106,.5);color:#CFC4A8}
+@media(max-width:640px){
+  .templateMajlis .brand{flex-direction:row;align-items:center}
+  .templateMajlis .heroCopy{padding-top:38svh}
+  .templateMajlis .service{grid-template-columns:none}
+  .templateMajlis .serviceIndex,.templateMajlis .serviceInfo,.templateMajlis .price,.templateMajlis .serviceActions{grid-column:auto;grid-row:auto}
+  .majlisBar{background:rgba(8,16,11,.96);border-top-color:rgba(200,155,106,.6)}
+  .majlisBar a{background:#C89B6A;color:#14100A;border-radius:999px;font-weight:900}
+}
+@media(prefers-reduced-motion:reduce){
+  .majlisMarquee span{animation:none}
+  .templateMajlis .serviceImage img{transition:none}
+}
+/* Booking feedback: spinner + slot skeleton (all templates). */
+.spinner{display:inline-block;width:18px;height:18px;margin-inline-end:10px;vertical-align:-3px;
+  border:3px solid rgba(127,127,127,.35);border-top-color:currentColor;border-radius:50%;
+  animation:menuunSpin .8s linear infinite}
+@keyframes menuunSpin{to{transform:rotate(360deg)}}
+.slotSkeleton{display:block;min-height:58px;border-radius:14px;
+  background:linear-gradient(100deg,rgba(127,127,127,.14) 40%,rgba(127,127,127,.3) 50%,rgba(127,127,127,.14) 60%);
+  background-size:200% 100%;animation:menuunShimmer 1.2s ease-in-out infinite}
+@keyframes menuunShimmer{from{background-position:180% 0}to{background-position:-20% 0}}
+@media(prefers-reduced-motion:reduce){.spinner,.slotSkeleton{animation:none}}
+/* Other templates: larger logo presence (Ahmed) without breaking the
+   long-name phone stacking fixed earlier. */
+.brand img{height:104px;max-width:300px}
+@media(max-width:640px){.brand img{height:84px;max-width:240px}}
+@media(max-width:360px){.brand img{height:76px;max-width:210px}}
+/* Majlis reborn refinements from first screenshots: never crop a logo,
+   masthead owns identity (header brand hidden), long names stay grand
+   without pushing the hero entirely below the fold. */
+.majlisLogoPlate img{width:auto;max-width:94%;height:auto;max-height:clamp(130px,24vw,250px);object-fit:contain;padding:18px}
+.majlisMastheadCopy strong{font-size:clamp(2.3rem,7.5vw,5.2rem);line-height:1.35}
+.templateMajlis .header .brand{display:none}
+.templateMajlis .header{justify-content:flex-end}
+@media(max-width:640px){
+  .majlisMasthead{padding-top:16px}
+  .majlisLogoPlate{min-height:132px}
+  .majlisMastheadCopy{padding-top:14px}
+  .majlisMastheadCopy strong{font-size:clamp(2rem,10.5vw,2.9rem)}
+}
+/* Independent visual review fixes: first screen must show identity +
+   booking, long names shrink, sparse has no empty plate, topline one
+   line, marquee edges fade instead of cutting words. */
+.majlisLogoPlate{min-height:0;padding:10px 18px}
+.majlisLogoPlate img{max-height:120px;padding:6px}
+.majlisNameLong{font-size:clamp(1.9rem,6.2vw,4rem)!important;line-height:1.45!important}
+.majlisMastheadCta{display:inline-flex;align-items:center;justify-content:center;min-height:56px;
+  margin-top:18px;padding:14px 34px;border-radius:999px;background:#C89B6A;color:#14100A;
+  font-weight:900;font-size:1.05rem;text-decoration:none;box-shadow:0 16px 40px rgba(200,155,106,.35)}
+.majlisMarquee{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+@media(max-width:640px){
+  .templateMajlis .topline{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+  .templateMajlis .topline span:last-child{display:none}
+  .majlisLogoPlate img{max-height:92px}
+  .majlisMastheadCopy strong{font-size:clamp(2rem,10vw,2.7rem)}
+  .majlisNameLong{font-size:clamp(1.65rem,8.2vw,2.2rem)!important}
+}

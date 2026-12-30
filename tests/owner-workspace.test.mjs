@@ -15,7 +15,7 @@ test("owner QR uses the canonical origin and customer-facing sharing actions",as
  const layout=await read("../app/owner/layout.tsx");
  const origin=await read("../lib/public-origin.ts");
  const picker=await read("../app/owner/template-picker.tsx");
- const publicPage=await read("../app/s/[slug]/page.tsx");
+ const publicPage=(await read("../app/s/[slug]/page.tsx")) + (await read("../app/s/[slug]/public-salon-view.tsx"));
  const publicQr=await read("../app/s/[slug]/qr-share.tsx");
  assert.match(layout,/getMenuunPublicOrigin/);
  assert.match(origin,/MENUUN_PUBLIC_ORIGIN/);
