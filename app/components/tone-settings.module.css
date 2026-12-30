@@ -1,0 +1,33 @@
+.panel {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.head strong { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
+.state { font-size: 12px; opacity: 0.75; }
+.help, .locked, .pushNote, .status { margin: 0; font-size: 12.5px; line-height: 1.8; opacity: 0.85; }
+.locked { opacity: 1; font-weight: 600; }
+.pushNote { border-top: 1px dashed color-mix(in srgb, currentColor 22%, transparent); padding-top: 8px; }
+.actions, .tones, .uploadRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.primary, .secondary, .danger, .chip, .chipActive {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 8px 14px; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  background: transparent; color: inherit;
+}
+.primary { background: #17352b; color: #fffcf5; border-color: #17352b; }
+.chipActive { background: color-mix(in srgb, currentColor 14%, transparent); border-color: currentColor; }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.danger { color: #b3261e; border-color: color-mix(in srgb, #b3261e 45%, transparent); }
+.primary:focus-visible, .secondary:focus-visible, .danger:focus-visible,
+.chip:focus-visible, .chipActive:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.uploadRow small { font-size: 11.5px; opacity: 0.75; line-height: 1.7; }
+.fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.volume { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+.volume input { flex: 1; min-height: 32px; accent-color: currentColor; }
+@media (prefers-reduced-motion: reduce) { .panel * { transition: none !important; } }

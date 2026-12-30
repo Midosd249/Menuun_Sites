@@ -3,7 +3,8 @@
 // hidden count always disclosed, no deletion. This component renders
 // exactly what the RPC returned — nothing fabricated.
 import styles from "./batch8.module.css";
-import { Stars, fmtDate, fmtDecimal, fmtNum } from "./shared";
+import { fmtDate, fmtDecimal, fmtNum } from "./format.mjs";
+import { Stars } from "./stars";
 import type { Lang } from "./types";
 
 type AnyRow = Record<string, any>;
@@ -18,7 +19,7 @@ export function PublicReviews({ lang, data }: { lang: Lang; data: AnyRow | null 
   const average = summary.average_rating == null ? null : Number(summary.average_rating);
   const threshold = Number(summary.average_threshold || 3);
   return (
-    <div className={styles.root} dir={ar ? "rtl" : "ltr"} lang={lang}>
+    <div className={`${styles.root} ${styles.publicPanel}`} dir={ar ? "rtl" : "ltr"} lang={lang}>
       <div className={styles.head}>
         <p className={styles.eyebrow}>{ar ? "تقييمات موثقة" : "VERIFIED REVIEWS"}</p>
         <h2>{ar ? "ماذا قال عملاؤنا بعد زياراتهم؟" : "What clients said after their visits"}</h2>

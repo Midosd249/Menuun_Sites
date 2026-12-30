@@ -160,3 +160,11 @@
   .notice{padding:14px 16px;line-height:1.9}
   .head h2{font-size:1.375rem}
 }
+
+/* Audit 2026-12-30: specialist-schedule checkboxes were the smallest
+   targets (24px box). Bigger box; the wrapping label is the >=48px
+   touch target (owner-check-label), day head included. */
+.dayHead input[type="checkbox"],.serviceCard input[type="checkbox"]{
+  width:28px;height:28px;min-height:28px;flex:0 0 auto}
+.serviceCard :global(.owner-check-label){min-height:48px}
+.consent input[type="checkbox"]{width:28px;height:28px;min-height:28px}

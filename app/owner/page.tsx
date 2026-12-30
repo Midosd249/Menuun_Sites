@@ -43,6 +43,7 @@ import TeamAccess from "./team-access";
 import FeaturedServicesBar, { useFeaturedServices } from "./featured-services";
 import { useOwnerLocale } from "./locale-context";
 import AppointmentsWorkspace from "./appointments";
+import NewBookingAlerts from "./new-booking-alerts";
 import SpecialistSchedule from "./specialist-schedule";
 import ClientRecord from "./client-record";
 import { BookingPolicySettings, DueRemindersPanel } from "./reminders";
@@ -813,13 +814,13 @@ export default function OwnerPage() {
   };
 
   const nav = ([
-    { id: "overview", label: t.overview, icon: CalendarDays, badge: 0 },
-    { id: "appointments", label: t.appointments, icon: Clock3, badge: pendingRows.length },
-    { id: "services", label: t.services, icon: Scissors, badge: 0 },
-    { id: "team", label: t.team, icon: Users, badge: 0 },
-    { id: "growth", label: t.growth, icon: Star, badge: 0 },
-    { id: "settings", label: t.settings, icon: Settings2, badge: 0 },
-  ] as { id: Tab; label: string; icon: any; badge: number }[])
+    { id: "overview", label: t.overview, shortLabel: lang === "ar" ? "الرئيسية" : "Home", icon: CalendarDays, badge: 0 },
+    { id: "appointments", label: t.appointments, shortLabel: lang === "ar" ? "المواعيد" : "Bookings", icon: Clock3, badge: pendingRows.length },
+    { id: "services", label: t.services, shortLabel: lang === "ar" ? "الخدمات" : "Services", icon: Scissors, badge: 0 },
+    { id: "team", label: t.team, shortLabel: lang === "ar" ? "الفريق" : "Team", icon: Users, badge: 0 },
+    { id: "growth", label: t.growth, shortLabel: lang === "ar" ? "النمو" : "Growth", icon: Star, badge: 0 },
+    { id: "settings", label: t.settings, shortLabel: lang === "ar" ? "الصالون" : "Salon", icon: Settings2, badge: 0 },
+  ] as { id: Tab; label: string; shortLabel: string; icon: any; badge: number }[])
     .filter((n) => !role || allowedTabs.includes(n.id));
 
   if (loading) {
@@ -846,9 +847,8 @@ export default function OwnerPage() {
   return (
     <main className="owner-app" dir={lang==="ar"?"rtl":"ltr"} lang={lang}>
       <aside className="owner-sidebar">
-        <a className="owner-brand" href="/" aria-label={lang === "ar" ? "Menuun تصميم المواقع" : "Menuun Website Design"}>
-          <img src={lang === "ar" ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"} alt="Menuun" style={{ display: "block", width: 136, maxWidth: "100%", height: 52, objectFit: "contain" }} />
-          <small style={{ display: "block", fontSize: 11, marginTop: 4 }}>{lang === "ar" ? "تصميم المواقع" : "Website Design"}</small>
+        <a className="owner-brand" href="/" aria-label="Menuun">
+          <img className="owner-sidebar-logo" src={lang === "ar" ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"} alt="Menuun" />
         </a>
         <div className="owner-sidebar-label">{t.title}</div>
         <nav aria-label={t.title}>
@@ -857,11 +857,12 @@ export default function OwnerPage() {
               key={n.id}
               className={route.tab === n.id ? "owner-nav active" : "owner-nav"}
               aria-current={route.tab === n.id ? "page" : undefined}
+              aria-label={n.badge ? `${n.label} (${n.badge})` : n.label}
               onClick={() => navigate({ tab: n.id, section: null, edit: null, focus: null, filter: n.id === "appointments" ? route.filter : null })}
             >
               <n.icon size={18} aria-hidden="true" />
-              <span>{n.label}</span>
-              {n.badge ? <span className="owner-nav-badge" aria-label={`${n.badge}`}>{n.badge}</span> : null}
+              <span className="owner-nav-label"><span className="owner-nav-label-full">{n.label}</span><span className="owner-nav-label-short" aria-hidden="true">{n.shortLabel}</span></span>
+              {n.badge ? <span className="owner-nav-badge" aria-hidden="true">{n.badge}</span> : null}
             </button>
           ))}
         </nav>
@@ -879,9 +880,8 @@ export default function OwnerPage() {
       <section className="owner-main">
         <header className="owner-topbar">
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+            <div className="owner-topbar-brand" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
               <img className="owner-header-logo" src={lang === "ar" ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"} alt="Menuun" />
-              <small>{lang === "ar" ? "تصميم المواقع" : "Website Design"}</small>
             </div>
             <h1>{salon ? (lang === "ar" ? salon.name_ar || salon.name_en : salon.name_en || salon.name_ar) : t.title}</h1>
           </div>
@@ -950,6 +950,20 @@ export default function OwnerPage() {
           )
         ) : (
           <>
+            {/* Instant new-booking popup + tone on EVERY studio tab. */}
+            {db && (
+              <NewBookingAlerts
+                key={salon.id}
+                db={db}
+                salonId={salon.id}
+                lang={lang}
+                tz={tz}
+                role={role || ""}
+                specialists={barbers}
+                onOpen={() => navigate({ tab: "appointments", section: "list", filter: "pending", focus: null, edit: null })}
+                onChanged={() => { if (db && salon) void load(db, salon); }}
+              />
+            )}
             {route.tab === "overview" && (
               <div className="owner-overview">
                 <div className="owner-status-strip">

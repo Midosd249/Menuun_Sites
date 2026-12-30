@@ -184,7 +184,8 @@ test("portfolio, packages and location render only from the salon's own data", (
   assert.doesNotMatch(page, /GROOM_PACKAGE|DEMO_CONTACT|OUR_WORK_IMAGES|salon-demo-content/);
   assert.match(page, /portfolio\.length>0/);
   assert.match(page, /packageServices = services\.filter/);
-  assert.ok(page.includes("Open in Google Maps"));
+  assert.ok(page.includes("الاتجاهات") && page.includes("Directions"));
+  assert.match(page, /buildDirections/);
 });
 
 test("public page renders no placeholders and no invented prices", () => {
@@ -250,7 +251,8 @@ test("owner media library can replace hero/location images and edit bilingual ga
 test("contact actions use only the salon's stored phone and location media", () => {
   assert.match(page, /href=\{"tel:"\+displayPhone\}/);
   assert.match(page, /https:\/\/wa\.me\//);
-  assert.match(page, /Open in Google Maps/);
+  assert.match(page, /buildDirections/);
+  assert.match(page, /الاتجاهات/);
   assert.match(page, /kind==="location_image"/);
   assert.match(page, /kind==="hero_poster"/);
 });

@@ -202,3 +202,19 @@
 }
 .cardPine h3, .ticketTop h1 { color: #f7f6f1; }
 .cardPine .eyebrow { color: var(--lime); }
+
+/* Public reviews panel (audit 2026-12-30 #7): the section sits on all
+   three salon templates (Forge/Atelier dark, Oasis light). Pine/muted/
+   brass text on the dark templates measured 1.4-1.5:1, so the section
+   carries its own bone surface — every text pair then passes >=4.5:1
+   on every template (gated in scripts/check-contrast.mjs). */
+.publicPanel {
+  background: var(--bone); border: 1px solid var(--line);
+  border-radius: 20px; padding: clamp(22px, 4vw, 40px);
+  box-shadow: 0 18px 44px rgba(16, 22, 19, .14);
+}
+.publicPanel .reviewCard { box-shadow: 0 4px 14px rgba(38, 51, 42, .06); }
+.publicPanel .reviewCard:last-child { margin-bottom: 0; }
+/* Unselected stars were 2.4-2.8:1; darken to pass 4.5:1 on card/white. */
+.starOff { color: #6f7264; }
+.starBtn { color: #6b6e60; }

@@ -3,6 +3,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Facebook, Globe, ImagePlus, Instagram, MapPin, Trash2, Upload, Youtube } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resolveMediaUrls } from "@/lib/media-url.mjs";
+import { buildDirections, parseCoordinatesInput, validCoordinates } from "@/lib/maps.mjs";
 
 const BUCKET = "salon-public-media";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -54,6 +55,14 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
   // x_url/youtube_url arrive with the batch-2 migration; before it the
   // legacy six links keep working and these two stay honestly disabled.
   const [extendedLinksAvailable, setExtendedLinksAvailable] = useState(true);
+  // Salon coordinates (directions button): columns arrive with the
+  // coordinates migration; before it the fields stay honestly disabled
+  // and directions fall back to the Maps link / text address.
+  const [coordsAvailable, setCoordsAvailable] = useState(true);
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [coordsPaste, setCoordsPaste] = useState("");
+  const [coordsNote, setCoordsNote] = useState("");
   const [serviceImagesAvailable, setServiceImagesAvailable] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -83,12 +92,22 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     // (media, social, ...) must never empty the services/team lists, and
     // inactive services/profiles stay visible here so their photos can
     // still be managed. Errors surface as a notice, not as fake emptiness.
-    const [mediaResult, serviceResult, barberResult, socialResult] = await Promise.all([
+    const [mediaResult, serviceResult, barberResult, socialResult, coordsResult] = await Promise.all([
       db.from("media_assets").select("id,kind,storage_path,public_url,alt_ar,alt_en,sort_order").eq("salon_id", salonId).in("kind", ["gallery", "hero_poster", "location_image"]).order("sort_order"),
       db.from("services").select("id,name_ar,image_url,price_sar,duration_minutes,is_active").eq("salon_id", salonId).order("sort_order"),
       db.from("barbers").select("id,display_name,image_url,bio_ar,is_active").eq("salon_id", salonId).order("sort_order"),
-      db.from("salons").select("id,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url,x_url,youtube_url").eq("id", salonId).maybeSingle()
+      db.from("salons").select("id,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url,x_url,youtube_url").eq("id", salonId).maybeSingle(),
+      db.from("salons").select("latitude,longitude").eq("id", salonId).maybeSingle()
     ]);
+    if (coordsResult.error) {
+      // Pre-migration schema (or no grant yet): disable honestly.
+      setCoordsAvailable(false);
+    } else {
+      setCoordsAvailable(true);
+      const row = coordsResult.data as { latitude: number | string | null; longitude: number | string | null } | null;
+      setLatitude(row?.latitude != null ? String(row.latitude) : "");
+      setLongitude(row?.longitude != null ? String(row.longitude) : "");
+    }
     const failures: string[] = [];
     if (mediaResult.error) failures.push(mediaResult.error.message || "media");
     else {
@@ -311,13 +330,29 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     finally { setBusy(false); }
   }
 
+  function extractCoordinates() {
+    const source = coordsPaste.trim() || links.google_maps_url.trim();
+    const coords = parseCoordinatesInput(source);
+    if (!coords) {
+      setCoordsNote(lang === "ar"
+        ? "لم نجد إحداثيات داخل هذا النص. الروابط المختصرة (maps.app.goo.gl) لا تحمل إحداثيات: افتح الرابط في خرائط Google، انسخ الرابط الكامل من شريط العنوان، أو الصق الإحداثيات بصيغة 24.7136, 46.6753."
+        : "No coordinates found in that text. Short links (maps.app.goo.gl) carry none: open the link in Google Maps and copy the full address-bar URL, or paste coordinates as 24.7136, 46.6753.");
+      return;
+    }
+    setLatitude(String(coords.latitude));
+    setLongitude(String(coords.longitude));
+    setCoordsNote(lang === "ar"
+      ? `استُخرجت الإحداثيات: ${coords.latitude}, ${coords.longitude} — اضغط «حفظ» لتثبيتها.`
+      : `Extracted: ${coords.latitude}, ${coords.longitude} — press Save to store them.`);
+  }
+
   async function saveSocialLinks(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true); setNotice("");
     try {
       if (!socialLinksAvailable) throw new Error("يلزم تطبيق تحديث قاعدة البيانات لتفعيل روابط التواصل.");
-      const payload: Record<string, string | null> = {
+      const payload: Record<string, string | number | null> = {
         instagram_url: normalizeUrl(links.instagram_url),
         tiktok_url: normalizeUrl(links.tiktok_url),
         snapchat_url: normalizeUrl(links.snapchat_url),
@@ -329,7 +364,28 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
         payload.x_url = normalizeUrl(links.x_url);
         payload.youtube_url = normalizeUrl(links.youtube_url);
       }
+      let coordsDropped = false;
+      if (coordsAvailable) {
+        const latText = latitude.trim(), lngText = longitude.trim();
+        if (!latText && !lngText) {
+          payload.latitude = null;
+          payload.longitude = null;
+        } else {
+          const coords = validCoordinates(latText, lngText);
+          if (!coords) throw new Error(lang === "ar"
+            ? "الإحداثيات غير صالحة: أدخل خط عرض بين ‎-90 و90 وخط طول بين ‎-180 و180، أو الصق رابط خرائط Google واضغط «استخراج الإحداثيات»."
+            : "Invalid coordinates: latitude must be -90..90 and longitude -180..180, or paste a Google Maps link and press “Extract coordinates”.");
+          payload.latitude = coords.latitude;
+          payload.longitude = coords.longitude;
+        }
+      }
       let { data, error } = await db.from("salons").update(payload).eq("id", salonId).select("id").maybeSingle();
+      if (error && coordsAvailable && /latitude|longitude/.test(error.message || "")) {
+        const { latitude: _lat, longitude: _lng, ...noCoords } = payload;
+        ({ data, error } = await db.from("salons").update(noCoords).eq("id", salonId).select("id").maybeSingle());
+        coordsDropped = !error;
+        if (coordsDropped) setCoordsAvailable(false);
+      }
       let extendedDropped = false;
       if (error && extendedLinksAvailable && /x_url|youtube_url/.test(error.message || "")) {
         // Columns/grants vanished (pre-migration): save the legacy links
@@ -342,9 +398,11 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
       if (error) throw error;
       if (!data) throw new Error("لا توجد صلاحية لتعديل روابط هذا الصالون.");
       await load();
-      setNotice(extendedDropped
+      setNotice(coordsDropped
+        ? (lang === "ar" ? "حُفظت الروابط، لكن الإحداثيات لم تُحفظ بعد: تُفعَّل مع تحديث قاعدة البيانات الخاص بالإحداثيات. زر الاتجاهات يعمل حالياً بالرابط أو العنوان النصي." : "Links saved, but coordinates were not saved yet: they activate with the coordinates database update. Directions currently use the link or text address.")
+        : extendedDropped
         ? (lang === "ar" ? "حُفظت الروابط، عدا X وYouTube: فعّل الدفعة 2 (تحديث قاعدة البيانات) لحفظهما." : "Links saved except X and YouTube: activate batch 2 (database update) to save those.")
-        : "تم حفظ روابط التواصل والموقع.");
+        : (lang === "ar" ? "تم حفظ روابط التواصل والموقع والإحداثيات." : "Social links, location and coordinates saved."));
     } catch (e: any) { setNotice(e?.message || "تعذر حفظ الروابط."); }
     finally { setBusy(false); }
   }
@@ -353,8 +411,8 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}><ImagePlus size={19}/><h2 style={{margin:0}}>صور وهوية الصالون</h2></div>
     <p style={{fontSize:12,color:"#5f6459",lineHeight:1.9,marginTop:0}}>أدر صور الهوية والخدمات والفريق ومعرض الأعمال وصورة الموقع من هنا. الصور لا تظهر للزوار إلا بعد نشر الصفحة، وعند إلغاء النشر تتوقف روابطها عن العمل.</p>
     {!canEdit && <p className="owner-readonly-reason" role="status">{lang === "ar" ? "دورك الحالي للاطّلاع على الصور والروابط فقط؛ تحرير المحتوى للمالك أو المدير." : "Your current role can view photos and links only; content editing is for the owner or manager."}</p>}
-    <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:13,lineHeight:1.9,margin:"0 0 18px"}}>
-      <input type="checkbox" checked={mediaConsent} disabled={!canEdit} onChange={e=>setMediaConsent(e.target.checked)} style={{marginTop:5}} />
+    <label style={{display:"flex",gap:10,alignItems:"center",minHeight:48,fontSize:13,lineHeight:1.9,margin:"0 0 18px",cursor:"pointer"}}>
+      <input type="checkbox" checked={mediaConsent} disabled={!canEdit} onChange={e=>setMediaConsent(e.target.checked)} style={{width:26,height:26,flex:"0 0 auto",accentColor:"#245443"}} />
       <span>أؤكد أن لدي حق نشر الصور التي أرفعها، بما فيها موافقة الأشخاص الظاهرين فيها. لن تُفعَّل أزرار الرفع قبل هذا التأكيد.</span>
     </label>
     <div className="menuun-media-logo">{logoUrl?<img src={displayUrl(logoUrl) || undefined} alt="شعار الصالون الحالي"/>:<div className="menuun-media-placeholder">لا يوجد شعار بعد</div>}<div><strong>شعار الصالون</strong><small>JPG أو PNG أو WebP أو AVIF — حتى 10 ميجابايت</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{busy?"جارٍ العمل…":"رفع / استبدال الشعار"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={uploadLogo}/></label>{logoUrl&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={removeLogo}><Trash2 size={14}/> إزالة الشعار</button>}</div></div>
@@ -401,6 +459,51 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
         <label><span><Globe size={15}/> الموقع الإلكتروني</span><input type="url" name="website_url" dir="ltr" placeholder="https://your-salon.com" value={links.website_url} disabled={busy||!socialLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,website_url:e.target.value}))}/></label>
         <label><span><span style={{fontWeight:800}}>X</span> X</span><input type="url" name="x_url" id="owner-focus-x_url" dir="ltr" placeholder="https://x.com/..." value={links.x_url} disabled={busy||!socialLinksAvailable||!extendedLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,x_url:e.target.value}))}/></label>
         <label><span><Youtube size={15}/> YouTube</span><input type="url" name="youtube_url" id="owner-focus-youtube_url" dir="ltr" placeholder="https://youtube.com/@..." value={links.youtube_url} disabled={busy||!socialLinksAvailable||!extendedLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,youtube_url:e.target.value}))}/></label>
+      </div>
+      <div style={{display:"grid",gap:10,marginTop:16}}>
+        <h4 style={{margin:0,fontSize:14}}>{lang === "ar" ? "إحداثيات الموقع (زر الاتجاهات)" : "Location coordinates (directions button)"}</h4>
+        <p style={{margin:0,fontSize:12,color:"#697469",lineHeight:1.9}}>
+          {lang === "ar"
+            ? "الصق رابط خرائط Google الكامل أو الإحداثيات، وسنستخرج الموقع الدقيق ليفتح زر «الاتجاهات» المسار من موقع العميل الحالي إلى صالونك. بلا إحداثيات يعمل الزر بالعنوان النصي."
+            : "Paste the full Google Maps link or coordinates; we extract the exact spot so the Directions button routes from the client's current location to your salon. Without coordinates it uses the text address."}
+        </p>
+        {!coordsAvailable && <p role="status" className="owner-notice">{lang === "ar" ? "حفظ الإحداثيات يُفعَّل مع تحديث قاعدة البيانات الخاص بها؛ حتى ذلك الحين يعمل زر الاتجاهات برابط الخرائط أو العنوان النصي." : "Saving coordinates activates with its database update; until then Directions uses the Maps link or text address."}</p>}
+        <label style={{display:"grid",gap:6,fontSize:13}}>
+          <span>{lang === "ar" ? "الصق رابط خرائط Google أو الإحداثيات" : "Paste a Google Maps link or coordinates"}</span>
+          <input type="text" dir="ltr" placeholder="https://www.google.com/maps/place/.../@24.7136,46.6753  ·  24.7136, 46.6753"
+            value={coordsPaste} disabled={busy || !canEdit}
+            onChange={e => setCoordsPaste(e.target.value)} />
+        </label>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+          <button type="button" className="owner-small-primary" disabled={busy || !canEdit} onClick={extractCoordinates}>
+            {lang === "ar" ? "استخراج الإحداثيات" : "Extract coordinates"}
+          </button>
+          {(latitude || longitude) && (
+            <button type="button" className="owner-small-primary" disabled={busy || !canEdit}
+              onClick={() => { setLatitude(""); setLongitude(""); setCoordsNote(""); }}>
+              {lang === "ar" ? "مسح الإحداثيات" : "Clear coordinates"}
+            </button>
+          )}
+          {(() => {
+            const preview = buildDirections({ latitude, longitude, googleMapsUrl: links.google_maps_url || null });
+            return preview ? (
+              <a className="owner-small-primary" href={preview.href} target="_blank" rel="noopener noreferrer">
+                {lang === "ar" ? "معاينة الاتجاهات ↗" : "Preview directions ↗"}
+              </a>
+            ) : null;
+          })()}
+        </div>
+        <div className="menuun-social-grid">
+          <label><span>{lang === "ar" ? "خط العرض (Latitude)" : "Latitude"}</span>
+            <input type="text" inputMode="decimal" dir="ltr" placeholder="24.713600" value={latitude}
+              disabled={busy || !coordsAvailable || !canEdit}
+              onChange={e => setLatitude(e.target.value)} /></label>
+          <label><span>{lang === "ar" ? "خط الطول (Longitude)" : "Longitude"}</span>
+            <input type="text" inputMode="decimal" dir="ltr" placeholder="46.675300" value={longitude}
+              disabled={busy || !coordsAvailable || !canEdit}
+              onChange={e => setLongitude(e.target.value)} /></label>
+        </div>
+        {coordsNote && <p role="status" className="owner-notice">{coordsNote}</p>}
       </div>
       {socialLinksAvailable && !extendedLinksAvailable && <p role="status" className="owner-notice">{lang === "ar" ? "روابط X وYouTube تُفعَّل مع الدفعة 2 (تحديث قاعدة البيانات)." : "X and YouTube links activate with batch 2 (database update)."}</p>}
       <button type="submit" className="owner-primary" disabled={busy||!socialLinksAvailable||!canEdit}>{busy?(lang === "ar" ? "جارٍ الحفظ…" : "Saving…"):(lang === "ar" ? "حفظ روابط التواصل" : "Save social links")}</button>

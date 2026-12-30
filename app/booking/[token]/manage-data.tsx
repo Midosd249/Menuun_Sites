@@ -41,6 +41,11 @@ export type ManagedAppointment = {
   salonPhone: string | null;
   salonWhatsapp: string | null;
   address: string | null;
+  /** Salon coordinates / Maps link for the directions button; null
+   *  until the coordinates migration lands (address fallback applies). */
+  latitude: number | null;
+  longitude: number | null;
+  googleMapsUrl: string | null;
   services: { nameAr: string; nameEn: string | null }[];
   specialistName: string | null;
   specialistNameEn: string | null;
@@ -191,6 +196,9 @@ export function normalizeManagedAppointment(data: unknown): ManagedAppointment |
     salonPhone: str(row, "salon_phone", "phone") || str(salon, "phone"),
     salonWhatsapp: str(row, "salon_whatsapp", "whatsapp") || str(salon, "whatsapp"),
     address: addressParts.length ? addressParts.join("، ") : null,
+    latitude: num(row, "salon_latitude", "latitude") ?? num(salon, "latitude"),
+    longitude: num(row, "salon_longitude", "longitude") ?? num(salon, "longitude"),
+    googleMapsUrl: str(row, "google_maps_url") || str(salon, "google_maps_url"),
     services,
     specialistName: str(row, "barber_name", "specialist_name", "barber_display_name")
       || str(barber, "display_name", "name"),
@@ -370,7 +378,9 @@ export function timeLabel(iso: string, lang: Lang, tz: string): string {
 export function moneyLabel(amount: number, currency: string, lang: Lang): string {
   try {
     return new Intl.NumberFormat(lang === "ar" ? "ar-SA" : "en-SA", {
-      style: "currency", currency, maximumFractionDigits: 2,
+      style: "currency", currency,
+      minimumFractionDigits: amount % 1 ? 2 : 0,
+      maximumFractionDigits: amount % 1 ? 2 : 0,
     }).format(amount);
   } catch {
     return `${amount} ${currency}`;

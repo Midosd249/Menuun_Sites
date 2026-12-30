@@ -52,7 +52,7 @@ export default function SignupForm() {
   return <main dir={ar ? "rtl" : "ltr"} lang={lang} style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f7f6f1", color: "#20221c" }}>
     <section style={{ width: "min(100%, 430px)", border: "1px solid #e4e2d9", borderRadius: 20, padding: 28, background: "#fff" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <Link href="/" style={{ color: "inherit", textDecoration: "none", fontWeight: 700, letterSpacing: ".12em" }}>MENUUN</Link>
+        <Link href="/" aria-label="Menuun home">{ar ? <img src="/assets/brand/menuun/final/menuun-logo-ar.svg" alt="Menuun" style={{ width: 132, height: 48, objectFit: "contain", display: "block" }} /> : <img src="/assets/brand/menuun/final/menuun-logo-en.svg" alt="Menuun" style={{ width: 132, height: 48, objectFit: "contain", display: "block" }} />}</Link>
         <button type="button" onClick={() => setLang(ar ? "en" : "ar")} style={{ border: "1px solid #ddd", borderRadius: 8, padding: "7px 10px", background: "white", cursor: "pointer" }}>{ar ? "English" : "العربية"}</button>
       </div>
       <h1 style={{ margin: "28px 0 8px", fontSize: 28 }}>{ar ? "إنشاء حساب" : "Create an account"}</h1>
@@ -68,7 +68,7 @@ export default function SignupForm() {
         {notice && <p role="status" style={{ color: "#355c38", fontSize: 13, lineHeight: 1.8 }}>{notice}</p>}
         <button type="submit" disabled={busy} style={{ border: 0, borderRadius: 10, padding: 13, background: "#d3f36b", fontWeight: 700, cursor: busy ? "wait" : "pointer" }}>{busy ? (ar ? "جارٍ إنشاء الحساب…" : "Creating account…") : (ar ? "إنشاء الحساب" : "Create account")}</button>
       </form>
-      <p style={{ marginTop: 18, fontSize: 13 }}>{ar ? "لديك حساب؟ " : "Already have an account? "}<Link href="/login" style={{ color: "#485d3c" }}>{ar ? "تسجيل الدخول" : "Sign in"}</Link></p>
+      <p style={{ marginTop: 18, fontSize: 13 }}>{ar ? "لديك حساب؟ " : "Already have an account? "}<Link href="/login" style={{ color: "#485d3c", display: "inline-flex", alignItems: "center", minHeight: 44, padding: "6px 4px" }}>{ar ? "تسجيل الدخول" : "Sign in"}</Link></p>
     </section>
   </main>;
 }
