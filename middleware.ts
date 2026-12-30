@@ -5,6 +5,18 @@ import { getSupabasePublicConfig } from "@/lib/supabase/config";
 // Protect all private Next.js surfaces, including /owner. Verify identity with Supabase SSR and fail closed when auth is unavailable; tenant membership is enforced separately by RLS and workspace queries.
 const PRIVATE_ROUTE_PREFIXES = ["/app", "/platform-admin", "/owner"];
 
+// Private manage links (/booking/<token>): never cached, never
+// indexed, no Referer leak. Set here as well as in next.config
+// headers so the guarantee holds on the actual response.
+function applyBookingHeaders(response: NextResponse, pathname: string) {
+  if (pathname === "/booking" || pathname.startsWith("/booking/")) {
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    response.headers.set("Referrer-Policy", "no-referrer");
+  }
+  return response;
+}
+
 function isPrivateRoute(pathname: string): boolean {
   return PRIVATE_ROUTE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -42,7 +54,7 @@ export async function middleware(request: NextRequest) {
     const response = NextResponse.next({ request });
     if (requestedLocale === "ar" || requestedLocale === "en") response.cookies.set("menuun-locale", requestedLocale, { path: "/", maxAge: 31536000, sameSite: "lax" });
     if (privateRoute) return loginRedirect(request, response, "auth_unavailable");
-    return response;
+    return applyBookingHeaders(response, request.nextUrl.pathname);
   }
 
   let response = NextResponse.next({ request });
@@ -87,7 +99,7 @@ export async function middleware(request: NextRequest) {
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
   }
 
-  return response;
+  return applyBookingHeaders(response, request.nextUrl.pathname);
 }
 
 export const config = {

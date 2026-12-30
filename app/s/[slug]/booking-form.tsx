@@ -4,12 +4,80 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./public-salon.module.css";
 import { emptyStateMessage } from "@/lib/public-salon-cta.mjs";
+import {
+  buildAppointmentIcs, buildManageLink, isManageTokenShape,
+} from "@/lib/manage-link.mjs";
 
 type Service = { id: string; name_ar: string; name_en?: string; price_sar: number; duration_minutes: number };
 type Barber = { id: string; display_name: string };
 
 type Slot = { starts_at: string; barber_id: string; barber_name: string };
-type Props = { slug: string; services: Service[]; barbers: Barber[]; timezone: string; language?: "ar" | "en"; hasContact?: boolean };
+type Props = {
+  slug: string; services: Service[]; barbers: Barber[]; timezone: string;
+  language?: "ar" | "en"; hasContact?: boolean;
+  // Batch 4: announced before booking when the salon's policy columns
+  // exist; null (pre-migration) shows nothing rather than a guess.
+  salonName?: string; currency?: string;
+  cancelNoticeHours?: number | null; rescheduleNoticeHours?: number | null;
+};
+
+type Confirmation = {
+  appointmentId: string; bookingCode: string | null;
+  manageToken: string | null;
+  startsAt: string; serviceName: string; specialistName: string;
+  durationMinutes: number; priceSar: number;
+};
+
+/** request_salon_appointment historically returned the appointment uuid;
+ *  batch 4 returns the manage token once. Accept exactly those two
+ *  shapes — no manage_link/manage_url/token aliases: a link is only
+ *  ever built locally from a well-shaped token on our own origin. */
+function parseBookingResult(data: unknown): {
+  appointmentId: string; bookingCode: string | null;
+  manageToken: string | null;
+} {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof data === "string") {
+    return uuid.test(data)
+      ? { appointmentId: data, bookingCode: null, manageToken: null }
+      : { appointmentId: "", bookingCode: null, manageToken: null };
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  if (row && typeof row === "object") {
+    const appointmentId = typeof row.appointment_id === "string" ? row.appointment_id : "";
+    const bookingCode = typeof row.booking_code === "string" && row.booking_code.trim()
+      ? row.booking_code : null;
+    const manageToken = isManageTokenShape(row.manage_token)
+      ? (row.manage_token as string) : null;
+    return { appointmentId, bookingCode, manageToken };
+  }
+  return { appointmentId: "", bookingCode: null, manageToken: null };
+}
+
+function manageUrlOf(c: Confirmation): string | null {
+  if (!c.manageToken) return null;
+  return buildManageLink(window.location.origin, c.manageToken);
+}
+
+// RFC 5545 calendar file via lib/manage-link.mjs (escaping + 75-byte
+// folding). The manage link is deliberately NOT inside: calendar
+// files get forwarded, and the link holder can manage the booking.
+function downloadIcs(c: Confirmation, salonName: string, english: boolean) {
+  const ics = buildAppointmentIcs({
+    startsAt: c.startsAt,
+    durationMinutes: c.durationMinutes,
+    serviceName: c.serviceName,
+    salonName,
+    specialistName: c.specialistName,
+    bookingCode: c.bookingCode,
+    appointmentId: c.appointmentId,
+    english,
+  });
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "menuun-appointment.ics"; a.click();
+  URL.revokeObjectURL(url);
+}
 
 function dateInZone(timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -35,7 +103,7 @@ function errorMessage(message: string, english: boolean) {
   return english ? "We could not send your request. Please try again." : "لم نتمكن من إرسال طلب الحجز الآن. يرجى المحاولة مرة أخرى.";
 }
 
-export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false }: Props) {
+export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false, salonName = "", currency = "SAR", cancelNoticeHours = null, rescheduleNoticeHours = null }: Props) {
   const english = language === "en";
   const today = useMemo(() => dateInZone(timezone || "Asia/Riyadh"), [timezone]);
   const maxDate = useMemo(() => {
@@ -52,6 +120,8 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [appointmentId, setAppointmentId] = useState("");
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const requestedService = new URLSearchParams(window.location.search).get("service");
@@ -125,7 +195,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     setSubmitting(true);
     setNotice(null);
     const db = createSupabaseBrowserClient();
-    const { data, error } = await db.rpc("request_salon_appointment", {
+    const bookingArgs = {
       p_salon_slug: slug,
       p_service_id: serviceId,
       p_barber_id: slot.barber_id,
@@ -133,7 +203,16 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       p_customer_phone: phone,
       p_starts_at: slot.starts_at,
       p_customer_note: note || null,
-    });
+    };
+    // Batch 4: the *_with_manage_link variant returns the private
+    // manage token once. Before its migration lands, fall back to the
+    // legacy uuid RPC so booking never breaks in the deploy window.
+    let { data, error } = await db.rpc(
+      "request_salon_appointment_with_manage_link", bookingArgs);
+    if (error && (error.code === "PGRST202" || error.code === "42883" ||
+        /does not exist|schema cache|Could not find the function/i.test(error.message || ""))) {
+      ({ data, error } = await db.rpc("request_salon_appointment", bookingArgs));
+    }
     setSubmitting(false);
     if (error || !data) {
       setNotice({ kind: "error", text: errorMessage(error?.message ?? "BOOKING_FAILED", english) });
@@ -144,11 +223,39 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       if (!refreshed.error) setSlots((refreshed.data ?? []) as Slot[]);
       return;
     }
-    setAppointmentId(String(data));
+    const parsed = parseBookingResult(data);
+    const chosenService = services.find((service) => service.id === serviceId);
+    setAppointmentId(parsed.appointmentId);
+    setConfirmation({
+      ...parsed,
+      startsAt: slot.starts_at,
+      serviceName: chosenService
+        ? (english ? chosenService.name_en || chosenService.name_ar : chosenService.name_ar)
+        : "",
+      specialistName: slot.barber_name || "",
+      durationMinutes: chosenService?.duration_minutes || 30,
+      priceSar: Number(chosenService?.price_sar || 0),
+    });
+    setCopied(false);
     setNotice({ kind: "success", text: english ? "Your request was sent and is awaiting salon confirmation." : "وصل طلبك بنجاح. حالة الطلب: بانتظار تأكيد الصالون." });
     setSelectedSlot("");
     formElement.reset();
   }
+
+  const selectedService = services.find((service) => service.id === serviceId) || null;
+  const money = (value: number) => {
+    try {
+      return new Intl.NumberFormat(english ? "en-SA" : "ar-SA", {
+        style: "currency", currency, maximumFractionDigits: 2,
+      }).format(value);
+    } catch { return `${value} ${currency}`; }
+  };
+  const confirmManageUrl = confirmation ? manageUrlOf(confirmation) : null;
+  const shareText = confirmation
+    ? (english
+        ? `My appointment${salonName ? ` at ${salonName}` : ""}: ${confirmation.serviceName}, ${localDateTime(confirmation.startsAt, timezone || "Asia/Riyadh", language)}.${confirmManageUrl ? ` Manage it here: ${confirmManageUrl}` : ""}`
+        : `موعدي${salonName ? ` لدى ${salonName}` : ""}: ${confirmation.serviceName}، ${localDateTime(confirmation.startsAt, timezone || "Asia/Riyadh", language)}.${confirmManageUrl ? ` إدارة الموعد: ${confirmManageUrl}` : ""}`)
+    : "";
 
   if (!services.length) {
     return <section className={styles.bookingSection} id="booking"><p className={styles.eyebrow}>{english ? "BOOKING" : "الحجز المباشر"}</p><h2>{english ? "Booking is not available yet." : "الحجز غير متاح حاليًا."}</h2><p className={styles.bookingHint}>{emptyStateMessage("booking", english, hasContact)}</p></section>;
@@ -161,14 +268,65 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     </div>
     {notice?.kind === "success" ? <div className={styles.bookingSuccess} role="status">
       <span className={styles.successMark}>✓</span><h3>{english ? "Booking request sent" : "تم إرسال طلب الحجز"}</h3><p>{notice.text}</p>
-      {appointmentId && <small>{english ? "Request ID: " : "رقم الطلب: "}{appointmentId.slice(0, 8).toUpperCase()}</small>}
-      <button type="button" className={styles.secondaryButton} onClick={() => { setNotice(null); setAppointmentId(""); }}>{english ? "Request another appointment" : "طلب موعد آخر"}</button>
+      {confirmation && <div className={styles.confirmSummary}>
+        <strong>{confirmation.serviceName}</strong>
+        <span>{localDateTime(confirmation.startsAt, timezone || "Asia/Riyadh", language)}{confirmation.specialistName ? ` · ${confirmation.specialistName}` : ""}</span>
+        <span>{confirmation.durationMinutes} {english ? "min" : "دقيقة"}{confirmation.priceSar > 0 ? ` · ${money(confirmation.priceSar)}` : ""}</span>
+        {(confirmation.bookingCode || appointmentId) && <small>{english ? "Booking code: " : "رقم الحجز: "}{confirmation.bookingCode || appointmentId.slice(0, 8).toUpperCase()}</small>}
+      </div>}
+      {confirmManageUrl ? <div className={styles.manageLinkBox}>
+        <h4>{english ? "Your private manage link" : "رابط إدارة موعدك الخاص"}</h4>
+        <p>{english
+          ? "Keep this link: with it you can view, reschedule or cancel your appointment anytime, without an account. Anyone holding the link can manage the appointment, so do not share it publicly."
+          : "احتفظ بهذا الرابط: به تستطيع عرض موعدك وإعادة جدولته أو إلغاءه في أي وقت دون حساب. من يملك الرابط يستطيع إدارة الموعد، فلا تنشره."}</p>
+        <div className={styles.manageLinkRow}>
+          <input type="text" readOnly value={confirmManageUrl} dir="ltr"
+            aria-label={english ? "Manage link" : "رابط إدارة الموعد"}
+            onFocus={(event) => event.target.select()} />
+        </div>
+        <div className={styles.manageActions}>
+          <a className={styles.primaryButton} href={confirmManageUrl} rel="noreferrer">{english ? "Open my appointment" : "فتح موعدي"}</a>
+          <button type="button" className={styles.secondaryButton} onClick={async () => {
+            try { await navigator.clipboard.writeText(confirmManageUrl); setCopied(true); }
+            catch { setCopied(false); }
+          }}>{copied ? (english ? "Link copied ✓" : "نُسخ الرابط ✓") : (english ? "Copy link" : "نسخ الرابط")}</button>
+          <a className={styles.secondaryButton} target="_blank" rel="noreferrer noopener"
+            href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>
+            {english ? "Save for yourself on WhatsApp" : "حفظ لنفسك عبر واتساب"}
+          </a>
+          <button type="button" className={styles.secondaryButton}
+            onClick={() => confirmation && downloadIcs(confirmation, salonName || slug, english)}>
+            {english ? "Add to calendar (.ics)" : "إضافة إلى التقويم"}
+          </button>
+          {typeof navigator !== "undefined" && "share" in navigator && (
+            <button type="button" className={styles.secondaryButton} onClick={() => {
+              void navigator.share({ title: english ? "My appointment" : "موعدي", text: shareText, url: confirmManageUrl }).catch(() => {});
+            }}>{english ? "Save for yourself…" : "حفظ لنفسك…"}</button>
+          )}
+          <p className={styles.shareWarning} role="note">
+            {english
+              ? "Saving sends the link to yourself. Warning: anyone you forward it to can view, reschedule or cancel this appointment — treat it like a key."
+              : "الحفظ يرسل الرابط إليك أنت. تنبيه: من ترسل إليه هذا الرابط يستطيع عرض موعدك وإعادة جدولته أو إلغاءه — عامله كمفتاح."}
+          </p>
+        </div>
+      </div> : <p className={styles.bookingHint}>{english
+        ? "The salon can send you a private link to manage this appointment; keep your booking code meanwhile."
+        : "يمكن للصالون إرسال رابط خاص لإدارة هذا الموعد؛ احتفظ برقم الحجز حتى يصلك."}</p>}
+      <button type="button" className={styles.secondaryButton} onClick={() => { setNotice(null); setAppointmentId(""); setConfirmation(null); }}>{english ? "Request another appointment" : "طلب موعد آخر"}</button>
     </div> : <form className={styles.bookingForm} onSubmit={submit}>
       <div className={styles.bookingFields}>
-        <label>{english ? "Service" : "الخدمة"}<select value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {service.duration_minutes} {english ? "min" : "دقيقة"}</option>)}</select></label>
+        <label>{english ? "Service" : "الخدمة"}<select value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {service.duration_minutes} {english ? "min" : "دقيقة"}{Number(service.price_sar) > 0 ? ` · ${money(Number(service.price_sar))}` : ""}</option>)}</select></label>
         <label>{english ? "Barber" : "مقدم الخدمة"}<select value={barberId} onChange={(event) => setBarberId(event.target.value)}><option value="">{english ? "Any available barber" : "أقرب موعد متاح"}</option>{barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.display_name}</option>)}</select></label>
         <label>{english ? "Date" : "التاريخ"}<input type="date" value={date} min={today} max={maxDate} onChange={(event) => setDate(event.target.value)} required /></label>
       </div>
+      {selectedService && <div className={styles.selectionSummary} role="status">
+        <strong>{english ? (selectedService.name_en || selectedService.name_ar) : selectedService.name_ar}</strong>
+        <span>◷ {selectedService.duration_minutes} {english ? "min" : "دقيقة"}</span>
+        <span className={styles.selectionPrice}>{Number(selectedService.price_sar) > 0
+          ? money(Number(selectedService.price_sar))
+          : (english ? "Ask the salon for the price" : "السعر عند الصالون")}</span>
+        {selectedSlot && <span>{localDateTime(selectedSlot, timezone || "Asia/Riyadh", language)}</span>}
+      </div>}
       <div className={styles.slotBlock}><div className={styles.slotHeading}><h3>{english ? "Available times" : "الأوقات المتاحة"}</h3><span>{date}</span></div>
         {loadingSlots ? <p className={styles.bookingHint} role="status">{english ? "Loading available times..." : "جارٍ تحميل المواعيد..."}</p>
           : uniqueSlots.length ? <div className={styles.slotGrid}>{uniqueSlots.map((slot) => <button key={slot.starts_at} type="button" className={selectedSlot === slot.starts_at ? styles.slotSelected : styles.slotButton} onClick={() => setSelectedSlot(slot.starts_at)} aria-pressed={selectedSlot === slot.starts_at}><strong>{localDateTime(slot.starts_at, timezone || "Asia/Riyadh", language).split(english ? ", " : "، ").slice(-1)[0]}</strong><small>{slot.barber_name}</small></button>)}</div>
@@ -181,6 +339,13 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       </div>
       {notice?.kind === "error" && <p className={styles.bookingError} role="alert">{notice.text}</p>}
       <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || !selectedSlot}>{submitting ? english ? "Sending request..." : "جارٍ إرسال الطلب..." : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
+      {(cancelNoticeHours != null || rescheduleNoticeHours != null) && (
+        <p className={styles.policyLine} role="note">
+          {english
+            ? `Cancellation policy: you can cancel${cancelNoticeHours != null ? ` up to ${cancelNoticeHours} hours` : ""} and reschedule${rescheduleNoticeHours != null ? ` up to ${rescheduleNoticeHours} hours` : ""} before your appointment from your private manage link, which you receive right after booking.`
+            : `سياسة الإلغاء والتغيير: يمكنك الإلغاء${cancelNoticeHours != null ? ` حتى ${cancelNoticeHours} ساعات` : ""} وإعادة الجدولة${rescheduleNoticeHours != null ? ` حتى ${rescheduleNoticeHours} ساعات` : ""} قبل موعدك، من رابط إدارتك الخاص الذي يصلك فور إتمام الحجز.`}
+        </p>
+      )}
       <p className={styles.bookingDisclaimer}>{english ? "Submitting a request does not automatically confirm the appointment. The salon must review and confirm it; unconfirmed requests expire automatically after 24 hours." : "إرسال الطلب لا يعني تأكيد الموعد تلقائيًا؛ سيظهر للصالون بانتظار المراجعة والتأكيد، وينتهي الطلب غير المؤكد تلقائياً بعد 24 ساعة."}</p>
     </form>}
   </section>;

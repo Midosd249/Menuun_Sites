@@ -91,6 +91,7 @@ const PAGE_SIZE = 30;
 export default function AppointmentsWorkspace(props: {
   db: SupabaseClient;
   salonId: string;
+  salonName?: string;
   lang: Lang;
   // Member role: specialists cannot reschedule/reassign/create manual
   // appointments (server rejects), and archiving is owner/manager only.
@@ -706,6 +707,9 @@ export default function AppointmentsWorkspace(props: {
       {selected && (
         <AppointmentDetailSheet
           role={props.role}
+          db={db}
+          salonId={salonId}
+          salonName={props.salonName}
           appointment={selected}
           lang={lang} tz={tz} adapter={adapter}
           specialists={specialists} services={services} businessHours={businessHours}

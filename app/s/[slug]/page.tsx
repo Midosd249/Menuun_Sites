@@ -58,11 +58,27 @@ async function getSalon(slug:string) {
     const fr = await db.from("salon_featured_services").select("service_id,position").eq("salon_id",salon.id).order("position");
     if (!fr.error && fr.data) featuredIds = fr.data.map((row:any)=>row.service_id);
   } catch { featuredIds = []; }
+  // Booking policies (batch 4): the dedicated public RPC returns only
+  // the two notice hours for an active/published salon. Before the
+  // migration lands the RPC is missing and the announcement simply
+  // stays hidden instead of breaking the page.
+  let policy: { cancel_notice_hours: number | null; reschedule_notice_hours: number | null } =
+    { cancel_notice_hours: null, reschedule_notice_hours: null };
+  try {
+    const pr = await db.rpc("get_public_salon_policy", { p_salon_slug: slug });
+    if (!pr.error && pr.data && typeof pr.data === "object") {
+      const row = pr.data as Record<string, unknown>;
+      policy = {
+        cancel_notice_hours: typeof row.cancel_notice_hours === "number" ? row.cancel_notice_hours : null,
+        reschedule_notice_hours: typeof row.reschedule_notice_hours === "number" ? row.reschedule_notice_hours : null,
+      };
+    }
+  } catch { /* pre-migration: policy stays unannounced */ }
   const allServices = (sr.data||[]) as Service[];
   const featuredSet = new Set(featuredIds);
   const featured = featuredIds.map(id=>allServices.find(x=>x.id===id)).filter((x):x is Service=>Boolean(x));
   const rest = allServices.filter(x=>!featuredSet.has(x.id));
-  return {salon:salon as Salon,services:[...featured,...rest],featuredIds:featured.map(x=>x.id),barbers:(br.data||[]) as Barber[],hours:(hr.data||[]) as Hours[],media:(mr.data||[]) as Media[]};
+  return {salon:salon as Salon,services:[...featured,...rest],featuredIds:featured.map(x=>x.id),barbers:(br.data||[]) as Barber[],hours:(hr.data||[]) as Hours[],media:(mr.data||[]) as Media[],policy};
 }
 
 export async function generateMetadata({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{lang?:string;template?:string}>}):Promise<Metadata> {
@@ -98,7 +114,7 @@ export default async function PublicSalonPage({params,searchParams}:{params:Prom
     } catch (e:any) { if (e?.digest?.startsWith?.("NEXT_REDIRECT")) throw e; }
     notFound();
   }
-  const {salon,services,barbers,hours,media,featuredIds} = result;
+  const {salon,services,barbers,hours,media,featuredIds,policy} = result;
   const requestedTemplate = search?.template;
   let previewTemplate: string | undefined;
   if (requestedTemplate && ["atelier","oasis","rose"].includes(requestedTemplate)) {
@@ -200,7 +216,7 @@ export default async function PublicSalonPage({params,searchParams}:{params:Prom
       {displayServices.length ? <div className={styles.services}>{displayServices.map((service,index)=>{const label=english?(service.name_en || service.name_ar):service.name_ar;const description=english?(service.description_en || service.description_ar):service.description_ar;const price=Number(service.price_sar)>0?money(Number(service.price_sar),salon.currency_code):(english?"Ask for price":"تواصل لمعرفة السعر");const image=mediaUrl(service.image_url);return <article className={styles.service} key={service.id}>{image && <div className={styles.serviceImage}><SalonImage src={image} alt={label} loading="lazy" /></div>}<span className={styles.serviceIndex}>{String(index+1).padStart(2,"0")}</span><div className={styles.serviceInfo}><h3>{label}{featuredIds.includes(service.id) && <span className={styles.featuredBadge}>{english?"Featured":"مختارة"}</span>}</h3>{description && <p>{description}</p>}<span>◷ {service.duration_minutes} {english?"min":"دقيقة"}</span></div><strong className={styles.price}>{price}</strong><div className={styles.serviceActions}><a className={styles.serviceAction} href={bookingHref(service.id)} aria-label={(english?"Book service ":"حجز خدمة ")+label}>{english?"Book this service":"احجز الخدمة"} ↗</a></div></article>})}</div> : <p className={styles.empty}>{emptyStateMessage("services", english, ctas.hasContact)}</p>}
       {displayPackages.map(groomPackage=>{const label=english?(groomPackage.name_en || groomPackage.name_ar):groomPackage.name_ar;const description=english?(groomPackage.description_en || groomPackage.description_ar):groomPackage.description_ar;const image=mediaUrl(groomPackage.image_url);return <article className={styles.groomPackage} key={groomPackage.id}>{image && <div className={styles.groomImage}><SalonImage src={image} alt={label} loading="lazy"/></div>}<div className={styles.groomCopy}><p className={styles.eyebrow}>{english?"PACKAGE":"باقة"}</p><h3>{label}</h3>{description && <p>{description}</p>}<div className={styles.groomMeta}><span>◷ {groomPackage.duration_minutes} {english?"min":"دقيقة"}</span><strong>{Number(groomPackage.price_sar)>0?money(Number(groomPackage.price_sar),salon.currency_code):(english?"Ask for price":"تواصل لمعرفة السعر")}</strong></div><div className={styles.serviceActions}><a className={styles.serviceAction} href={bookingHref(groomPackage.id)}>{english?"Book this service":"احجز الخدمة"} ↗</a></div></div></article>})}
     </section>
-    <PublicBookingForm slug={salon.slug} services={bookingServices} barbers={barbers} timezone={salon.timezone} language={english ? "en" : "ar"} hasContact={ctas.hasContact} />
+    <PublicBookingForm slug={salon.slug} services={bookingServices} barbers={barbers} timezone={salon.timezone} language={english ? "en" : "ar"} hasContact={ctas.hasContact} salonName={english ? displaySalonNameEn : displaySalonNameAr} currency={salon.currency_code} cancelNoticeHours={policy.cancel_notice_hours} rescheduleNoticeHours={policy.reschedule_notice_hours} />
     <section className={styles.teamSection} id="team"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{english ? "THE PEOPLE BEHIND THE CRAFT" : "الأشخاص وراء التجربة"}</p><h2>{english ? "Meet the team." : "تعرف على فريقنا."}</h2></div><p>{english ? "Care, craft and attention to detail in every visit." : "خبرة واهتمام بالتفاصيل في كل زيارة."}</p></div>{displayBarbers.length ? <div className={styles.teamGrid}>{displayBarbers.map(b=>{const image=mediaUrl(b.image_url);return <article className={styles.person} key={b.id}><div className={styles.personImage}>{image ? <SalonImage src={image} alt={english ? (b.display_name_en||b.display_name) : b.display_name} loading="lazy" /> : <span aria-hidden="true">{(english?(b.display_name_en||b.display_name):b.display_name).trim().charAt(0)}</span>}</div><h3>{english?(b.display_name_en||b.display_name):b.display_name}</h3>{(english?b.title_en||b.title_ar:b.title_ar)&&<p className={styles.personTitle}>{english?b.title_en||b.title_ar:b.title_ar}</p>}{(english?b.bio_en||b.bio_ar:b.bio_ar)&&<p>{english?b.bio_en||b.bio_ar:b.bio_ar}</p>}{(english?b.specialties_en||b.specialties_ar:b.specialties_ar)&&<p className={styles.personSpecialties}><strong>{english?"Specialties":"التخصصات"}: </strong>{english?b.specialties_en||b.specialties_ar:b.specialties_ar}</p>}{(english?b.availability_en||b.availability_ar:b.availability_ar)&&<p>{english?"Availability":"التوفر"}: {english?b.availability_en||b.availability_ar:b.availability_ar}</p>}{b.booking_url&&/^https:\/\//i.test(b.booking_url)&&<a className={styles.serviceAction} href={b.booking_url} target="_blank" rel="noopener noreferrer">{english?"Book with this barber":"احجز مع الحلاق"} ↗</a>}</article>})}</div> : <p className={styles.empty}>{english?"Team profiles will be published here soon.":"ستُنشر ملفات الفريق هنا قريباً."}</p>}</section>
     {portfolio.length>0 && <section className={styles.gallerySection} id="work"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{english?"THE PORTFOLIO":"معرض العناية والتصفيف"}</p><h2>{english?"Our work, in detail.":"أعمالنا، بتفاصيلها."}</h2></div><p>{english?"A portfolio of fades, classic cuts, beard work and polished occasion looks.":"نماذج من التدرّجات والقصات الكلاسيكية وتهذيب اللحية والإطلالات المميزة."}</p></div><div className={styles.workGallery}>{portfolio.map((image,index)=><figure className={styles.workItem} key={image.src}><SalonImage src={mediaUrl(image.src) || image.src} alt={english?image.alt_en:image.alt_ar} loading="lazy" style={{aspectRatio:"4 / 5",objectFit:"cover"}}/><figcaption><span>{english?image.category_en:image.category_ar}</span><span>{String(index+1).padStart(2,"0")}</span></figcaption></figure>)}</div></section>}
     <section className={styles.infoSection} id="hours"><div className={styles.infoIntro}><p className={styles.eyebrow}>{english ? "PLAN YOUR VISIT" : "خطوتك التالية"}</p><h2>{english ? "Your next visit, made easy." : "نرتب زيارتك بكل سهولة."}</h2><p>{ctas.hasContact ? (english ? "Ask us about a service or arrange your next appointment." : "تواصل معنا للاستفسار عن الخدمة المناسبة أو لتنسيق موعدك القادم.") : (english ? "Visit details will appear here once published." : "ستظهر تفاصيل الزيارة هنا فور نشرها.")}</p>{wa && <a className={styles.primaryButton} target="_blank" rel="noopener noreferrer" href={waHref(english ? "Hello, I would like to ask about your salon services." : "مرحبًا، أرغب في الاستفسار عن "+displaySalonNameAr)}>{english ? "Chat on WhatsApp" : "تواصل عبر واتساب"} ↗</a>}</div>

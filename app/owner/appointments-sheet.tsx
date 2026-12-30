@@ -5,6 +5,8 @@
 // sheet, full Arabic RTL / English LTR copy.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ManageLinkSection } from "./reminders";
 import {
   ApptConflictError, ApptUnavailableError, STATUS_LABELS, bookingCode, dayRangeUtc,
   dayKeyInTz, dayLabel, displayStatus, durationOf, findConflict, hhmm,
@@ -52,6 +54,7 @@ const copy = {
     phoneRequired: "أدخل رقم جوال صحيحاً (8 أرقام على الأقل).",
     serviceRequired: "اختر الخدمة والمختص والوقت أولاً.",
     sources: { public_web: "حجز من الموقع", owner_manual: "يدوي من الاستوديو", phone: "هاتفي", walk_in: "حضوري" } as Record<string, string>,
+    eventKinds: { created: "إنشاء", status_changed: "تغيير حالة", rescheduled: "إعادة جدولة", reassigned: "تغيير مختص", note_updated: "تحديث ملاحظة", archived: "أرشفة", unarchived: "إلغاء أرشفة", manage_token_rotated: "تدوير رابط الإدارة — الرابط السابق توقف", reminder_sent: "تذكير مُرسل" } as Record<string, string>,
   },
   en: {
     close: "Close", bookingCode: "Booking code", customer: "Customer", service: "Service",
@@ -88,6 +91,7 @@ const copy = {
     phoneRequired: "Enter a valid mobile number (at least 8 digits).",
     serviceRequired: "Choose the service, specialist and time first.",
     sources: { public_web: "Website booking", owner_manual: "Manual (studio)", phone: "Phone", walk_in: "Walk-in" } as Record<string, string>,
+    eventKinds: { created: "Created", status_changed: "Status change", rescheduled: "Rescheduled", reassigned: "Specialist changed", note_updated: "Note updated", archived: "Archived", unarchived: "Unarchived", manage_token_rotated: "Manage link rotated — previous link stopped", reminder_sent: "Reminder sent" } as Record<string, string>,
   },
 } as const;
 type Copy = (typeof copy)["ar"];
@@ -204,6 +208,10 @@ export function AppointmentDetailSheet(props: SheetCommon & {
   // (SPECIALIST_CANNOT_RESCHEDULE / role guard), so hide them instead
   // of surfacing an error after the fact.
   role?: string;
+  // Batch 4 manage link (copy/rotate). Optional so older mounts degrade.
+  db?: SupabaseClient;
+  salonId?: string;
+  salonName?: string;
   appointment: AppointmentRow;
   canPay: boolean;
   paymentsAvailable: boolean;
@@ -496,6 +504,18 @@ export function AppointmentDetailSheet(props: SheetCommon & {
         </div>
       )}
 
+      {props.db && props.salonId && props.role !== "specialist" && actionable && (
+        <ManageLinkSection
+          db={props.db}
+          salonId={props.salonId}
+          appointmentId={appt.id}
+          customerName={appt.customer_name}
+          customerPhone={phoneMasked ? null : appt.customer_phone}
+          salonName={props.salonName || ""}
+          lang={lang}
+        />
+      )}
+
       <section className="appt-section" aria-label={t.internalNotes}>
         <h3>{t.internalNotes}</h3>
         <p className="appt-hint">{t.internalNotesHint}</p>
@@ -519,7 +539,14 @@ export function AppointmentDetailSheet(props: SheetCommon & {
         ) : (
           <ol className="appt-events">
             {events.map((ev) => (
-              <li key={ev.id}>
+              <li key={ev.id} className={
+                ev.event_kind === "manage_token_rotated" ||
+                ev.event_kind === "reminder_sent" ||
+                ev.actor_role === "client_link"
+                  ? "appt-event-highlight" : undefined}>
+                {ev.event_kind && t.eventKinds[ev.event_kind] && (
+                  <span className="appt-event-kind">{t.eventKinds[ev.event_kind]}</span>
+                )}
                 <strong>{STATUS_LABELS[ev.to_status]?.[lang] || ev.to_status}</strong>
                 {ev.from_status && <> ← {STATUS_LABELS[ev.from_status]?.[lang] || ev.from_status}</>}
                 <span className="appt-event-time">

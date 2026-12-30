@@ -7,7 +7,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/owner", "/login", "/signup", "/forgot-password", "/reset-password", "/auth/", "/api/"],
+      // /booking/<token> is a private manage link: never crawl it.
+      disallow: ["/owner", "/booking/", "/login", "/signup", "/forgot-password", "/reset-password", "/auth/", "/api/"],
     },
     sitemap: new URL("/sitemap.xml", origin).toString(),
   };

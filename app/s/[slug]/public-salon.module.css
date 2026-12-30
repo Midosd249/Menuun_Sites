@@ -827,3 +827,45 @@
      reachable by scrolling and made the bar wrap to two rows. */
   .hero .heroActions:has(.primaryButton) .secondaryButton:last-of-type{display:none}
 }
+
+/* Batch 4 — booking confirmation manage link, selection summary,
+   announced cancellation policy. The manage-link box carries its own
+   light surface + dark ink on every template: inheriting template
+   colours made its heading unreadable on atelier (dark green on
+   dark brown, batch-4 visual review). */
+.selectionSummary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;
+  border:1px solid rgba(140,140,128,.4);background:rgba(140,140,128,.08);
+  border-radius:8px;padding:14px 16px;margin-bottom:22px;font-size:13px}
+.selectionSummary strong{font-size:15px}
+.selectionPrice{font-weight:800;color:var(--salon-accent)}
+.templateOasis .selectionPrice,.templateRose .selectionPrice{color:inherit}
+.policyLine{border-inline-start:3px solid var(--salon-accent);
+  background:rgba(140,140,128,.08);padding:12px 14px;margin:16px 0 0;
+  font-size:12.5px;line-height:1.95;text-align:start}
+.confirmSummary{display:grid;justify-items:center;gap:5px;margin:16px auto 4px;
+  font-size:13px;line-height:1.8}
+.confirmSummary strong{font-size:17px}
+.confirmSummary small{direction:ltr}
+.manageLinkBox{border:1.5px dashed #8a6d3b;border-radius:10px;
+  background:#FFFCF5;color:#1B211D;
+  padding:20px;margin:20px auto;max-width:560px;text-align:start}
+.manageLinkBox h4{margin:0 0 8px;font-size:16px;font-weight:800;color:#1B382E}
+.manageLinkBox p{font-size:12.5px;line-height:1.95;margin:0 0 14px;color:#3E4A41}
+.manageLinkBox .secondaryButton{border-color:#1B382E88;color:#1B382E;background:transparent}
+.manageLinkBox .secondaryButton:hover{border-color:#1B382E;color:#1B382E}
+.manageLinkRow input{width:100%;min-width:0;min-height:48px;
+  border:1px solid #8a6d3b88;border-radius:6px;
+  background:#fff;color:#1B211D;padding:11px 12px;
+  font-size:13px}
+.shareWarning{flex:1 1 100%;margin:2px 0 0;font-size:12px;line-height:1.9;
+  color:#7A4D0E;font-weight:700}
+/* Floating "Ask us" launcher must never cover confirmation actions
+   on phones: reserve clear space under the success block. */
+@media(max-width:640px){
+  .bookingSuccess{padding-bottom:104px}
+  .bookingSection{padding-bottom:104px}
+}
+.manageActions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.manageActions>*{flex:1 1 150px;min-height:48px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;text-align:center}
+@media(max-width:480px){.manageActions>*{flex:1 1 100%}}
