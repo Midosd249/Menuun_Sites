@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./public-salon.module.css";
 import { emptyStateMessage } from "@/lib/public-salon-cta.mjs";
-import { subscriptionErrorMessage } from "@/lib/plans.mjs";
+import { bookingErrorMessage, nearestAlternativeSlots } from "@/lib/booking-errors.mjs";
 import {
   buildAppointmentIcs, buildManageLink, isManageTokenShape,
 } from "@/lib/manage-link.mjs";
@@ -95,21 +95,6 @@ function localDateTime(value: string, timeZone: string, language: "ar" | "en") {
   }).format(new Date(value));
 }
 
-function errorMessage(message: string, english: boolean) {
-  // Batch 5: subscription paused/expired — polite, no plan details.
-  if (/SALON_SUBSCRIPTION_INACTIVE/.test(message)) {
-    return subscriptionErrorMessage(message, english ? "en" : "ar")
-      || (english ? "Online booking is temporarily paused for this salon. Please contact the salon directly to book."
-                  : "الحجز الإلكتروني متوقف مؤقتاً لهذا الصالون. تواصل مع الصالون مباشرة لحجز موعدك.");
-  }
-  if (/SLOT|EXCLUSION|duplicate key|no rows/i.test(message)) return english ? "That time is no longer available. Refresh and choose another." : "هذا الموعد لم يعد متاحًا. حدّث الأوقات واختر موعدًا آخر.";
-  if (/SALON_NOT_AVAILABLE|SERVICE_NOT_AVAILABLE|BARBER_NOT_AVAILABLE/i.test(message)) return english ? "The salon or service is no longer available." : "تعذّر إتمام الطلب لأن الصالون أو الخدمة لم تعد متاحة.";
-  if (/OUTSIDE_BUSINESS_HOURS|INVALID_APPOINTMENT_TIME|INVALID_AVAILABILITY_DATE/i.test(message)) return english ? "That time is unavailable. Choose another time." : "الوقت المختار غير متاح. اختر وقتًا آخر.";
-  if (/BOOKING_RATE_LIMITED/i.test(message)) return english ? "Too many requests right now. Please wait a while and try again, or contact the salon directly." : "وصلت طلبات كثيرة مؤخراً. انتظر قليلاً وحاول مرة أخرى، أو تواصل مع الصالون مباشرة.";
-  if (/INVALID_CUSTOMER_PHONE/i.test(message)) return english ? "Check the phone number and try again." : "تحقق من رقم الجوال وأعد المحاولة.";
-  return english ? "We could not send your request. Please try again." : "لم نتمكن من إرسال طلب الحجز الآن. يرجى المحاولة مرة أخرى.";
-}
-
 export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false, salonName = "", currency = "SAR", cancelNoticeHours = null, rescheduleNoticeHours = null }: Props) {
   const english = language === "en";
   const today = useMemo(() => dateInZone(timezone || "Asia/Riyadh"), [timezone]);
@@ -129,6 +114,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
   const [appointmentId, setAppointmentId] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [copied, setCopied] = useState(false);
+  const [alternatives, setAlternatives] = useState<Slot[]>([]);
 
   useEffect(() => {
     const requestedService = new URLSearchParams(window.location.search).get("service");
@@ -212,24 +198,49 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       p_customer_note: note || null,
     };
     // Batch 4: the *_with_manage_link variant returns the private
-    // manage token once. Before its migration lands, fall back to the
-    // legacy uuid RPC so booking never breaks in the deploy window.
-    let { data, error } = await db.rpc(
-      "request_salon_appointment_with_manage_link", bookingArgs);
-    if (error && (error.code === "PGRST202" || error.code === "42883" ||
-        /does not exist|schema cache|Could not find the function/i.test(error.message || ""))) {
+    // manage token once. Fall back to the legacy uuid RPC ONLY when
+    // PostgREST itself cannot find that function (PGRST202). Batch 7
+    // lesson: SQLSTATE 42883 from INSIDE the function (a missing
+    // private helper) must not trigger the fallback — it hid the real
+    // cause behind a second identical failure and a generic message.
+    let result;
+    try {
+      result = await db.rpc(
+        "request_salon_appointment_with_manage_link", bookingArgs);
+    } catch (thrown) {
+      result = { data: null, error: thrown as { message?: string; code?: string } };
+    }
+    let { data, error } = result;
+    if (error && error.code === "PGRST202") {
       ({ data, error } = await db.rpc("request_salon_appointment", bookingArgs));
     }
     setSubmitting(false);
     if (error || !data) {
-      setNotice({ kind: "error", text: errorMessage(error?.message ?? "BOOKING_FAILED", english) });
+      const failure = bookingErrorMessage(error ?? { message: "BOOKING_FAILED" }, english);
+      setNotice({ kind: "error", text: failure.text });
       setSelectedSlot("");
       const refreshed = await db.rpc("get_public_booking_slots", {
         p_salon_slug: slug, p_service_id: serviceId, p_date: date, p_barber_id: barberId || null,
       });
-      if (!refreshed.error) setSlots((refreshed.data ?? []) as Slot[]);
+      if (!refreshed.error) {
+        const fresh = (refreshed.data ?? []) as Slot[];
+        setSlots(fresh);
+        setAlternatives(
+          failure.kind === "conflict" || failure.kind === "outside_hours"
+            ? nearestAlternativeSlots(fresh, slot.starts_at, 3)
+            : []);
+      } else {
+        setAlternatives([]);
+      }
       return;
     }
+    setAlternatives([]);
+    // Batch 7: ping Push dispatch so the salon is notified even while
+    // the studio is closed. Fire-and-forget; booking already succeeded.
+    fetch("/api/push/dispatch", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug }), keepalive: true,
+    }).catch(() => {});
     const parsed = parseBookingResult(data);
     const chosenService = services.find((service) => service.id === serviceId);
     setAppointmentId(parsed.appointmentId);
@@ -345,6 +356,20 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
         <label className={styles.noteField}>{english ? "Notes (optional)" : "ملاحظات (اختياري)"}<textarea name="customer_note" maxLength={1000} rows={3} placeholder={english ? "Anything that will help us prepare for your visit" : "أي تفاصيل تساعدنا على تجهيز زيارتك"} /></label>
       </div>
       {notice?.kind === "error" && <p className={styles.bookingError} role="alert">{notice.text}</p>}
+      {alternatives.length > 0 && (
+        <div className={styles.alternatives} role="group"
+          aria-label={english ? "Nearby available times" : "أوقات قريبة متاحة"}>
+          <span>{english ? "Nearby available:" : "أوقات قريبة متاحة:"}</span>
+          {alternatives.map((alt) => (
+            <button key={alt.starts_at + alt.barber_id} type="button"
+              className={styles.alternativeButton}
+              onClick={() => { setSelectedSlot(alt.starts_at); setAlternatives([]); setNotice(null); }}>
+              {localDateTime(alt.starts_at, timezone || "Asia/Riyadh", language)}
+              {alt.barber_name ? ` · ${alt.barber_name}` : ""}
+            </button>
+          ))}
+        </div>
+      )}
       <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || !selectedSlot}>{submitting ? english ? "Sending request..." : "جارٍ إرسال الطلب..." : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
       {(cancelNoticeHours != null || rescheduleNoticeHours != null) && (
         <p className={styles.policyLine} role="note">

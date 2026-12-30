@@ -1,5 +1,8 @@
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { generateIcons } from "./generate-icons.mjs";
+
+generateIcons();
 
 const copies = [
   ["templates", "public/templates"],

@@ -1385,3 +1385,61 @@ input,select,textarea{font-size:16px}
 .appt-event-kind{display:inline-block;margin-inline-end:8px;padding:2px 9px;
   border-radius:var(--radius-pill);background:var(--brand-800);color:#FFFCF5;
   font-size:var(--text-caption);font-weight:800}
+
+/* ==========================================================================
+   BATCH 7 OVERFLOW FIXES — no horizontal page scroll on any internal
+   surface at 320/390. Chips wrap, calendar lanes stack, analytics table
+   becomes cards, bottom-nav labels ellipsize inside their column.
+   ========================================================================== */
+.owner-nav{min-width:0;overflow:hidden}
+.owner-nav span{display:block;width:100%;min-width:0}
+.appt-date-nav{flex-wrap:wrap;min-width:0}
+.appt-date-nav>*{min-width:0}
+.owner-chip{max-width:100%;overflow-wrap:anywhere;text-align:center}
+@media(max-width:760px){
+  .appt-status-chips{flex-wrap:wrap;overflow-x:visible}
+  .appt-status-chips .owner-chip{flex:0 1 auto}
+  .appt-day-scroll,.appt-week-scroll{overflow-x:visible}
+  .appt-day-grid{flex-direction:column;min-width:0}
+  .appt-time-gutter{display:none}
+  .appt-lane{flex:none;min-width:0;width:100%;border-inline-end:0;border-bottom:1px solid var(--line)}
+  .appt-lane:last-child{border-bottom:0}
+  .appt-week{grid-template-columns:minmax(0,1fr);min-width:0}
+  .appt-week-day{border-inline-end:0;border-bottom:1px solid var(--line)}
+  .appt-week-day:last-child{border-bottom:0}
+  .owner-table-scroll{overflow-x:visible;border:0}
+  .owner-analytics-table{min-width:0}
+  .owner-analytics-table thead{display:none}
+  .owner-analytics-table,.owner-analytics-table tbody,
+  .owner-analytics-table tr,.owner-analytics-table td{display:block;width:100%}
+  .owner-analytics-table tr{border:1px solid var(--line);border-radius:var(--radius-3);padding:12px 14px;margin-bottom:10px;background:var(--surface)}
+  .owner-analytics-table td{border-bottom:0;padding:5px 0;white-space:normal;overflow-wrap:anywhere;
+    display:flex;align-items:center;justify-content:space-between;gap:14px}
+  .owner-analytics-table td[data-label]::before{content:attr(data-label);color:var(--muted);
+    font-size:var(--text-caption);font-weight:700;flex-shrink:0}
+}
+@media(max-width:760px){
+  .appt-toolbar-actions>*{flex:1 1 130px;min-width:0;justify-content:center}
+  .appt-toolbar-actions .owner-primary{width:auto}
+  .appt-view-switch{flex-wrap:wrap;max-width:100%}
+}
+.appt-workspace{grid-template-columns:minmax(0,1fr)}
+.appt-workspace>*{min-width:0;max-width:100%}
+.appt-filters select,.appt-search{max-width:100%}
+@media(max-width:760px){
+  .appt-search{flex-basis:150px}
+  .appt-filters select{flex:1 1 130px;min-width:0}
+  .appt-date-nav strong{overflow-wrap:anywhere}
+}
+.appt-toolbar-actions .owner-primary,.appt-toolbar-actions .appt-text-button{overflow-wrap:normal;word-break:normal}
+@media(max-width:420px){
+  .appt-toolbar-actions>*{flex-basis:100%}
+}
+/* Batch 7 visual review smalls */
+@media(max-width:760px){
+  .owner-nav{font-size:12px}
+  .owner-nav span{white-space:normal;overflow-wrap:anywhere;line-height:1.25;text-align:center}
+}
+@media(max-width:420px){
+  .appt-status-chips .owner-chip{padding:8px 10px;font-size:12px;min-height:38px}
+}

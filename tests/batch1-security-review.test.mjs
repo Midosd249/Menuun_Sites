@@ -76,9 +76,9 @@ test("AI claim inserts nothing on rejection and record needs the claim token", (
   const route = read("app/api/public-salon-assistant/route.ts");
   assert.match(route, /p_record_token: recordToken/);
   assert.match(route, /p_attempts: attempts/);
-  // One final record call site for answered, one after the loop — never
-  // one per rejected provider attempt.
-  assert.equal((route.match(/await recordUsage\(/g) || []).length, 2);
+  // Batch 7: availability path also records (answered/fallback) — but
+  // never one record per rejected provider attempt.
+  assert.ok((route.match(/await recordUsage\(/g) || []).length >= 2);
   assert.doesNotMatch(route, /recordUsage\(provider\.name, "rejected"\)/);
 });
 

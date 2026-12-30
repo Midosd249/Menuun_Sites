@@ -189,6 +189,10 @@ test("public page hides booking form when subscription closed", () => {
   assert.match(publicPage, /bookingOpen/);
   assert.match(publicPage, /الحجز الإلكتروني متوقف مؤقتاً/);
   assert.match(publicPage, /Online booking is temporarily paused/);
-  assert.match(bookingForm, /SALON_SUBSCRIPTION_INACTIVE/);
-  assert.match(bookingForm, /subscriptionErrorMessage/);
+  // Batch 7: subscription copy lives in lib/booking-errors.mjs with
+  // every other specific booking error; the form delegates to it.
+  assert.match(bookingForm, /bookingErrorMessage/);
+  const bookingErrors = read("lib/booking-errors.mjs");
+  assert.match(bookingErrors, /SALON_SUBSCRIPTION_INACTIVE/);
+  assert.match(bookingErrors, /الحجز الإلكتروني متوقف مؤقتاً/);
 });
