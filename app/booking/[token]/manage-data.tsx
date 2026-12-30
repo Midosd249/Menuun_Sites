@@ -63,6 +63,10 @@ export type ManagedAppointment = {
   /** false when the salon is inactive/unpublished: view+cancel only. */
   salonAvailable: boolean;
   cancellationReason: string | null;
+  depositStatus: string | null;
+  depositAmountSar: number | null;
+  depositDeadline: string | null;
+  depositInstructions: string | null;
 };
 
 export type ManagedSlot = { startsAt: string; specialistName: string | null };
@@ -216,6 +220,10 @@ export function normalizeManagedAppointment(data: unknown): ManagedAppointment |
     canReschedule: bool(row, "can_reschedule"),
     salonAvailable: bool(row, "salon_available") ?? true,
     cancellationReason: str(row, "cancellation_reason"),
+    depositStatus: str(row, "deposit_status"),
+    depositAmountSar: num(row, "deposit_amount_sar"),
+    depositDeadline: str(row, "deposit_deadline"),
+    depositInstructions: str(row, "deposit_instructions"),
   };
 }
 

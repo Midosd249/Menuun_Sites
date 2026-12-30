@@ -1,19 +1,23 @@
 # Project State — Menuun Salons
 
-Last updated: 2026-12-30 (batch 1, local branch `feat/batch1-trust-fixes`,
-not pushed, not deployed).
+Last updated: 2026-12-30 (readiness close). LIVE at salon.menuun.com:
+batches 1–8, Majlis premium template (PR #50), legal pages
+(/privacy /terms /refunds), published WhatsApp support, guarded manual
+deposit, complete backup export + tested restore. The batch-1 notes
+below are historical. Weekly operations: docs/ops/weekly-operations.md.
 
 ## Identity and boundaries
 
 - Product: salon/barbershop SaaS, men's barbershops first, women's salons
   included. Arabic-first RTL, English LTR supported.
 - Public origin: `https://salon.menuun.com` via `MENUUN_PUBLIC_ORIGIN`
-  (default in code and `.env.example`). Domain is **not yet attached** in
-  Vercel/DNS; attaching waits for owner preview and push approval.
+  (default in code and `.env.example`). Domain attached and live.
   `site.menuun.com` is a superseded earlier name — do not use it.
 - Supabase (salons only): ref `kphypflbkbcvgcaupxxm`. Never touch the
   restaurants project `ublxptcqefujkbeepylc` (Menu_V3) from here.
-- No pricing, no electronic payments (deferred, no budget).
+- Pricing live (59/119/189 SAR/month, final price, manual bank-transfer
+  activation, simple receipt — not a ZATCA e-invoice). No payment
+  gateway (deferred until budget/revenue).
 
 ## Verified state
 

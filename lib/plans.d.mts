@@ -12,7 +12,7 @@ export interface Plan {
   name_ar: string;
   name_en: string;
   price_sar_monthly: number;
-  price_includes_vat: boolean;
+  price_is_final: boolean;
   currency: string;
   max_specialists: number;
   max_active_services: number;

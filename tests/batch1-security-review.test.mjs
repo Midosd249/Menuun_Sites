@@ -163,9 +163,10 @@ test("expired pending requests show as expired in the owner panel", () => {
   assert.match(owner, /created_at,status/);
 });
 
-test("docs forbid deploying code before the domain is attached", () => {
-  for (const file of ["README.md", "PROJECT_STATE.md", "docs/SESSION_HANDOFF.md"]) {
-    assert.match(read(file), /[Dd]o not\s+deploy/, file);
-    assert.match(read(file), /dead links/, file);
-  }
+test("docs state the live domain and migration-before-deploy rule", () => {
+  // Domain attached and live since 2026-12-30 (readiness close); the
+  // surviving contract is migration-before-deploy + marker verification.
+  assert.match(read("README.md"), /salon\.menuun\.com/);
+  assert.match(read("README.md"), /[Dd]o not deploy code that depends on a migration/);
+  assert.match(read("PROJECT_STATE.md"), /LIVE at salon\.menuun\.com/);
 });

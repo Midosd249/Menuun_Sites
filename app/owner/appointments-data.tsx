@@ -69,6 +69,11 @@ export type AppointmentRow = {
   internal_note?: string | null;
   cancellation_reason?: string | null;
   archived_at?: string | null;
+  // Guarded manual deposit (readiness close).
+  deposit_status?: string | null;
+  deposit_amount_sar?: number | null;
+  deposit_deadline?: string | null;
+  deposit_decided_at?: string | null;
 };
 
 export type AppointmentEvent = {
@@ -337,7 +342,7 @@ export type PageResult = {
 };
 
 const EXTENDED_COLUMNS =
-  "id,salon_id,service_id,barber_id,customer_name,customer_phone,customer_note,starts_at,ends_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,duration_minutes_snapshot,source,created_at,updated_at,booking_code,internal_note,cancellation_reason,archived_at";
+  "id,salon_id,service_id,barber_id,customer_name,customer_phone,customer_note,starts_at,ends_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,duration_minutes_snapshot,source,created_at,updated_at,booking_code,internal_note,cancellation_reason,archived_at,deposit_status,deposit_amount_sar,deposit_deadline,deposit_decided_at";
 const LEGACY_COLUMNS =
   "id,salon_id,service_id,barber_id,customer_name,customer_phone,customer_note,starts_at,ends_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,duration_minutes_snapshot,source,created_at,updated_at";
 // After the batch-3 migration customer_phone is RPC-only (specialist
@@ -507,6 +512,17 @@ export function createAppointmentsAdapter(db: SupabaseClient, salonId: string, r
     return { data: null, degraded: reason?.trim() ? "reason-not-saved" : undefined };
   }
 
+  /** One-tap deposit decision: confirm receipt or reject the hold. */
+  async function decideDeposit(
+    id: string, confirm: boolean,
+  ): Promise<AdapterResult<AppointmentRow | null>> {
+    const rpc = await db.rpc("decide_appointment_deposit", {
+      p_salon_id: salonId, p_appointment_id: id, p_confirm: confirm,
+    });
+    if (!rpc.error) return { data: (rpc.data as AppointmentRow) || null };
+    throw rpc.error;
+  }
+
   async function checkAvailability(input: {
     barberId: string | null; startsAtIso: string; durationMinutes: number;
     excludeId?: string; dayRows: AppointmentRow[]; tz: string;
@@ -658,7 +674,7 @@ export function createAppointmentsAdapter(db: SupabaseClient, salonId: string, r
   }
 
   return {
-    listPage, listRange, detail, transition, checkAvailability,
+    listPage, listRange, detail, transition, decideDeposit, checkAvailability,
     reschedule, saveInternalNotes, createManual, collectPayment, archiveFinished, subscribeAlerts,
   };
 }
