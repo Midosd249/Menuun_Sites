@@ -51,5 +51,8 @@ test("owner settings labels business names and dashboard has a testable sound ac
   assert.match(owner, /Business name \(Arabic\)/);
   assert.match(owner, /Business name \(English\)/);
   assert.match(stats, /Test sound|اختبار الصوت/);
-  assert.match(stats, /table:"appointments"/);
+  // Appointments left Realtime in batch 2: notifications channel + polling.
+  assert.match(stats, /table:"notifications"/);
+  assert.doesNotMatch(stats, /table:"appointments"/);
+  assert.match(stats, /setInterval/);
 });

@@ -18,7 +18,10 @@ test("Menuun platform wordmark is not injected into public salon templates", () 
 });
 
 test("owner statistics refresh for appointment changes and include collection/sound affordances", () => {
-  assert.match(stats, /table:"appointments"/);
+  // Appointments left Realtime in batch 2: notifications channel + polling.
+  assert.match(stats, /table:"notifications"/);
+  assert.doesNotMatch(stats, /table:"appointments"/);
+  assert.match(stats, /setInterval/);
   assert.match(stats, /get_salon_revenue_stats/);
   assert.match(stats, /price_sar_snapshot/);
   assert.match(stats, /notificationInsertIsNewBooking/);

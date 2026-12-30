@@ -1,61 +1,1902 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+
+// Owner studio (batch 2).
+//
+// Deep links: ?tab=&section=&filter=&edit=&focus= parsed with
+// @/lib/owner-tabs.mjs and written back with ownerTabHref via
+// router.push/replace; popstate re-parses so back/forward stay in sync.
+// A tab the member's role may not see (see @/lib/roles.mjs visibleTabs)
+// falls back to overview.
+//
+// Roles: owner/manager/receptionist/specialist all enter; revenue and
+// performance are owner/manager only and are not fetched for other roles;
+// content editing follows canEditContent, team access canManageTeam.
+// Specialist appointment scoping is enforced by RLS — the UI renders
+// whatever rows arrive.
+//
+// Payments are read/recorded only through get_appointment_payments /
+// record_appointment_payment; payment columns are not in the appointments
+// select and there is no direct payment write. Before the batch-2
+// migration those RPCs (and the new salon columns) may be missing: the UI
+// degrades with an honest "activate batch 2" message instead of crashing.
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  CalendarDays, Check, Clock3, Copy, Eye, Languages, LogOut, MessageCircle,
+  Phone, Plus, QrCode, RefreshCw, Scissors, Settings2, Star, Users, X,
+} from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isReservedSlug, MAX_SALONS_PER_ACCOUNT } from "@/lib/reserved-slugs.mjs";
+import { canEditContent, canManageTeam, canRecordPayment, canViewRevenue, visibleTabs } from "@/lib/roles.mjs";
+import { ownerTabHref, parseOwnerTab } from "@/lib/owner-tabs.mjs";
+import { evaluatePublishReadiness } from "@/lib/publish-readiness.mjs";
 import SalonQrCard from "./qr-card";
 import PublishPanel from "./publish-panel";
-import { isReservedSlug, MAX_SALONS_PER_ACCOUNT } from "@/lib/reserved-slugs.mjs";
 import TemplatePicker from "./template-picker";
 import SalonMediaEditor from "./media-editor";
 import HeroVideoEditor from "./hero-video-editor";
-import { useOwnerLocale } from "./locale-context";
 import NotificationsStats from "./notifications-stats";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { CalendarDays, Check, Clock3, Languages, LogOut, Plus, RefreshCw, Scissors, Settings2, Users, X } from "lucide-react";
-type Salon={id:string;slug:string;name_ar:string|null;name_en:string|null;is_published:boolean;is_active?:boolean;role?:string;phone:string|null;whatsapp:string|null;address_ar:string|null;city:string|null;timezone:string|null;template_key:string;logo_url:string|null};
-type Service={id:string;name_ar:string;name_en:string|null;description_ar:string|null;description_en:string|null;price_sar:number;duration_minutes:number;is_active:boolean;sort_order:number};
-type Barber={id:string;display_name:string;display_name_en:string|null;title_ar:string|null;title_en:string|null;bio_ar:string|null;bio_en:string|null;specialties_ar:string|null;specialties_en:string|null;availability_ar:string|null;availability_en:string|null;booking_url:string|null;is_active:boolean;sort_order:number};
-type Appointment={id:string;customer_name:string;customer_phone:string;starts_at:string;created_at?:string;status:string;service_name_ar_snapshot:string|null;service_name_en_snapshot:string|null;price_sar_snapshot:number|null;is_paid:boolean;paid_at:string|null;paid_amount_sar:number|null;payment_method:"cash"|"card"|"transfer"|null};
-type BusinessHour={weekday:number;opens_at:string|null;closes_at:string|null;is_closed:boolean};
-type Tab="overview"|"appointments"|"services"|"team"|"settings";type Lang="ar"|"en";
+import TeamAccess from "./team-access";
+import FeaturedServicesBar, { useFeaturedServices } from "./featured-services";
+import { useOwnerLocale } from "./locale-context";
+
+type Lang = "ar" | "en";
+type Tab = "overview" | "appointments" | "services" | "team" | "settings";
+// Section values come from lib/owner-tabs.mjs (OWNER_TAB_SECTIONS):
+// profile = identity + contact, media = appearance + photos,
+// links = social, slug = slug change + publish/QR.
+type SettingsSection = "profile" | "hours" | "media" | "links" | "slug";
+type Salon = {
+  id: string; slug: string; name_ar: string | null; name_en: string | null;
+  is_published: boolean; is_active?: boolean; role?: string;
+  phone: string | null; whatsapp: string | null; address_ar: string | null;
+  city: string | null; timezone: string | null; template_key: string; logo_url: string | null;
+};
+type SalonExtras = {
+  tagline_ar: string | null; tagline_en: string | null;
+  description_ar: string | null; description_en: string | null;
+  address_en: string | null;
+};
+type Service = { id: string; name_ar: string; name_en: string | null; description_ar: string | null; description_en: string | null; price_sar: number; duration_minutes: number; is_active: boolean; sort_order: number };
+type Barber = { id: string; display_name: string; display_name_en: string | null; title_ar: string | null; title_en: string | null; bio_ar: string | null; bio_en: string | null; specialties_ar: string | null; specialties_en: string | null; availability_ar: string | null; availability_en: string | null; booking_url: string | null; is_active: boolean; sort_order: number };
+type Appointment = { id: string; customer_name: string; customer_phone: string; starts_at: string; created_at?: string; status: string; service_name_ar_snapshot: string | null; service_name_en_snapshot: string | null; price_sar_snapshot: number | null; barber_id: string | null };
+type Payment = { isPaid: boolean; amount: number | null; method: string | null; paidAt: string | null };
+type BusinessHour = { weekday: number; opens_at: string | null; closes_at: string | null; is_closed: boolean };
+type RouteState = { tab: Tab; section: string | null; filter: string | null; edit: string | null; focus: string | null };
+type DialogState =
+  | { type: "cancel"; appointment: Appointment }
+  | { type: "complete"; appointment: Appointment }
+  | { type: "payment"; appointment: Appointment }
+  | null;
+
+const TABS: Tab[] = ["overview", "appointments", "services", "team", "settings"];
+const SETTINGS_SECTIONS: SettingsSection[] = ["profile", "hours", "media", "links", "slug"];
+const FILTERS = ["all", "today", "pending", "confirmed", "completed", "cancelled", "no_show", "expired"] as const;
+
 // A pending request expires after 24h or once its start passes (mirrors the
 // database lazy expiry); show it as expired instead of awaiting action.
-const isExpiredPending=(a:Appointment)=>a.status==="pending"&&(new Date(a.starts_at).getTime()<=Date.now()||(a.created_at?new Date(a.created_at).getTime()<Date.now()-24*3600*1000:false));
-const displayStatus=(a:Appointment)=>isExpiredPending(a)?"expired":a.status;
-const copy={ar:{title:"مساحة المالك",overview:"نظرة عامة",appointments:"المواعيد",services:"الخدمات والأسعار",team:"فريق العمل",settings:"الإعدادات",loading:"جارٍ تحميل مساحة العمل…",noSalon:"لا توجد منشأة مرتبطة بهذا الحساب.",newSalon:"إنشاء منشأة",nameAr:"اسم المنشأة بالعربية",nameEn:"اسم المنشأة بالإنجليزية",slug:"الرابط المختصر",create:"إنشاء",today:"مواعيد اليوم",pending:"بانتظار التأكيد",servicesCount:"الخدمات النشطة",teamCount:"أعضاء الفريق",upcoming:"المواعيد القادمة",empty:"لا توجد بيانات.",search:"ابحث بالاسم أو الجوال",all:"كل الحالات",price:"السعر",duration:"المدة بالدقائق",add:"إضافة",phone:"رقم التواصل",whatsapp:"واتساب",address:"العنوان",city:"المدينة",timezone:"المنطقة الزمنية",save:"حفظ التغييرات",published:"منشور",unpublished:"غير منشور",refresh:"تحديث",logout:"تسجيل الخروج",language:"English",confirm:"تأكيد",complete:"إكمال",cancel:"إلغاء",error:"تعذر إكمال العملية.",saved:"تم الحفظ.",cancelAsk:"هل تريد إلغاء الموعد؟",status:"الحالة",permission:"لا توجد صلاحية لهذه المنشأة."},en:{title:"Owner workspace",overview:"Overview",appointments:"Appointments",services:"Services & pricing",team:"Team",settings:"Business settings",loading:"Loading workspace…",noSalon:"No business is linked to this account.",newSalon:"Create a business",nameAr:"Business name (Arabic)",nameEn:"Business name (English)",slug:"Public slug",create:"Create",today:"Today's appointments",pending:"Pending",servicesCount:"Active services",teamCount:"Team members",upcoming:"Upcoming appointments",empty:"Nothing here yet.",search:"Search name or phone",all:"All statuses",price:"Price",duration:"Duration (minutes)",add:"Add",phone:"Phone",whatsapp:"WhatsApp",address:"Address",city:"City",timezone:"Time zone",save:"Save changes",published:"Published",unpublished:"Not published",refresh:"Refresh",logout:"Sign out",language:"العربية",confirm:"Confirm",complete:"Complete",cancel:"Cancel",error:"Could not complete the operation.",saved:"Changes saved.",cancelAsk:"Cancel this appointment?",status:"Status",permission:"You do not have access to this business."}};
-const statuses:Record<string,{ar:string;en:string}>={pending:{ar:"بانتظار التأكيد",en:"Pending"},expired:{ar:"منتهي (لم يُؤكَّد)",en:"Expired (unconfirmed)"},confirmed:{ar:"مؤكد",en:"Confirmed"},completed:{ar:"مكتمل",en:"Completed"},cancelled:{ar:"ملغي",en:"Cancelled"},no_show:{ar:"لم يحضر",en:"No-show"}};
-const money=(n:number,l:Lang)=>new Intl.NumberFormat(l==="ar"?"ar-SA":"en-SA",{style:"currency",currency:"SAR",minimumFractionDigits:2,maximumFractionDigits:2}).format(n||0);
-export default function OwnerPage(){
- const initialLocale=useOwnerLocale();
- const router=useRouter(),[db,setDb]=useState<SupabaseClient|null>(null),[lang,setLang]=useState<Lang>(initialLocale),[tab,setTab]=useState<Tab>("overview"),[email,setEmail]=useState(""),[salons,setSalons]=useState<Salon[]>([]),[salon,setSalon]=useState<Salon|null>(null),[services,setServices]=useState<Service[]>([]),[barbers,setBarbers]=useState<Barber[]>([]),[appointments,setAppointments]=useState<Appointment[]>([]),[businessHours,setBusinessHours]=useState<BusinessHour[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[filter,setFilter]=useState("all"),[search,setSearch]=useState(""),[editingService,setEditingService]=useState<string|null>(null),[editingBarber,setEditingBarber]=useState<string|null>(null);
- const t=copy[lang];const errorTextRef=useRef(t.error);errorTextRef.current=t.error;const selectedSalonIdRef=useRef<string|null>(null);
- useEffect(()=>{try{setDb(createSupabaseBrowserClient())}catch{setNotice("Supabase configuration is missing.");setLoading(false)}},[]);
- const load=useCallback(async(client:SupabaseClient,chosen?:Salon|null)=>{setNotice("");const {data:{user},error:ae}=await client.auth.getUser();if(ae||!user){router.replace("/login/?next=%2Fowner%2F");return}setEmail(user.email||"");const {data:m,error:me}=await client.from("salon_members").select("salon_id,role").eq("user_id",user.id).eq("is_active",true);if(me)throw me;const ids=[...new Set((m||[]).filter((x:any)=>["owner","manager"].includes(x.role)).map((x:any)=>x.salon_id))];if(!ids.length){setSalons([]);setSalon(null);setServices([]);setBarbers([]);setAppointments([]);setBusinessHours([]);return}let s:any,se:any;({data:s,error:se}=await client.from("salons").select("id,slug,name_ar,name_en,is_published,is_active,phone,whatsapp,address_ar,city,timezone,template_key,logo_url").in("id",ids));if(se&&/template_key/.test(se.message||"")){const fallback=await client.from("salons").select("id,slug,name_ar,name_en,is_published,is_active,phone,whatsapp,address_ar,city,timezone,logo_url").in("id",ids);s=(fallback.data||[]).map((x:any)=>({...x,template_key:"atelier"}));se=fallback.error}if(se)throw se;const list=((s||[]) as Salon[]).map(x=>({...x,role:(m||[]).find((y:any)=>y.salon_id===x.id)?.role}));setSalons(list);let persisted:string|null=null;try{persisted=sessionStorage.getItem("menuun-owner-selected-salon")}catch{}const preferred=chosen?.id||selectedSalonIdRef.current||persisted;const active=list.find(x=>x.id===preferred)||list[0]||null;selectedSalonIdRef.current=active?.id||null;try{if(active)sessionStorage.setItem("menuun-owner-selected-salon",active.id)}catch{}setSalon(active);if(!active)return;const [sv,b,a,h]=await Promise.all([client.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),client.from("barbers").select("id,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),client.from("appointments").select("id,customer_name,customer_phone,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,is_paid,paid_at,paid_amount_sar,payment_method").eq("salon_id",active.id).order("starts_at").limit(200),client.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("salon_id",active.id).order("weekday")]);const fail=[sv,b,a,h].find(x=>x.error);if(fail?.error)throw fail.error;setServices((sv.data||[]) as Service[]);setBarbers((b.data||[]) as Barber[]);setAppointments((a.data||[]) as Appointment[]);setBusinessHours((h.data||[]) as BusinessHour[])},[router]);
- useEffect(()=>{if(!db)return;let live=true;setLoading(true);load(db).catch(e=>live&&setNotice(e?.message||errorTextRef.current)).finally(()=>live&&setLoading(false));const {data:{subscription}}=db.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")router.replace("/login/?next=%2Fowner%2F")});return()=>{live=false;subscription.unsubscribe()}},[db,load,router]);
- const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setNotice("");try{await fn()}catch(e:any){setNotice(e?.message||t.error)}finally{setBusy(false)}};
- const today=useMemo(()=>{const n=new Date();return appointments.filter(a=>{const d=new Date(a.starts_at);return d.toDateString()===n.toDateString()&&!["cancelled","no_show"].includes(a.status)}).length},[appointments]);
- const visible=appointments.filter(a=>(filter==="all"||displayStatus(a)===filter)&&(!search||[a.customer_name,a.customer_phone].some(v=>(v||"").toLowerCase().includes(search.toLowerCase()))));
- async function createSalon(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db)return;const f=e.currentTarget,d=new FormData(f),slug=String(d.get("slug")||"").trim().toLowerCase();if(!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)){setNotice(lang==="ar"?"الرابط المختصر يجب أن يكون أحرفاً إنجليزية صغيرة وأرقاماً وشرطات.":"The slug must use lowercase letters, numbers and hyphens.");return}if(isReservedSlug(slug)){setNotice(lang==="ar"?"هذا الرابط محجوز للمنصة، اختر رابطاً آخر.":"That slug is reserved by the platform. Choose another.");return}await run(async()=>{const {error}=await db!.rpc("create_salon_with_owner",{p_slug:slug,p_name_ar:String(d.get("name_ar")||"").trim(),p_name_en:String(d.get("name_en")||"").trim()});if(error){const m=error.message||"";throw Error(/RESERVED_SALON_SLUG/.test(m)?(lang==="ar"?"هذا الرابط محجوز للمنصة، اختر رابطاً آخر.":"That slug is reserved by the platform."): /SALON_LIMIT_REACHED/.test(m)?(lang==="ar"?`وصلت إلى حد ${MAX_SALONS_PER_ACCOUNT} صالونات لهذا الحساب.`:`You reached the limit of ${MAX_SALONS_PER_ACCOUNT} salons for this account.`):/duplicate|unique/i.test(m)?(lang==="ar"?"هذا الرابط مستخدم بالفعل، اختر رابطاً آخر.":"That slug is already taken."):m)}await load(db!);f.reset()})}
- async function saveBusinessHours(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!salon)return;const d=new FormData(e.currentTarget);await run(async()=>{const rows=Array.from({length:7},(_,weekday)=>({salon_id:salon!.id,weekday,opens_at:String(d.get("opens_"+weekday)||"10:00"),closes_at:String(d.get("closes_"+weekday)||"22:00"),is_closed:d.get("closed_"+weekday)==="on"}));for(const row of rows){if(!row.is_closed&&row.opens_at>=row.closes_at)throw Error("وقت الإغلاق يجب أن يكون بعد وقت الافتتاح.");const {error}=await db!.from("business_hours").upsert(row,{onConflict:"salon_id,weekday"});if(error)throw error;}await load(db!,salon);setNotice(lang==="ar"?"تم حفظ ساعات العمل.":"Opening hours saved.")})}
- async function addService(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!salon)return;const f=e.currentTarget,d=new FormData(f);await run(async()=>{const {error}=await db!.from("services").insert({salon_id:salon!.id,name_ar:String(d.get("name_ar")||"").trim(),name_en:String(d.get("name_en")||"").trim()||null,description_ar:String(d.get("description_ar")||"").trim()||null,description_en:String(d.get("description_en")||"").trim()||null,price_sar:Number(d.get("price")),duration_minutes:Number(d.get("duration")),sort_order:services.length});if(error)throw error;await load(db!,salon);f.reset()})}
- async function updateService(e:FormEvent<HTMLFormElement>,service:Service){e.preventDefault();if(!db||!salon)return;const d=new FormData(e.currentTarget);await run(async()=>{const p={name_ar:String(d.get("name_ar")||"").trim(),name_en:String(d.get("name_en")||"").trim()||null,description_ar:String(d.get("description_ar")||"").trim()||null,description_en:String(d.get("description_en")||"").trim()||null,price_sar:Number(d.get("price")),duration_minutes:Number(d.get("duration")),is_active:d.get("is_active")==="on"};if(!p.name_ar||!Number.isFinite(p.price_sar)||p.price_sar<0||!Number.isInteger(p.duration_minutes)||p.duration_minutes<5||p.duration_minutes>480)throw Error("تحقق من اسم الخدمة والسعر والمدة.");const {data,error}=await db!.from("services").update(p).eq("id",service.id).eq("salon_id",salon!.id).select("id").maybeSingle();if(error)throw error;if(!data)throw Error(t.permission);setEditingService(null);await load(db!,salon)})}
- async function addBarber(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!salon)return;const f=e.currentTarget,d=new FormData(f);await run(async()=>{const booking=String(d.get("booking_url")||"").trim();if(booking&&!/^https:\/\//i.test(booking))throw Error("رابط الحجز يجب أن يبدأ بـ HTTPS.");const {error}=await db!.from("barbers").insert({salon_id:salon!.id,display_name:String(d.get("name")||"").trim(),display_name_en:String(d.get("name_en")||"").trim()||null,title_ar:String(d.get("title_ar")||"").trim()||null,title_en:String(d.get("title_en")||"").trim()||null,bio_ar:String(d.get("bio")||"").trim()||null,bio_en:String(d.get("bio_en")||"").trim()||null,specialties_ar:String(d.get("specialties_ar")||"").trim()||null,specialties_en:String(d.get("specialties_en")||"").trim()||null,availability_ar:String(d.get("availability_ar")||"").trim()||null,availability_en:String(d.get("availability_en")||"").trim()||null,booking_url:booking||null,sort_order:barbers.length});if(error)throw error;await load(db!,salon);f.reset()})}
- async function updateBarber(e:FormEvent<HTMLFormElement>,barber:Barber){e.preventDefault();if(!db||!salon)return;const d=new FormData(e.currentTarget);await run(async()=>{const booking=String(d.get("booking_url")||"").trim();if(booking&&!/^https:\/\//i.test(booking))throw Error("رابط الحجز يجب أن يبدأ بـ HTTPS.");const p={display_name:String(d.get("name")||"").trim(),display_name_en:String(d.get("name_en")||"").trim()||null,title_ar:String(d.get("title_ar")||"").trim()||null,title_en:String(d.get("title_en")||"").trim()||null,bio_ar:String(d.get("bio")||"").trim()||null,bio_en:String(d.get("bio_en")||"").trim()||null,specialties_ar:String(d.get("specialties_ar")||"").trim()||null,specialties_en:String(d.get("specialties_en")||"").trim()||null,availability_ar:String(d.get("availability_ar")||"").trim()||null,availability_en:String(d.get("availability_en")||"").trim()||null,booking_url:booking||null,is_active:d.get("is_active")==="on"};if(!p.display_name)throw Error("أدخل اسم عضو الفريق.");const {data,error}=await db!.from("barbers").update(p).eq("id",barber.id).eq("salon_id",salon!.id).select("id").maybeSingle();if(error)throw error;if(!data)throw Error(t.permission);setEditingBarber(null);await load(db!,salon)})}
- async function updateStatus(a:Appointment,status:string){if(!db||!salon)return;if(status==="cancelled"&&!confirm(t.cancelAsk))return;let payment_method:"cash"|"card"|"transfer"|null=null;if(status==="completed"&&confirm(lang==="ar"?"تم إكمال الموعد. هل تريد تسجيل الدفع الآن؟ اضغط إلغاء لتسجيله لاحقًا.":"Appointment completed. Record payment now? Cancel to record it later.")){const picked=prompt(lang==="ar"?"طريقة الدفع: cash أو card أو transfer":"Payment method: cash, card, or transfer","cash");if(picked==="cash"||picked==="card"||picked==="transfer")payment_method=picked}await run(async()=>{const patch:any={status};if(payment_method)Object.assign(patch,{is_paid:true,paid_at:new Date().toISOString(),paid_amount_sar:Number(a.price_sar_snapshot||0),payment_method});const {data,error}=await db!.from("appointments").update(patch).eq("id",a.id).eq("salon_id",salon!.id).select("id").maybeSingle();if(error)throw error;if(!data)throw Error(t.permission);await load(db!,salon)})}
- async function updatePayment(a:Appointment,payment_method:"cash"|"card"|"transfer"){if(!db||!salon||a.status!=="completed")return;await run(async()=>{const {data,error}=await db!.from("appointments").update({is_paid:true,paid_at:new Date().toISOString(),paid_amount_sar:Number(a.price_sar_snapshot||0),payment_method}).eq("id",a.id).eq("salon_id",salon!.id).eq("status","completed").select("id").maybeSingle();if(error)throw error;if(!data)throw Error(t.permission);await load(db!,salon)})}
- async function saveSettings(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!salon)return;const d=new FormData(e.currentTarget);await run(async()=>{const p={name_ar:String(d.get("name_ar")||""),name_en:String(d.get("name_en")||""),phone:String(d.get("phone")||"").trim()||null,whatsapp:String(d.get("whatsapp")||"").trim()||null,address_ar:String(d.get("address")||"").trim()||null,city:String(d.get("city")||"").trim()||null,timezone:String(d.get("timezone")||"Asia/Riyadh")};const {data,error}=await db!.from("salons").update(p).eq("id",salon!.id).select("id").maybeSingle();if(error)throw error;if(!data)throw Error(t.permission);setSalon({...salon!,...p});setSalons(xs=>xs.map(x=>x.id===salon!.id?{...x,...p}:x))})}
- async function signOut(){if(!db)return;await run(async()=>{const {error}=await db!.auth.signOut();if(error)throw error;router.replace("/login/");router.refresh()})}
- const nav:{id:Tab;label:string;icon:any}[]=[{id:"overview",label:t.overview,icon:CalendarDays},{id:"appointments",label:t.appointments,icon:Clock3},{id:"services",label:t.services,icon:Scissors},{id:"team",label:t.team,icon:Users},{id:"settings",label:t.settings,icon:Settings2}];
- if(loading)return <main className="owner-loading" dir={lang==="ar"?"rtl":"ltr"}><span className="owner-spinner"/><p>{t.loading}</p></main>;
- return <main className="owner-app" dir={lang==="ar"?"rtl":"ltr"} lang={lang}><aside className="owner-sidebar"><a className="owner-brand" href="/" aria-label={lang==="ar"?"Menuun تصميم المواقع":"Menuun Website Design"}><img src={lang==="ar"?"/assets/brand/menuun/final/menuun-logo-ar.svg":"/assets/brand/menuun/final/menuun-logo-en.svg"} alt="Menuun" style={{display:"block",width:136,maxWidth:"100%",height:52,objectFit:"contain"}}/><small style={{display:"block",fontSize:11,marginTop:4}}>{lang==="ar"?"تصميم المواقع":"Website Design"}</small></a><div className="owner-sidebar-label">{t.title}</div><nav aria-label={t.title}>{nav.map(n=><button key={n.id} className={tab===n.id?"owner-nav active":"owner-nav"} onClick={()=>setTab(n.id)}><n.icon size={18}/><span>{n.label}</span></button>)}</nav><div className="owner-sidebar-foot"><span className="owner-user"><strong>{email}</strong><small>{salon?.slug||t.title}</small></span><button className="owner-icon-button" onClick={signOut} aria-label={t.logout}><LogOut size={17}/></button></div></aside><section className="owner-main"><header className="owner-topbar"><div><div style={{display:"flex",alignItems:"center",gap:12,marginBottom:8}}><img className="owner-header-logo" src={lang==="ar"?"/assets/brand/menuun/final/menuun-logo-ar.svg":"/assets/brand/menuun/final/menuun-logo-en.svg"} alt="Menuun"/><small>{lang==="ar"?"تصميم المواقع":"Website Design"}</small></div><h1>{salon?(lang==="ar"?(salon.name_ar||salon.name_en):(salon.name_en||salon.name_ar)):t.title}</h1></div><div className="owner-top-actions">{salons.length>1&&<select aria-label="Business" value={salon?.id||""} onChange={e=>{const selected=salons.find(s=>s.id===e.target.value)||null;selectedSalonIdRef.current=selected?.id||null;try{if(selected)sessionStorage.setItem("menuun-owner-selected-salon",selected.id)}catch{}void run(()=>load(db!,selected))}}>{salons.map(s=><option key={s.id} value={s.id}>{s.name_ar||s.name_en||s.slug}</option>)}</select>}<button className="owner-icon-button" onClick={()=>setLang(x=>{const next=x==="ar"?"en":"ar";document.cookie="menuun-locale="+next+"; Path=/; Max-Age=31536000; SameSite=Lax";document.documentElement.lang=next;document.documentElement.dir=next==="ar"?"rtl":"ltr";return next})} aria-label={t.language}><Languages size={18}/><span>{t.language}</span></button><button className="owner-icon-button" onClick={()=>db&&run(()=>load(db,salon))} aria-label={t.refresh}><RefreshCw size={17}/></button></div></header>{notice&&<div className="owner-notice" role="status">{notice}<button onClick={()=>setNotice("")} aria-label="Dismiss"><X size={16}/></button></div>}
- {!salon?<section className="owner-panel"><h2>{t.newSalon}</h2><p>{t.noSalon}</p><form className="owner-form-grid" onSubmit={createSalon}><label>{t.nameAr}<input name="name_ar" required maxLength={120}/></label><label>{t.nameEn}<input name="name_en" maxLength={120}/></label><label>{t.slug}<input name="slug" required pattern="[a-z0-9][a-z0-9-]{0,62}" dir="ltr"/></label><button className="owner-primary" disabled={busy}><Plus size={17}/>{t.create}</button></form></section>:<><div className="owner-status-line"><span className={salon.is_published?"owner-published-dot":"owner-unpublished-dot"}/>{salon.is_published?t.published:t.unpublished}<span className="owner-slug">/{salon.slug}</span></div>
- {tab==="overview"&&<>{db&&<PublishPanel key={salon.id} db={db} salon={salon} services={services} team={barbers} hours={businessHours} lang={lang} onChanged={is_published=>{setSalon({...salon,is_published});setSalons(xs=>xs.map(x=>x.id===salon.id?{...x,is_published}:x))}}/>}<SalonQrCard slug={salon.slug} salonName={salon.name_ar||salon.name_en||salon.slug} published={salon.is_published}/><TemplatePicker salonId={salon.id} slug={salon.slug} selected={salon.template_key||"atelier"} onSaved={template_key=>{setSalon({...salon,template_key});setSalons(xs=>xs.map(x=>x.id===salon.id?{...x,template_key}:x))}}/><NotificationsStats salonId={salon.id} lang={lang}/><HeroVideoEditor salonId={salon.id}/><div className="owner-stat-grid"><Stat icon={CalendarDays} label={t.today} value={today}/><Stat icon={Clock3} label={t.pending} value={appointments.filter(a=>a.status==="pending"&&!isExpiredPending(a)).length}/><Stat icon={Scissors} label={t.servicesCount} value={services.filter(s=>s.is_active).length}/><Stat icon={Users} label={t.teamCount} value={barbers.filter(b=>b.is_active).length}/></div><section className="owner-panel"><h2>{t.upcoming}</h2><AppointmentList rows={appointments.filter(a=>!["cancelled","completed"].includes(a.status)).slice(0,6)} lang={lang} t={t} tz={salon.timezone||"Asia/Riyadh"} update={updateStatus} updatePayment={updatePayment}/></section></>}
- {tab==="appointments"&&<section className="owner-panel"><h2>{t.appointments}</h2><div className="owner-filters"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search}/><select aria-label={t.status} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t.all}</option>{Object.keys(statuses).map(s=><option key={s} value={s}>{statuses[s][lang]}</option>)}</select></div><AppointmentList rows={visible} lang={lang} t={t} tz={salon.timezone||"Asia/Riyadh"} update={updateStatus} updatePayment={updatePayment}/></section>}
- {tab==="services"&&<section className="owner-panel"><h2>{t.services}</h2><form className="owner-inline-form" onSubmit={addService}><label>{t.nameAr}<input name="name_ar" required maxLength={120}/></label><label>{t.nameEn}<input name="name_en" maxLength={120}/></label><label>الوصف بالعربية<textarea name="description_ar" rows={3} maxLength={1000}/></label><label>Description in English<textarea name="description_en" rows={3} maxLength={1000}/></label><label>{t.price}<input name="price" type="number" min="0" step=".01" required/></label><label>{t.duration}<input name="duration" type="number" min="5" max="480" step="5" defaultValue="30" required/></label><button className="owner-primary" disabled={busy}><Plus size={17}/>{t.add}</button></form><div className="owner-data-list">{services.map(s=>editingService===s.id?<form className="owner-form-grid" key={s.id} onSubmit={e=>updateService(e,s)}><label>{t.nameAr}<input name="name_ar" defaultValue={s.name_ar} required maxLength={120}/></label><label>{t.nameEn}<input name="name_en" defaultValue={s.name_en||""} maxLength={120}/></label><label>الوصف بالعربية<textarea name="description_ar" rows={3} defaultValue={s.description_ar||""} maxLength={1000}/></label><label>Description in English<textarea name="description_en" rows={3} defaultValue={s.description_en||""} maxLength={1000}/></label><label>{t.price}<input name="price" type="number" min="0" step=".01" defaultValue={s.price_sar} required/></label><label>{t.duration}<input name="duration" type="number" min="5" max="480" step="5" defaultValue={s.duration_minutes} required/></label><label style={{display:"flex",alignItems:"center",gap:8}}>نشطة<input name="is_active" type="checkbox" defaultChecked={s.is_active}/></label><button className="owner-primary" disabled={busy}><Check size={16}/>حفظ</button><button type="button" className="owner-small-primary" onClick={()=>setEditingService(null)}>إلغاء</button></form>:<article className="owner-data-row" key={s.id}><Scissors size={18}/><div className="owner-row-copy"><strong>{lang==="ar"?s.name_ar:(s.name_en||s.name_ar)}</strong><small>{s.duration_minutes} min · {s.is_active?"نشطة":"غير نشطة"}</small></div><strong>{money(s.price_sar,lang)}</strong><button type="button" className="owner-small-primary" onClick={()=>setEditingService(s.id)}>تعديل</button></article>)}{!services.length&&<Empty text={t.empty}/>}</div></section>}
- {tab==="team"&&<section className="owner-panel"><h2>{t.team}</h2><form className="owner-form-grid" onSubmit={addBarber}><label>الاسم بالعربية<input name="name" defaultValue="" required maxLength={120}/></label><label>Name in English<input name="name_en" defaultValue="" maxLength={120}/></label><label>المسمى بالعربية<input name="title_ar" defaultValue="" maxLength={120}/></label><label>Title in English<input name="title_en" defaultValue="" maxLength={120}/></label><label>نبذة بالعربية<textarea name="bio" rows={3} defaultValue="" maxLength={1000}/></label><label>Biography in English<textarea name="bio_en" rows={3} defaultValue="" maxLength={1000}/></label><label>التخصصات بالعربية<input name="specialties_ar" defaultValue="" maxLength={500}/></label><label>Specialties in English<input name="specialties_en" defaultValue="" maxLength={500}/></label><label>التوفر بالعربية<input name="availability_ar" defaultValue="" maxLength={250}/></label><label>Availability in English<input name="availability_en" defaultValue="" maxLength={250}/></label><label>رابط الحجز (HTTPS)<input name="booking_url" defaultValue="" dir="ltr" type="url"/></label><button className="owner-primary" disabled={busy}><Plus size={17}/>{t.add}</button></form><div className="owner-data-list">{barbers.map(b=>editingBarber===b.id?<form className="owner-form-grid" key={b.id} onSubmit={e=>updateBarber(e,b)}><label>الاسم بالعربية<input name="name" defaultValue={b?.display_name||""} required maxLength={120}/></label><label>Name in English<input name="name_en" defaultValue={b?.display_name_en||""} maxLength={120}/></label><label>المسمى بالعربية<input name="title_ar" defaultValue={b?.title_ar||""} maxLength={120}/></label><label>Title in English<input name="title_en" defaultValue={b?.title_en||""} maxLength={120}/></label><label>نبذة بالعربية<textarea name="bio" rows={3} defaultValue={b?.bio_ar||""} maxLength={1000}/></label><label>Biography in English<textarea name="bio_en" rows={3} defaultValue={b?.bio_en||""} maxLength={1000}/></label><label>التخصصات بالعربية<input name="specialties_ar" defaultValue={b?.specialties_ar||""} maxLength={500}/></label><label>Specialties in English<input name="specialties_en" defaultValue={b?.specialties_en||""} maxLength={500}/></label><label>التوفر بالعربية<input name="availability_ar" defaultValue={b?.availability_ar||""} maxLength={250}/></label><label>Availability in English<input name="availability_en" defaultValue={b?.availability_en||""} maxLength={250}/></label><label>رابط الحجز (HTTPS)<input name="booking_url" defaultValue={b?.booking_url||""} dir="ltr" type="url"/></label><label style={{display:"flex",alignItems:"center",gap:8}}>نشط<input name="is_active" type="checkbox" defaultChecked={b.is_active}/></label><button className="owner-primary" disabled={busy}><Check size={16}/>حفظ</button><button type="button" className="owner-small-primary" onClick={()=>setEditingBarber(null)}>إلغاء</button></form>:<article className="owner-data-row" key={b.id}><Users size={18}/><div className="owner-row-copy"><strong>{b.display_name}</strong><small>{b.title_ar||b.bio_ar||"—"}</small></div><button type="button" className="owner-small-primary" onClick={()=>setEditingBarber(b.id)}>تعديل</button></article>)}{!barbers.length&&<Empty text={t.empty}/>}</div></section>}
- {tab==="settings"&&<><section className="owner-panel"><h2>{t.settings}</h2><form className="owner-form-grid" onSubmit={saveSettings}><label>{t.nameAr}<input name="name_ar" defaultValue={salon.name_ar||""} required/></label><label>{t.nameEn}<input name="name_en" defaultValue={salon.name_en||""}/></label><label>{t.phone}<input name="phone" defaultValue={salon.phone||""} dir="ltr"/></label><label>{t.whatsapp}<input name="whatsapp" defaultValue={salon.whatsapp||""} dir="ltr"/></label><label>{t.address}<input name="address" defaultValue={salon.address_ar||""}/></label><label>{t.city}<input name="city" defaultValue={salon.city||""}/></label><label>{t.timezone}<select name="timezone" defaultValue={salon.timezone||"Asia/Riyadh"}><option>Asia/Riyadh</option><option>Asia/Dubai</option><option>UTC</option></select></label><button className="owner-primary" disabled={busy}><Check size={17}/>{t.save}</button></form></section><section className="owner-panel"><h2>{lang==="ar"?"ساعات العمل":"Opening hours"}</h2><form className="owner-form-grid" onSubmit={saveBusinessHours}>{Array.from({length:7},(_,weekday)=>businessHours.find(h=>h.weekday===weekday)||{weekday,opens_at:"10:00",closes_at:"22:00",is_closed:false}).map(h=><div key={h.weekday} className="owner-hours-row"><strong>{(lang==="ar"?["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"]:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"])[h.weekday]}</strong><label>{lang==="ar"?"يفتح":"Opens"}<input type="time" name={"opens_"+h.weekday} defaultValue={(h.opens_at||"10:00").slice(0,5)} disabled={h.is_closed}/></label><label>{lang==="ar"?"يغلق":"Closes"}<input type="time" name={"closes_"+h.weekday} defaultValue={(h.closes_at||"22:00").slice(0,5)} disabled={h.is_closed}/></label><label className="owner-hours-closed">{lang==="ar"?"مغلق":"Closed"}<input type="checkbox" name={"closed_"+h.weekday} defaultChecked={h.is_closed}/></label></div>)}<button className="owner-primary" disabled={busy}><Check size={17}/>{lang==="ar"?"حفظ ساعات العمل":"Save hours"}</button></form></section><SalonMediaEditor salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang}/></>}</>}
- <footer className="owner-footer">MENUUN · {t.title}</footer></section></main>;
+const isExpiredPending = (a: Appointment) =>
+  a.status === "pending" &&
+  (new Date(a.starts_at).getTime() <= Date.now() ||
+    (a.created_at ? new Date(a.created_at).getTime() < Date.now() - 24 * 3600 * 1000 : false));
+const displayStatus = (a: Appointment) => (isExpiredPending(a) ? "expired" : a.status);
+
+const statuses: Record<string, { ar: string; en: string }> = {
+  pending: { ar: "بانتظار التأكيد", en: "Pending" },
+  expired: { ar: "منتهي (لم يُؤكَّد)", en: "Expired (unconfirmed)" },
+  confirmed: { ar: "مؤكد", en: "Confirmed" },
+  reschedule_requested: { ar: "طلب إعادة جدولة", en: "Reschedule requested" },
+  completed: { ar: "مكتمل", en: "Completed" },
+  cancelled: { ar: "ملغي", en: "Cancelled" },
+  no_show: { ar: "لم يحضر", en: "No-show" },
+};
+
+const roleLabels: Record<string, { ar: string; en: string }> = {
+  owner: { ar: "المالك", en: "Owner" },
+  manager: { ar: "مدير", en: "Manager" },
+  receptionist: { ar: "استقبال", en: "Receptionist" },
+  specialist: { ar: "مختص/مختصة", en: "Specialist" },
+};
+
+const copy = {
+  ar: {
+    title: "مساحة المالك", overview: "نظرة عامة", appointments: "المواعيد", services: "الخدمات والأسعار",
+    team: "فريق العمل", settings: "صفحة الصالون", loading: "جارٍ تحميل مساحة العمل…",
+    noSalon: "لا توجد منشأة مرتبطة بهذا الحساب.", newSalon: "إنشاء منشأة",
+    nameAr: "اسم المنشأة بالعربية", nameEn: "اسم المنشأة بالإنجليزية", slug: "الرابط المختصر", create: "إنشاء",
+    today: "مواعيد اليوم", pending: "بانتظار التأكيد", servicesCount: "الخدمات النشطة", teamCount: "أعضاء الفريق",
+    search: "ابحث بالاسم أو الجوال", price: "السعر (ر.س)", duration: "المدة بالدقائق", add: "إضافة",
+    phone: "رقم التواصل", whatsapp: "واتساب", address: "العنوان بالعربية", addressEn: "العنوان بالإنجليزية",
+    city: "المدينة", timezone: "المنطقة الزمنية", save: "حفظ التغييرات", published: "منشور", unpublished: "غير منشور",
+    refresh: "تحديث", logout: "تسجيل الخروج", language: "English", confirm: "تأكيد", complete: "إكمال",
+    cancel: "إلغاء", error: "تعذر إكمال العملية.", saved: "تم الحفظ.", permission: "لا توجد صلاحية لهذه المنشأة.",
+    preview: "معاينة الصفحة", qr: "رمز QR", viewAll: "عرض الكل", next: "التالي",
+    pendingTitle: "بانتظار تأكيدك", todayTitle: "مواعيد اليوم",
+    pendingEmpty: "لا طلبات بانتظار التأكيد الآن. الطلبات الجديدة ستظهر هنا فور وصولها.",
+    todayEmpty: "لا مواعيد مجدولة اليوم. مواعيد الغد وما بعده في تبويب المواعيد.",
+    readinessTitle: "جاهزية النشر", readinessHint: "أكمل البنود الناقصة ثم انشر صفحتك من قسم النشر.",
+    readinessDone: "صفحتك منشورة وجاهزة للزوار.",
+    goPublish: "فتح قسم النشر", missingItems: "بنود ناقصة",
+    readonlyReason: "دورك الحالي لا يسمح بتحرير المحتوى؛ التحرير للمالك أو المدير. يمكنك الاطّلاع فقط.",
+    batch2: "هذه الميزة غير مفعّلة بعد — فعّل الدفعة 2 (تحديث قاعدة البيانات) ثم أعد المحاولة.",
+    filters: { all: "الكل", today: "اليوم", pending: "بانتظار التأكيد", confirmed: "مؤكد", completed: "مكتمل", cancelled: "ملغي", no_show: "لم يحضر", expired: "منتهي" } as Record<string, string>,
+    appointmentsEmpty: "لا مواعيد في هذا التصنيف. جرّب تصنيفاً آخر أو امسح البحث.",
+    servicesEmpty: "لا خدمات بعد. أضف أول خدمة بسعرها ومدتها من النموذج أعلاه لتظهر في صفحة الصالون.",
+    teamEmpty: "لا ملفات فريق بعد. أضف أول مختص/مختصة من النموذج أعلاه ليظهر في صفحة الصالون.",
+    serviceNameAr: "اسم الخدمة بالعربية", serviceNameEn: "اسم الخدمة بالإنجليزية",
+    serviceDescAr: "وصف الخدمة بالعربية", serviceDescEn: "وصف الخدمة بالإنجليزية",
+    active: "نشطة", inactive: "غير نشطة", activeM: "نشط", inactiveM: "غير نشط",
+    edit: "تعديل", minutes: "دقيقة",
+    memberNameAr: "الاسم بالعربية", memberNameEn: "الاسم بالإنجليزية",
+    memberTitleAr: "المسمى بالعربية", memberTitleEn: "المسمى بالإنجليزية",
+    memberBioAr: "نبذة بالعربية", memberBioEn: "نبذة بالإنجليزية",
+    memberSpecAr: "التخصصات بالعربية", memberSpecEn: "التخصصات بالإنجليزية",
+    memberAvailAr: "التوفر بالعربية", memberAvailEn: "التوفر بالإنجليزية",
+    bookingUrl: "رابط الحجز (HTTPS)",
+    profiles: "ملفات الفريق", members: "الأعضاء والأدوار", invitations: "الدعوات",
+    accessDenied: "إدارة الأدوار والدعوات للمالك فقط.",
+    sections: { profile: "الهوية والتواصل", hours: "ساعات العمل", media: "المظهر والصور", links: "روابط التواصل", slug: "الرابط والنشر" } as Record<string, string>,
+    taglineAr: "الشعار النصي بالعربية", taglineEn: "الشعار النصي بالإنجليزية",
+    descAr: "وصف الصالون بالعربية", descEn: "وصف الصالون بالإنجليزية",
+    slugWarning: "الرابط القديم سيحوّل الزوار تلقائياً إلى الرابط الجديد (رموز QR المطبوعة تبقى تعمل)، لكن حدّث روابطك المنشورة، ولا يمكن تغيير الرابط مجدداً قبل 30 يوماً.",
+    slugChange: "تغيير الرابط", slugConfirmTitle: "تأكيد تغيير الرابط",
+    slugConfirmBody: "سيصبح الرابط الجديد هو الأساسي فوراً، وسيحوّل الرابط القديم الزوار إليه. لا تغيير آخر قبل 30 يوماً.",
+    slugOwnerOnly: "تغيير الرابط المختصر للمالك فقط.",
+    slugSaved: "تم تغيير الرابط المختصر.",
+    identitySaved: "تم حفظ الهوية.", contactSaved: "تم حفظ بيانات التواصل.",
+    extrasUnavailable: "الحقول الإنجليزية الجديدة (الشعار/الوصف/العنوان) غير مفعّلة بعد — فعّل الدفعة 2 لحفظها. بقية الحقول تعمل الآن.",
+    mapsNote: "رابط خرائط Google يُدار مع روابط التواصل في قسم «روابط التواصل».",
+    hoursTitle: "ساعات العمل", opens: "يفتح", closes: "يغلق", closed: "مغلق",
+    copyToRest: "نسخ لبقية الأيام", saveHours: "حفظ ساعات العمل", hoursSaved: "تم حفظ ساعات العمل.",
+    hoursSummaryOpen: "أيام العمل", hoursSummaryClosed: "أيام الإغلاق", hoursNone: "لا أيام عمل محددة بعد.",
+    appearanceNote: "الشعار والصورة الرئيسية يُداران من قسم «الصور والمعرض».",
+    goMedia: "فتح الصور والمعرض",
+    socialNote: "روابط التواصل والموقع والخرائط في أسفل محرر الصور؛ سننقلك إليها مباشرة.",
+    goSocial: "فتح روابط التواصل",
+    call: "اتصال", whatsappAction: "واتساب",
+    cancelTitle: "إلغاء الموعد؟", cancelBody: "سيُلغى هذا الموعد ولن يتمكن العميل من الحضور به. لا يمكن التراجع من هنا.",
+    keepAppointment: "إبقاء الموعد", cancelConfirm: "نعم، إلغاء الموعد",
+    completeTitle: "إكمال الموعد", completeBody: "يمكنك تسجيل الدفع الآن أو إكمال الموعد وتسجيل الدفع لاحقاً.",
+    completeOnly: "إكمال دون دفع", completeAndPay: "إكمال وتسجيل الدفع",
+    paymentTitle: "تسجيل الدفع", paymentMethod: "طريقة الدفع", paymentAmount: "المبلغ (ر.س)",
+    cash: "نقداً", card: "بطاقة", transfer: "تحويل", recordPayment: "تسجيل الدفع", paid: "مدفوع",
+    paymentUnavailable: "تسجيل الدفع غير مفعّل بعد — فعّل الدفعة 2. حالة الدفع الحالية غير متاحة للعرض.",
+    paymentSaved: "تم تسجيل الدفع.",
+    close: "إغلاق", dismiss: "إخفاء",
+    featuredStar: "تثبيت في المختارة", featuredUnstar: "إزالة من المختارة",
+    role: "دورك",
+  },
+  en: {
+    title: "Owner workspace", overview: "Overview", appointments: "Appointments", services: "Services & pricing",
+    team: "Team", settings: "Salon page", loading: "Loading workspace…",
+    noSalon: "No business is linked to this account.", newSalon: "Create a business",
+    nameAr: "Business name (Arabic)", nameEn: "Business name (English)", slug: "Public slug", create: "Create",
+    today: "Today's appointments", pending: "Pending", servicesCount: "Active services", teamCount: "Team members",
+    search: "Search name or phone", price: "Price (SAR)", duration: "Duration (minutes)", add: "Add",
+    phone: "Phone", whatsapp: "WhatsApp", address: "Address (Arabic)", addressEn: "Address (English)",
+    city: "City", timezone: "Time zone", save: "Save changes", published: "Published", unpublished: "Not published",
+    refresh: "Refresh", logout: "Sign out", language: "العربية", confirm: "Confirm", complete: "Complete",
+    cancel: "Cancel", error: "Could not complete the operation.", saved: "Changes saved.", permission: "You do not have access to this business.",
+    preview: "Preview page", qr: "QR code", viewAll: "View all", next: "Next up",
+    pendingTitle: "Awaiting your confirmation", todayTitle: "Today's appointments",
+    pendingEmpty: "No requests are awaiting confirmation. New requests will appear here as they arrive.",
+    todayEmpty: "No appointments scheduled today. Tomorrow and later are in the Appointments tab.",
+    readinessTitle: "Publish readiness", readinessHint: "Complete the missing items, then publish from the Publish section.",
+    readinessDone: "Your page is published and ready for visitors.",
+    goPublish: "Open publish section", missingItems: "missing items",
+    readonlyReason: "Your current role cannot edit content; editing is for the owner or manager. You can view only.",
+    batch2: "This feature is not enabled yet — activate batch 2 (database update), then try again.",
+    filters: { all: "All", today: "Today", pending: "Pending", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", expired: "Expired" } as Record<string, string>,
+    appointmentsEmpty: "No appointments in this filter. Try another filter or clear the search.",
+    servicesEmpty: "No services yet. Add your first service with its price and duration above so it appears on the salon page.",
+    teamEmpty: "No team profiles yet. Add the first specialist above so they appear on the salon page.",
+    serviceNameAr: "Service name (Arabic)", serviceNameEn: "Service name (English)",
+    serviceDescAr: "Service description (Arabic)", serviceDescEn: "Service description (English)",
+    active: "Active", inactive: "Inactive", activeM: "Active", inactiveM: "Inactive",
+    edit: "Edit", minutes: "min",
+    memberNameAr: "Name (Arabic)", memberNameEn: "Name (English)",
+    memberTitleAr: "Title (Arabic)", memberTitleEn: "Title (English)",
+    memberBioAr: "Biography (Arabic)", memberBioEn: "Biography (English)",
+    memberSpecAr: "Specialties (Arabic)", memberSpecEn: "Specialties (English)",
+    memberAvailAr: "Availability (Arabic)", memberAvailEn: "Availability (English)",
+    bookingUrl: "Booking URL (HTTPS)",
+    profiles: "Team profiles", members: "Members & roles", invitations: "Invitations",
+    accessDenied: "Role and invitation management is owner-only.",
+    sections: { profile: "Identity & contact", hours: "Opening hours", media: "Appearance & photos", links: "Social links", slug: "Slug & publish" } as Record<string, string>,
+    taglineAr: "Tagline (Arabic)", taglineEn: "Tagline (English)",
+    descAr: "Salon description (Arabic)", descEn: "Salon description (English)",
+    slugWarning: "The old link will redirect visitors to the new one (printed QR codes keep working), but update your published links — and the slug cannot change again for 30 days.",
+    slugChange: "Change slug", slugConfirmTitle: "Confirm slug change",
+    slugConfirmBody: "The new link becomes primary immediately and the old link redirects to it. No further change for 30 days.",
+    slugOwnerOnly: "Only the owner can change the slug.",
+    slugSaved: "Slug changed.",
+    identitySaved: "Identity saved.", contactSaved: "Contact details saved.",
+    extrasUnavailable: "The new English fields (tagline/description/address) are not enabled yet — activate batch 2 to save them. The other fields work now.",
+    mapsNote: "The Google Maps link is managed with the social links in the Social links section.",
+    hoursTitle: "Opening hours", opens: "Opens", closes: "Closes", closed: "Closed",
+    copyToRest: "Copy to other days", saveHours: "Save hours", hoursSaved: "Opening hours saved.",
+    hoursSummaryOpen: "Open days", hoursSummaryClosed: "Closed days", hoursNone: "No open days set yet.",
+    appearanceNote: "The logo and hero image are managed in the Photos & gallery section.",
+    goMedia: "Open photos & gallery",
+    socialNote: "Social, website and maps links live at the bottom of the photo editor; we will take you straight there.",
+    goSocial: "Open social links",
+    call: "Call", whatsappAction: "WhatsApp",
+    cancelTitle: "Cancel this appointment?", cancelBody: "This appointment will be cancelled and the customer cannot attend with it. This cannot be undone here.",
+    keepAppointment: "Keep appointment", cancelConfirm: "Yes, cancel it",
+    completeTitle: "Complete appointment", completeBody: "Record the payment now, or complete the appointment and record payment later.",
+    completeOnly: "Complete without payment", completeAndPay: "Complete & record payment",
+    paymentTitle: "Record payment", paymentMethod: "Payment method", paymentAmount: "Amount (SAR)",
+    cash: "Cash", card: "Card", transfer: "Transfer", recordPayment: "Record payment", paid: "Paid",
+    paymentUnavailable: "Recording payments is not enabled yet — activate batch 2. Current payment status cannot be shown.",
+    paymentSaved: "Payment recorded.",
+    close: "Close", dismiss: "Dismiss",
+    featuredStar: "Pin to featured", featuredUnstar: "Remove from featured",
+    role: "Your role",
+  },
+} as const;
+type Copy = (typeof copy)["ar"];
+
+const money = (n: number, l: Lang) =>
+  new Intl.NumberFormat(l === "ar" ? "ar-SA" : "en-SA", { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
+
+// Before the batch-2 migration, writing the new profile columns fails with
+// a raw Postgres "permission denied" (no column grant yet), not a
+// missing-object error. Both mean the same honest thing in the studio:
+// batch 2 is not activated yet.
+function isBatch2BackendError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return isMissingBackend(error) || error.code === "42501" ||
+    /permission denied/i.test(error.message || "");
 }
-function Stat({icon:Icon,label,value}:{icon:any;label:string;value:number}){return <article className="owner-stat"><span className="owner-stat-icon"><Icon size={19}/></span><p>{label}</p><strong>{value}</strong></article>}
-function Empty({text}:{text:string}){return <div className="owner-empty">{text}</div>}
-function AppointmentList({rows,lang,t,tz,update,updatePayment}:{rows:Appointment[];lang:Lang;t:typeof copy.ar;tz:string;update:(a:Appointment,s:string)=>void;updatePayment:(a:Appointment,method:"cash"|"card"|"transfer")=>void}){if(!rows.length)return <Empty text={t.empty}/>;return <div className="owner-appointments">{rows.map(a=><article className="owner-appointment" key={a.id}><div className="owner-appointment-title"><strong>{a.customer_name}</strong><span className={"owner-badge status-"+displayStatus(a)}>{statuses[displayStatus(a)]?.[lang]||a.status}</span></div><div className="owner-appointment-meta"><span>{new Intl.DateTimeFormat(lang==="ar"?"ar-SA":"en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:tz}).format(new Date(a.starts_at))}</span><span>{lang==="ar"?(a.service_name_ar_snapshot||"—"):(a.service_name_en_snapshot||a.service_name_ar_snapshot||"—")}</span><span>{a.customer_phone}</span><strong>{money(Number(a.price_sar_snapshot||0),lang)}</strong></div><div className="owner-appointment-actions">{a.status==="pending"&&!isExpiredPending(a)&&<button className="owner-small-primary" onClick={()=>update(a,"confirmed")}>{t.confirm}</button>}{a.status==="confirmed"&&<button className="owner-small-primary" onClick={()=>update(a,"completed")}>{t.complete}</button>}{((a.status==="pending"&&!isExpiredPending(a))||a.status==="confirmed")&&<button className="owner-small-danger" onClick={()=>update(a,"cancelled")}>{t.cancel}</button>}{a.status==="completed"&&(a.is_paid?<span className="owner-badge status-completed">{lang==="ar"?"مدفوع":"Paid"} · {a.payment_method||"—"}</span>:<><span style={{fontSize:12}}>{lang==="ar"?"تسجيل الدفع:":"Record payment:"}</span>{(["cash","card","transfer"] as const).map(method=><button key={method} className="owner-small-primary" onClick={()=>updatePayment(a,method)}>{lang==="ar"?({cash:"نقدًا",card:"بطاقة",transfer:"تحويل"})[method]:method}</button>)}</>)}</div></article>)}</div>}
+
+function isMissingBackend(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42P01" || error.code === "42883" ||
+    /does not exist|schema cache|Could not find the (table|function|column)/i.test(error.message || "");
+}
+
+// --- Deep-link contracts (lib/owner-tabs.mjs) ------------------------------
+// parseOwnerTab(search, role) validates tab/section/filter against the
+// role (a forbidden tab collapses to overview); ownerTabHref(tab, params)
+// builds a round-tripping href. Note APPOINTMENT_FILTERS has no "today":
+// the today view is encoded as focus=today with no filter (see below).
+function parseRoute(search: string, role?: string | null): RouteState {
+  const parsed = parseOwnerTab(search, role ?? null);
+  return {
+    tab: parsed.tab as Tab,
+    section: parsed.section,
+    filter: parsed.filter,
+    edit: parsed.edit,
+    focus: parsed.focus,
+  };
+}
+
+function hrefFor(state: RouteState): string {
+  return ownerTabHref(state.tab, {
+    section: state.section,
+    filter: state.filter,
+    edit: state.edit,
+    focus: state.focus,
+  });
+}
+
+function allowedTabsFor(role: string | undefined): Tab[] {
+  // visibleTabs fails closed ([]) for unknown roles; overview still renders
+  // so the member is never stuck on a blank studio.
+  return visibleTabs(role) as Tab[];
+}
+
+const safeBool = (fn: (role: string | undefined) => unknown, role: string | undefined, fallback: boolean) => {
+  try { return Boolean(fn(role)); } catch { return fallback; }
+};
+
+export default function OwnerPage() {
+  const initialLocale = useOwnerLocale();
+  const router = useRouter();
+  const [db, setDb] = useState<SupabaseClient | null>(null);
+  const [lang, setLang] = useState<Lang>(initialLocale);
+  const [route, setRoute] = useState<RouteState>({ tab: "overview", section: null, filter: null, edit: null, focus: null });
+  const [email, setEmail] = useState("");
+  const [salons, setSalons] = useState<Salon[]>([]);
+  const [salon, setSalon] = useState<Salon | null>(null);
+  const [hasMembership, setHasMembership] = useState(false);
+  const [extras, setExtras] = useState<SalonExtras>({ tagline_ar: null, tagline_en: null, description_ar: null, description_en: null, address_en: null });
+  const [extrasAvailable, setExtrasAvailable] = useState(true);
+  const [services, setServices] = useState<Service[]>([]);
+  const [barbers, setBarbers] = useState<Barber[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [payments, setPayments] = useState<Record<string, Payment>>({});
+  // Starts false: payment UI appears only after get_appointment_payments
+  // has actually answered (loadPayments), never on assumption.
+  const [paymentsAvailable, setPaymentsAvailable] = useState(false);
+  const [businessHours, setBusinessHours] = useState<BusinessHour[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const t = copy[lang] as unknown as Copy;
+  const errorTextRef = useRef(t.error);
+  errorTextRef.current = t.error;
+  const selectedSalonIdRef = useRef<string | null>(null);
+  const routeRef = useRef(route);
+  routeRef.current = route;
+
+  const role = salon?.role;
+  const allowedTabs = useMemo(() => allowedTabsFor(role), [role]);
+  const canEdit = safeBool(canEditContent, role, role === "owner" || role === "manager");
+  const canRevenue = safeBool(canViewRevenue, role, role === "owner" || role === "manager");
+  const canTeam = safeBool(canManageTeam, role, role === "owner");
+  const canPay = role !== "specialist" && safeBool(canRecordPayment, role, role !== "specialist");
+  const roleRef = useRef<string | undefined>(undefined);
+  roleRef.current = role;
+  const featured = useFeaturedServices(db, salon?.id || null);
+
+  const navigate = useCallback((patch: Partial<RouteState>, mode: "push" | "replace" = "push") => {
+    const next = { ...routeRef.current, ...patch };
+    setRoute(next);
+    const href = hrefFor(next);
+    if (mode === "replace") router.replace(href, { scroll: false });
+    else router.push(href, { scroll: false });
+  }, [router]);
+
+  // Initial deep link + browser back/forward.
+  useEffect(() => {
+    setRoute(parseRoute(window.location.search));
+    const onPop = () => setRoute(parseRoute(window.location.search, roleRef.current));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // A tab this role may not see goes back to overview (URL replaced, so the
+  // forbidden deep link does not stay in history).
+  useEffect(() => {
+    if (salon && role && !allowedTabs.includes(route.tab)) {
+      navigate({ tab: "overview", section: null, edit: null }, "replace");
+    }
+  }, [salon, role, allowedTabs, route.tab, navigate]);
+
+  // section=featured|notifications|revenue scrolls to that block.
+  useEffect(() => {
+    const target = route.section === "featured" ? "owner-focus-featured"
+      : route.section === "notifications" ? "owner-focus-notifications"
+      : route.section === "revenue" ? "owner-focus-revenue" : null;
+    if (!target || loading) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [route.section, route.tab, loading]);
+
+  // focus= scrolls to (and focuses) the matching owner-focus-* element.
+  useEffect(() => {
+    if (!route.focus) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById("owner-focus-" + route.focus);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (el instanceof HTMLElement && el.tabIndex >= -1 && ["BUTTON", "INPUT", "SELECT", "TEXTAREA", "A"].includes(el.tagName)) el.focus({ preventScroll: true });
+      }
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [route.focus, route.tab, route.section, loading]);
+
+  useEffect(() => {
+    try { setDb(createSupabaseBrowserClient()); }
+    catch { setNotice("Supabase configuration is missing."); setLoading(false); }
+  }, []);
+
+  const loadPayments = useCallback(async (client: SupabaseClient, salonId: string, rows: Appointment[]) => {
+    const ids = rows.map((a) => a.id);
+    if (!ids.length) { setPayments({}); setPaymentsAvailable(false); return; }
+    const { data, error } = await client.rpc("get_appointment_payments", { p_salon_id: salonId, p_appointment_ids: ids });
+    if (error) {
+      // Pre-migration (or no permission): payment state is honestly unknown.
+      setPayments({});
+      setPaymentsAvailable(false);
+      return;
+    }
+    setPaymentsAvailable(true);
+    const map: Record<string, Payment> = {};
+    const list = Array.isArray(data) ? data : data ? [data] : [];
+    for (const row of list as Record<string, unknown>[]) {
+      const id = typeof row.id === "string" ? row.id : typeof row.appointment_id === "string" ? row.appointment_id : null;
+      if (!id) continue;
+      map[id] = {
+        isPaid: row.is_paid === true || row.paid === true || row.paid_at != null,
+        amount: typeof row.paid_amount_sar === "number" ? row.paid_amount_sar : typeof row.amount === "number" ? row.amount : null,
+        method: typeof row.payment_method === "string" ? row.payment_method : typeof row.method === "string" ? row.method : null,
+        paidAt: typeof row.paid_at === "string" ? row.paid_at : null,
+      };
+    }
+    setPayments(map);
+  }, []);
+
+  const loadExtras = useCallback(async (client: SupabaseClient, salonId: string) => {
+    // Separate query: the new English columns may not be granted before the
+    // batch-2 migration. Degrade to the Arabic fields + an honest message.
+    const full = await client.from("salons")
+      .select("tagline_ar,tagline_en,description_ar,description_en,address_en")
+      .eq("id", salonId).maybeSingle();
+    if (!full.error && full.data) {
+      setExtras(full.data as SalonExtras);
+      setExtrasAvailable(true);
+      return;
+    }
+    const legacy = await client.from("salons")
+      .select("tagline_ar,description_ar").eq("id", salonId).maybeSingle();
+    if (!legacy.error && legacy.data) {
+      setExtras({ tagline_ar: legacy.data.tagline_ar ?? null, tagline_en: null, description_ar: legacy.data.description_ar ?? null, description_en: null, address_en: null });
+    } else {
+      setExtras({ tagline_ar: null, tagline_en: null, description_ar: null, description_en: null, address_en: null });
+    }
+    setExtrasAvailable(false);
+  }, []);
+
+  const load = useCallback(async (client: SupabaseClient, chosen?: Salon | null) => {
+    setNotice("");
+    const { data: { user }, error: ae } = await client.auth.getUser();
+    if (ae || !user) { router.replace("/login/?next=%2Fowner%2F"); return; }
+    setEmail(user.email || "");
+    const { data: m, error: me } = await client.from("salon_members")
+      .select("salon_id,role").eq("user_id",user.id).eq("is_active",true);
+    if (me) throw me;
+    // Every active role enters the studio; visibleTabs decides what each
+    // role sees. (Previously only owner/manager memberships were kept.)
+    const memberships = (m || []) as { salon_id: string; role: string }[];
+    setHasMembership(memberships.length > 0);
+    const ids = [...new Set(memberships.map((x) => x.salon_id))];
+    if (!ids.length) {
+      setSalons([]); setSalon(null); setServices([]); setBarbers([]);
+      setAppointments([]); setBusinessHours([]); setPayments({});
+      return;
+    }
+    let s: any, se: any;
+    ({ data: s, error: se } = await client.from("salons")
+      .select("id,slug,name_ar,name_en,is_published,is_active,phone,whatsapp,address_ar,city,timezone,template_key,logo_url")
+      .in("id", ids));
+    if (se && /template_key/.test(se.message || "")) {
+      const fallback = await client.from("salons")
+        .select("id,slug,name_ar,name_en,is_published,is_active,phone,whatsapp,address_ar,city,timezone,logo_url")
+        .in("id", ids);
+      s = (fallback.data || []).map((x: any) => ({ ...x, template_key: "atelier" }));
+      se = fallback.error;
+    }
+    if (se) throw se;
+    const list = ((s || []) as Salon[]).map((x) => ({ ...x, role: memberships.find((y) => y.salon_id === x.id)?.role }));
+    setSalons(list);
+    let persisted: string | null = null;
+    try { persisted = sessionStorage.getItem("menuun-owner-selected-salon"); } catch { /* ignore */ }
+    const preferred = chosen?.id || selectedSalonIdRef.current || persisted;
+    const active = list.find((x) => x.id === preferred) || list[0] || null;
+    selectedSalonIdRef.current = active?.id || null;
+    try { if (active) sessionStorage.setItem("menuun-owner-selected-salon", active.id); } catch { /* ignore */ }
+    setSalon(active);
+    if (!active) return;
+    const [sv, b, a, h] = await Promise.all([
+      client.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
+      client.from("barbers").select("id,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
+      // Windowed load: from 90 days ago, soonest first, so upcoming
+      // appointments can never be crowded out by old history hitting the cap.
+      client.from("appointments").select("id,customer_name,customer_phone,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id").eq("salon_id",active.id).gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString()).order("starts_at", { ascending: true }).limit(500),
+      client.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("salon_id",active.id).order("weekday"),
+    ]);
+    const fail = [sv, b, a, h].find((x) => x.error);
+    if (fail?.error) throw fail.error;
+    setServices((sv.data || []) as Service[]);
+    setBarbers((b.data || []) as Barber[]);
+    const appointmentRows = (a.data || []) as Appointment[];
+    setAppointments(appointmentRows);
+    setBusinessHours((h.data || []) as BusinessHour[]);
+    // Non-fatal, separate loads: new columns and payments degrade honestly.
+    // Specialists never see payment data, so it is not fetched for them.
+    await Promise.all([
+      loadExtras(client, active.id),
+      canRecordPayment(active.role)
+        ? loadPayments(client, active.id, appointmentRows)
+        : Promise.resolve(setPayments({})),
+    ]);
+  }, [router, loadExtras, loadPayments]);
+
+  useEffect(() => {
+    if (!db) return;
+    let live = true;
+    setLoading(true);
+    load(db).catch((e) => live && setNotice(e?.message || errorTextRef.current)).finally(() => live && setLoading(false));
+    const { data: { subscription } } = db.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") router.replace("/login/?next=%2Fowner%2F");
+    });
+    return () => { live = false; subscription.unsubscribe(); };
+  }, [db, load, router]);
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
+    try { await fn(); }
+    catch (e: any) { setNotice(e?.message || t.error); }
+    finally { setBusy(false); }
+  };
+
+  const tz = salon?.timezone || "Asia/Riyadh";
+  const dayKey = useCallback((iso: string) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)), [tz]);
+  const todayKey = dayKey(new Date().toISOString());
+
+  const pendingRows = useMemo(
+    () => appointments
+      .filter((a) => a.status === "pending" && !isExpiredPending(a))
+      .sort((x, y) => (x.created_at || x.starts_at).localeCompare(y.created_at || y.starts_at)),
+    [appointments],
+  );
+  const todayRows = useMemo(
+    () => appointments
+      .filter((a) => dayKey(a.starts_at) === todayKey && !["cancelled", "no_show"].includes(a.status))
+      .sort((x, y) => x.starts_at.localeCompare(y.starts_at)),
+    [appointments, dayKey, todayKey],
+  );
+  const nextTodayId = useMemo(() => {
+    const now = Date.now();
+    return todayRows.find((a) => new Date(a.starts_at).getTime() >= now && a.status !== "completed")?.id || null;
+  }, [todayRows]);
+
+  const filter = route.filter && (FILTERS as readonly string[]).includes(route.filter)
+    ? route.filter
+    : route.focus === "today" ? "today" : "all";
+  const visibleAppointments = appointments.filter((a) => {
+    const matchesFilter =
+      filter === "all" ? true :
+      filter === "today" ? dayKey(a.starts_at) === todayKey && !["cancelled", "no_show"].includes(a.status) :
+      displayStatus(a) === filter;
+    return matchesFilter &&
+      (!search || [a.customer_name, a.customer_phone].some((v) => (v || "").toLowerCase().includes(search.toLowerCase())));
+  });
+  const filterCount = (f: string) =>
+    f === "all" ? appointments.length :
+    f === "today" ? todayRows.length :
+    appointments.filter((a) => displayStatus(a) === f).length;
+
+  const barberName = useCallback((id: string | null) => {
+    const barber = barbers.find((b) => b.id === id);
+    if (!barber) return null;
+    return lang === "ar" ? barber.display_name : barber.display_name_en || barber.display_name;
+  }, [barbers, lang]);
+
+  async function createSalon(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!db) return;
+    const f = e.currentTarget, d = new FormData(f);
+    const slug = String(d.get("slug") || "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+      setNotice(lang === "ar" ? "الرابط المختصر يجب أن يكون أحرفاً إنجليزية صغيرة وأرقاماً وشرطات." : "The slug must use lowercase letters, numbers and hyphens.");
+      return;
+    }
+    if (isReservedSlug(slug)) {
+      setNotice(lang === "ar" ? "هذا الرابط محجوز للمنصة، اختر رابطاً آخر." : "That slug is reserved by the platform. Choose another.");
+      return;
+    }
+    await run(async () => {
+      const { error } = await db!.rpc("create_salon_with_owner", {
+        p_slug: slug,
+        p_name_ar: String(d.get("name_ar") || "").trim(),
+        p_name_en: String(d.get("name_en") || "").trim(),
+      });
+      if (error) {
+        const m = error.message || "";
+        throw Error(/RESERVED_SALON_SLUG/.test(m)
+          ? (lang === "ar" ? "هذا الرابط محجوز للمنصة، اختر رابطاً آخر." : "That slug is reserved by the platform.")
+          : /SALON_LIMIT_REACHED/.test(m)
+            ? (lang === "ar" ? `وصلت إلى حد ${MAX_SALONS_PER_ACCOUNT} صالونات لهذا الحساب.` : `You reached the limit of ${MAX_SALONS_PER_ACCOUNT} salons for this account.`)
+            : /duplicate|unique/i.test(m)
+              ? (lang === "ar" ? "هذا الرابط مستخدم بالفعل، اختر رابطاً آخر." : "That slug is already taken.")
+              : m);
+      }
+      await load(db!);
+      f.reset();
+    });
+  }
+
+  async function addService(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!db || !salon || !canEdit) return;
+    const f = e.currentTarget, d = new FormData(f);
+    await run(async () => {
+      const { error } = await db!.from("services").insert({
+        salon_id: salon!.id,
+        name_ar: String(d.get("name_ar") || "").trim(),
+        name_en: String(d.get("name_en") || "").trim() || null,
+        description_ar:String(d.get("description_ar") || "").trim() || null,
+        description_en: String(d.get("description_en") || "").trim() || null,
+        price_sar: Number(d.get("price")), duration_minutes: Number(d.get("duration")),
+        sort_order: services.length,
+      });
+      if (error) throw error;
+      await load(db!, salon);
+      f.reset();
+    });
+  }
+
+  async function updateService(e: FormEvent<HTMLFormElement>, service: Service) {
+    e.preventDefault();
+    if (!db || !salon || !canEdit) return;
+    const d = new FormData(e.currentTarget);
+    await run(async () => {
+      const p = {
+        name_ar: String(d.get("name_ar") || "").trim(),
+        name_en: String(d.get("name_en") || "").trim() || null,
+        description_ar:String(d.get("description_ar") || "").trim() || null,
+        description_en: String(d.get("description_en") || "").trim() || null,
+        price_sar: Number(d.get("price")), duration_minutes: Number(d.get("duration")),
+        is_active: d.get("is_active") === "on",
+      };
+      if (!p.name_ar || !Number.isFinite(p.price_sar) || p.price_sar < 0 ||
+          !Number.isInteger(p.duration_minutes) || p.duration_minutes < 5 || p.duration_minutes > 480) {
+        throw Error(lang === "ar" ? "تحقق من اسم الخدمة والسعر والمدة." : "Check the service name, price and duration.");
+      }
+      const { data, error } = await db!.from("services").update(p).eq("id", service.id).eq("salon_id", salon!.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw Error(t.permission);
+      navigate({ edit: null }, "replace");
+      await load(db!, salon);
+    });
+  }
+
+  async function addBarber(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!db || !salon || !canEdit) return;
+    const f = e.currentTarget, d = new FormData(f);
+    await run(async () => {
+      const booking = String(d.get("booking_url") || "").trim();
+      if (booking && !/^https:\/\//i.test(booking)) throw Error(lang === "ar" ? "رابط الحجز يجب أن يبدأ بـ HTTPS." : "The booking URL must start with HTTPS.");
+      const { error } = await db!.from("barbers").insert({
+        salon_id: salon!.id,
+        display_name: String(d.get("name") || "").trim(),
+        display_name_en:String(d.get("name_en") || "").trim() || null,
+        title_ar: String(d.get("title_ar") || "").trim() || null,
+        title_en: String(d.get("title_en") || "").trim() || null,
+        bio_ar: String(d.get("bio") || "").trim() || null,
+        bio_en: String(d.get("bio_en") || "").trim() || null,
+        specialties_ar:String(d.get("specialties_ar") || "").trim() || null,
+        specialties_en: String(d.get("specialties_en") || "").trim() || null,
+        availability_ar: String(d.get("availability_ar") || "").trim() || null,
+        availability_en: String(d.get("availability_en") || "").trim() || null,
+        booking_url: booking || null, sort_order: barbers.length,
+      });
+      if (error) throw error;
+      await load(db!, salon);
+      f.reset();
+    });
+  }
+
+  async function updateBarber(e: FormEvent<HTMLFormElement>, barber: Barber) {
+    e.preventDefault();
+    if (!db || !salon || !canEdit) return;
+    const d = new FormData(e.currentTarget);
+    await run(async () => {
+      const booking = String(d.get("booking_url") || "").trim();
+      if (booking && !/^https:\/\//i.test(booking)) throw Error(lang === "ar" ? "رابط الحجز يجب أن يبدأ بـ HTTPS." : "The booking URL must start with HTTPS.");
+      const p = {
+        display_name: String(d.get("name") || "").trim(),
+        display_name_en:String(d.get("name_en") || "").trim() || null,
+        title_ar: String(d.get("title_ar") || "").trim() || null,
+        title_en: String(d.get("title_en") || "").trim() || null,
+        bio_ar: String(d.get("bio") || "").trim() || null,
+        bio_en: String(d.get("bio_en") || "").trim() || null,
+        specialties_ar:String(d.get("specialties_ar") || "").trim() || null,
+        specialties_en: String(d.get("specialties_en") || "").trim() || null,
+        availability_ar: String(d.get("availability_ar") || "").trim() || null,
+        availability_en: String(d.get("availability_en") || "").trim() || null,
+        booking_url: booking || null, is_active: d.get("is_active") === "on",
+      };
+      if (!p.display_name) throw Error(lang === "ar" ? "أدخل اسم عضو الفريق." : "Enter the team member name.");
+      const { data, error } = await db!.from("barbers").update(p).eq("id", barber.id).eq("salon_id", salon!.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw Error(t.permission);
+      navigate({ edit: null }, "replace");
+      await load(db!, salon);
+    });
+  }
+
+  async function updateStatus(a: Appointment, status: string) {
+    if (!db || !salon) return;
+    await run(async () => {
+      const { data, error } = await db!.from("appointments").update({ status })
+        .eq("id", a.id).eq("salon_id", salon!.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw Error(t.permission);
+      setDialog(null);
+      await load(db!, salon);
+    });
+  }
+
+  async function recordPayment(a: Appointment, method: "cash" | "card" | "transfer", amount: number) {
+    if (!db || !salon) return;
+    await run(async () => {
+      const { error } = await db!.rpc("record_appointment_payment", {
+        p_salon_id: salon!.id, p_appointment_id: a.id, p_is_paid: true,
+        p_paid_amount_sar: amount, p_payment_method: method,
+      });
+      if (error) {
+        if (isMissingBackend(error)) {
+          setPaymentsAvailable(false);
+          throw Error(t.paymentUnavailable);
+        }
+        throw error;
+      }
+      setPayments((prev) => ({ ...prev, [a.id]: { isPaid: true, amount, method, paidAt: new Date().toISOString() } }));
+      setDialog(null);
+      setNotice(t.paymentSaved);
+    });
+  }
+
+  async function completeWithPayment(a: Appointment, method: "cash" | "card" | "transfer", amount: number) {
+    if (!db || !salon) return;
+    await run(async () => {
+      const { data, error } = await db!.from("appointments").update({ status: "completed" })
+        .eq("id", a.id).eq("salon_id", salon!.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw Error(t.permission);
+      const { error: paymentError } = await db!.rpc("record_appointment_payment", {
+        p_salon_id: salon!.id, p_appointment_id: a.id, p_is_paid: true,
+        p_paid_amount_sar: amount, p_payment_method: method,
+      });
+      setDialog(null);
+      await load(db!, salon);
+      if (paymentError) {
+        if (isMissingBackend(paymentError)) setPaymentsAvailable(false);
+        throw Error(lang === "ar"
+          ? "اكتمل الموعد، لكن تعذر تسجيل الدفع: " + (isMissingBackend(paymentError) ? t.paymentUnavailable : paymentError.message)
+          : "Appointment completed, but payment could not be recorded: " + (isMissingBackend(paymentError) ? t.paymentUnavailable : paymentError.message));
+      }
+      setNotice(t.paymentSaved);
+    });
+  }
+
+  async function signOut() {
+    if (!db) return;
+    await run(async () => {
+      const { error } = await db!.auth.signOut();
+      if (error) throw error;
+      router.replace("/login/");
+      router.refresh();
+    });
+  }
+
+  const patchSalon = (patch: Partial<Salon>) => {
+    if (!salon) return;
+    setSalon({ ...salon, ...patch });
+    setSalons((xs) => xs.map((x) => (x.id === salon.id ? { ...x, ...patch } : x)));
+  };
+
+  const appointmentListProps = {
+    lang, t, tz, payments, paymentsAvailable, canPay, barberName,
+    onConfirm: (a: Appointment) => void updateStatus(a, "confirmed"),
+    onComplete: (a: Appointment) => setDialog({ type: "complete", appointment: a }),
+    onCancel: (a: Appointment) => setDialog({ type: "cancel", appointment: a }),
+    onRecordPayment: (a: Appointment) => setDialog({ type: "payment", appointment: a }),
+  };
+
+  const nav = ([
+    { id: "overview", label: t.overview, icon: CalendarDays, badge: 0 },
+    { id: "appointments", label: t.appointments, icon: Clock3, badge: pendingRows.length },
+    { id: "services", label: t.services, icon: Scissors, badge: 0 },
+    { id: "team", label: t.team, icon: Users, badge: 0 },
+    { id: "settings", label: t.settings, icon: Settings2, badge: 0 },
+  ] as { id: Tab; label: string; icon: any; badge: number }[])
+    .filter((n) => !role || allowedTabs.includes(n.id));
+
+  if (loading) {
+    return (
+      <main className="owner-loading" dir={lang==="ar"?"rtl":"ltr"}>
+        <span className="owner-spinner" />
+        <p>{t.loading}</p>
+      </main>
+    );
+  }
+
+  const settingsSection: SettingsSection =
+    route.section && SETTINGS_SECTIONS.includes(route.section as SettingsSection)
+      ? (route.section as SettingsSection) : "profile";
+  const teamSection = route.section === "members" || route.section === "invitations"
+    ? route.section : "profiles";
+  const readiness = salon
+    ? evaluatePublishReadiness({ salon, services, team: barbers, hours: businessHours })
+    : null;
+  const editingServiceId = route.tab === "services" ? route.edit : null;
+  const editingBarberId = route.tab === "team" ? route.edit : null;
+
+  return (
+    <main className="owner-app" dir={lang==="ar"?"rtl":"ltr"} lang={lang}>
+      <aside className="owner-sidebar">
+        <a className="owner-brand" href="/" aria-label={lang === "ar" ? "Menuun تصميم المواقع" : "Menuun Website Design"}>
+          <img src={lang === "ar" ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"} alt="Menuun" style={{ display: "block", width: 136, maxWidth: "100%", height: 52, objectFit: "contain" }} />
+          <small style={{ display: "block", fontSize: 11, marginTop: 4 }}>{lang === "ar" ? "تصميم المواقع" : "Website Design"}</small>
+        </a>
+        <div className="owner-sidebar-label">{t.title}</div>
+        <nav aria-label={t.title}>
+          {nav.map((n) => (
+            <button
+              key={n.id}
+              className={route.tab === n.id ? "owner-nav active" : "owner-nav"}
+              aria-current={route.tab === n.id ? "page" : undefined}
+              onClick={() => navigate({ tab: n.id, section: null, edit: null, focus: null, filter: n.id === "appointments" ? route.filter : null })}
+            >
+              <n.icon size={18} aria-hidden="true" />
+              <span>{n.label}</span>
+              {n.badge ? <span className="owner-nav-badge" aria-label={`${n.badge}`}>{n.badge}</span> : null}
+            </button>
+          ))}
+        </nav>
+        <div className="owner-sidebar-foot">
+          <span className="owner-user">
+            <strong>{email}</strong>
+            <small>{salon?.slug || t.title}{role ? ` · ${roleLabels[role]?.[lang] || role}` : ""}</small>
+          </span>
+          <button className="owner-icon-button" onClick={signOut} aria-label={t.logout}>
+            <LogOut size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </aside>
+
+      <section className="owner-main">
+        <header className="owner-topbar">
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+              <img className="owner-header-logo" src={lang === "ar" ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"} alt="Menuun" />
+              <small>{lang === "ar" ? "تصميم المواقع" : "Website Design"}</small>
+            </div>
+            <h1>{salon ? (lang === "ar" ? salon.name_ar || salon.name_en : salon.name_en || salon.name_ar) : t.title}</h1>
+          </div>
+          <div className="owner-top-actions">
+            {salons.length > 1 && (
+              <select
+                aria-label={lang === "ar" ? "المنشأة" : "Business"}
+                value={salon?.id || ""}
+                onChange={(e) => {
+                  const selected = salons.find((s) => s.id === e.target.value) || null;
+                  selectedSalonIdRef.current = selected?.id || null;
+                  try { if (selected) sessionStorage.setItem("menuun-owner-selected-salon", selected.id); } catch { /* ignore */ }
+                  void run(() => load(db!, selected));
+                }}
+              >
+                {salons.map((s) => <option key={s.id} value={s.id}>{s.name_ar || s.name_en || s.slug}</option>)}
+              </select>
+            )}
+            <button
+              className="owner-icon-button"
+              onClick={() => {
+                const next = lang === "ar" ? "en" : "ar";
+                setLang(next);
+                document.cookie = "menuun-locale=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax";
+                document.documentElement.lang = next;
+                document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
+                // Persist server-side so notifications are stamped in this
+                // language. Before the batch-2 migration the RPC does not
+                // exist: degrade silently, the cookie still applies.
+                try {
+                  void db?.rpc("set_my_locale", { p_locale: next }).then(() => {}, () => {});
+                } catch { /* pre-migration: locale stays cookie-only */ }
+              }}
+              aria-label={t.language}
+            >
+              <Languages size={18} aria-hidden="true" /><span>{t.language}</span>
+            </button>
+            <button className="owner-icon-button" onClick={() => db && run(() => load(db, salon))} aria-label={t.refresh}>
+              <RefreshCw size={17} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        {notice && (
+          <div className="owner-notice" role="status">
+            {notice}
+            <button onClick={() => setNotice("")} aria-label={t.dismiss}><X size={16} aria-hidden="true" /></button>
+          </div>
+        )}
+
+        {!salon ? (
+          hasMembership ? (
+            <section className="owner-panel">
+              <h2>{t.title}</h2>
+              <p>{t.permission}</p>
+            </section>
+          ) : (
+            <section className="owner-panel">
+              <h2>{t.newSalon}</h2>
+              <p>{t.noSalon}</p>
+              <form className="owner-form-grid" onSubmit={createSalon}>
+                <label>{t.nameAr}<input name="name_ar" required maxLength={120} /></label>
+                <label>{t.nameEn}<input name="name_en" maxLength={120} /></label>
+                <label>{t.slug}<input name="slug" required pattern="[a-z0-9][a-z0-9-]{0,62}" dir="ltr" /></label>
+                <button className="owner-primary" disabled={busy}><Plus size={17} aria-hidden="true" />{t.create}</button>
+              </form>
+            </section>
+          )
+        ) : (
+          <>
+            {route.tab === "overview" && (
+              <div className="owner-overview">
+                <div className="owner-status-strip">
+                  <span className={salon.is_published ? "owner-published-dot" : "owner-unpublished-dot"} />
+                  <strong>{salon.is_published ? t.published : t.unpublished}</strong>
+                  <span className="owner-slug" dir="ltr">/s/{salon.slug}</span>
+                  {role && <span className="owner-badge">{t.role}: {roleLabels[role]?.[lang] || role}</span>}
+                  <span className="owner-status-strip-actions">
+                    <a className="owner-small-primary" href={`/s/${encodeURIComponent(salon.slug)}`} target="_blank" rel="noreferrer">
+                      <Eye size={14} aria-hidden="true" />{t.preview}
+                    </a>
+                    {allowedTabs.includes("settings") && (
+                      <button type="button" className="owner-small-primary" onClick={() => navigate({ tab: "settings", section: "slug", edit: null, focus: "publish" })}>
+                        <QrCode size={14} aria-hidden="true" />{t.qr}
+                      </button>
+                    )}
+                  </span>
+                </div>
+
+                <section className="owner-panel" id="owner-focus-pending" aria-label={t.pendingTitle}>
+                  <div className="owner-section-head">
+                    <Clock3 size={18} aria-hidden="true" />
+                    <h2>{t.pendingTitle}</h2>
+                    {pendingRows.length > 0 && <span className="owner-nav-badge">{pendingRows.length}</span>}
+                    {pendingRows.length > 3 && allowedTabs.includes("appointments") && (
+                      <button type="button" className="owner-small-primary owner-section-head-action" onClick={() => navigate({ tab: "appointments", filter: "pending", focus: null, edit: null })}>
+                        {t.viewAll}
+                      </button>
+                    )}
+                  </div>
+                  <AppointmentList rows={pendingRows.slice(0, 3)} emptyText={t.pendingEmpty} {...appointmentListProps} />
+                </section>
+
+                <section className="owner-panel" id="owner-focus-today" aria-label={t.todayTitle}>
+                  <div className="owner-section-head">
+                    <CalendarDays size={18} aria-hidden="true" />
+                    <h2>{t.todayTitle}</h2>
+                  </div>
+                  <AppointmentList rows={todayRows} emptyText={t.todayEmpty} highlightId={nextTodayId} highlightLabel={t.next} {...appointmentListProps} />
+                </section>
+
+                <div className="owner-stat-grid">
+                  <StatLink icon={CalendarDays} label={t.today} value={todayRows.length}
+                    onClick={allowedTabs.includes("appointments") ? () => navigate({ tab: "appointments", filter: null, focus: "today", edit: null }) : undefined} />
+                  <StatLink icon={Clock3} label={t.pending} value={pendingRows.length}
+                    onClick={allowedTabs.includes("appointments") ? () => navigate({ tab: "appointments", filter: "pending", focus: null, edit: null }) : undefined} />
+                  <StatLink icon={Scissors} label={t.servicesCount} value={services.filter((s) => s.is_active).length}
+                    onClick={allowedTabs.includes("services") ? () => navigate({ tab: "services", section: null, edit: null }) : undefined} />
+                  <StatLink icon={Users} label={t.teamCount} value={barbers.filter((b) => b.is_active).length}
+                    onClick={allowedTabs.includes("team") ? () => navigate({ tab: "team", section: "profiles", edit: null }) : undefined} />
+                </div>
+
+                {readiness && (!salon.is_published || !readiness.canPublish) && (
+                  <section className="owner-panel owner-readiness" aria-label={t.readinessTitle}>
+                    <div className="owner-section-head">
+                      <Eye size={18} aria-hidden="true" />
+                      <h2>{t.readinessTitle}</h2>
+                    </div>
+                    <p>
+                      {t.readinessHint}
+                      {readiness.blockers.length > 0 && <> ({readiness.blockers.length} {t.missingItems})</>}
+                    </p>
+                    {allowedTabs.includes("settings") && (
+                      <button type="button" className="owner-primary" onClick={() => navigate({ tab: "settings", section: "slug", edit: null, focus: "publish" })}>
+                        {t.goPublish}
+                      </button>
+                    )}
+                  </section>
+                )}
+
+                <NotificationsStats salonId={salon.id} lang={lang} showRevenue={canRevenue} defaultOpenPerformance={route.section === "revenue"} />
+              </div>
+            )}
+
+            {route.tab === "appointments" && (
+              <section className="owner-panel">
+                <h2>{t.appointments}</h2>
+                <div className="owner-filters">
+                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.search} aria-label={t.search} />
+                </div>
+                <div className="owner-chip-row" role="group" aria-label={t.appointments}>
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      className={filter === f ? "owner-chip is-active" : "owner-chip"}
+                      aria-pressed={filter === f}
+                      onClick={() => navigate(f === "today"
+                        ? { filter: null, focus: "today", edit: null }
+                        : { filter: f === "all" ? null : f, focus: null, edit: null })}
+                    >
+                      {t.filters[f]} <span className="owner-chip-count">{filterCount(f)}</span>
+                    </button>
+                  ))}
+                </div>
+                <AppointmentList rows={visibleAppointments} emptyText={t.appointmentsEmpty} grouped dayKey={dayKey} todayKey={todayKey} {...appointmentListProps} />
+              </section>
+            )}
+
+            {route.tab === "services" && (
+              <section className="owner-panel">
+                <h2>{t.services}</h2>
+                {!canEdit && <p className="owner-readonly-reason" role="status">{t.readonlyReason}</p>}
+                <div id="owner-focus-featured"><FeaturedServicesBar services={services} lang={lang} canEdit={canEdit} disabledReason={t.readonlyReason} featured={featured} /></div>
+                <form className="owner-inline-form" onSubmit={addService}>
+                  <fieldset className="owner-fieldset" disabled={!canEdit || busy}>
+                    <label>{t.serviceNameAr}<input name="name_ar" required maxLength={120} /></label>
+                    <label>{t.serviceNameEn}<input name="name_en" maxLength={120} /></label>
+                    <label>{t.serviceDescAr}<textarea name="description_ar" rows={3} maxLength={1000} /></label>
+                    <label>{t.serviceDescEn}<textarea name="description_en" rows={3} maxLength={1000} /></label>
+                    <label>{t.price}<input name="price" type="number" min="0" step=".01" required /></label>
+                    <label>{t.duration}<input name="duration" type="number" min="5" max="480" step="5" defaultValue="30" required /></label>
+                    <button className="owner-primary" disabled={!canEdit || busy} title={!canEdit ? t.readonlyReason : undefined}>
+                      <Plus size={17} aria-hidden="true" />{t.add}
+                    </button>
+                  </fieldset>
+                </form>
+                <div className="owner-data-list">
+                  {services.map((s) => editingServiceId === s.id ? (
+                    <form className="owner-form-grid" key={s.id} onSubmit={(e) => updateService(e, s)}>
+                      <fieldset className="owner-fieldset" disabled={!canEdit || busy}>
+                        <label>{t.serviceNameAr}<input name="name_ar" defaultValue={s.name_ar} required maxLength={120} /></label>
+                        <label>{t.serviceNameEn}<input name="name_en" defaultValue={s.name_en || ""} maxLength={120} /></label>
+                        <label>{t.serviceDescAr}<textarea name="description_ar" rows={3} defaultValue={s.description_ar || ""} maxLength={1000} /></label>
+                        <label>{t.serviceDescEn}<textarea name="description_en" rows={3} defaultValue={s.description_en || ""} maxLength={1000} /></label>
+                        <label>{t.price}<input name="price" type="number" min="0" step=".01" defaultValue={s.price_sar} required /></label>
+                        <label>{t.duration}<input name="duration" type="number" min="5" max="480" step="5" defaultValue={s.duration_minutes} required /></label>
+                        <label className="owner-check-label">{t.active}<input name="is_active" type="checkbox" defaultChecked={s.is_active} /></label>
+                        <button className="owner-primary" disabled={!canEdit || busy}><Check size={16} aria-hidden="true" />{t.save}</button>
+                        <button type="button" className="owner-small-primary" onClick={() => navigate({ edit: null }, "replace")}>{t.cancel}</button>
+                      </fieldset>
+                    </form>
+                  ) : (
+                    <article className="owner-data-row" key={s.id}>
+                      <button
+                        type="button"
+                        className={featured.featuredIds.includes(s.id) ? "owner-icon-button owner-star is-featured" : "owner-icon-button owner-star"}
+                        aria-pressed={featured.featuredIds.includes(s.id)}
+                        aria-label={`${featured.featuredIds.includes(s.id) ? t.featuredUnstar : t.featuredStar}: ${lang === "ar" ? s.name_ar : s.name_en || s.name_ar}`}
+                        disabled={!canEdit || (!featured.featuredIds.includes(s.id) && featured.isFull)}
+                        title={!canEdit ? t.readonlyReason : !featured.featuredIds.includes(s.id) && featured.isFull ? (lang === "ar" ? "المختارة مكتملة (6)" : "Featured is full (6)") : undefined}
+                        onClick={() => featured.toggle(s.id)}
+                      >
+                        <Star size={17} fill={featured.featuredIds.includes(s.id) ? "currentColor" : "none"} aria-hidden="true" />
+                      </button>
+                      <div className="owner-row-copy">
+                        <strong>{lang === "ar" ? s.name_ar : s.name_en || s.name_ar}</strong>
+                        <small>{s.duration_minutes} {t.minutes} · {s.is_active ? t.active : t.inactive}</small>
+                      </div>
+                      <strong>{money(s.price_sar, lang)}</strong>
+                      <button
+                        type="button"
+                        className="owner-small-primary"
+                        disabled={!canEdit}
+                        title={!canEdit ? t.readonlyReason : undefined}
+                        onClick={() => navigate({ edit: s.id })}
+                      >
+                        {t.edit}
+                      </button>
+                    </article>
+                  ))}
+                  {!services.length && <Empty text={t.servicesEmpty} />}
+                </div>
+              </section>
+            )}
+
+            {route.tab === "team" && (
+              <>
+                <div className="owner-chip-row" role="group" aria-label={t.team}>
+                  <button type="button" className={teamSection === "profiles" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "profiles"}
+                    onClick={() => navigate({ section: "profiles", edit: null, focus: null })}>
+                    {t.profiles}
+                  </button>
+                  <button type="button" className={teamSection === "members" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "members"}
+                    disabled={!canTeam} title={!canTeam ? t.accessDenied : undefined}
+                    onClick={() => navigate({ section: "members", edit: null, focus: "members" })}>
+                    {t.members}
+                  </button>
+                  <button type="button" className={teamSection === "invitations" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "invitations"}
+                    disabled={!canTeam} title={!canTeam ? t.accessDenied : undefined}
+                    onClick={() => navigate({ section: "invitations", edit: null, focus: "invitations" })}>
+                    {t.invitations}
+                  </button>
+                </div>
+                {teamSection !== "profiles" ? (
+                  canTeam && db ? (
+                    <TeamAccess db={db} salonId={salon.id} lang={lang} myRole={role || ""} myEmail={email} profiles={barbers} />
+                  ) : (
+                    <section className="owner-panel"><p className="owner-readonly-reason" role="status">{t.accessDenied}</p></section>
+                  )
+                ) : (
+                  <section className="owner-panel">
+                    <h2>{t.profiles}</h2>
+                    {!canEdit && <p className="owner-readonly-reason" role="status">{t.readonlyReason}</p>}
+                    <form className="owner-form-grid" onSubmit={addBarber}>
+                      <fieldset className="owner-fieldset" disabled={!canEdit || busy}>
+                        <label>{t.memberNameAr}<input name="name" required maxLength={120} /></label>
+                        <label>{t.memberNameEn}<input name="name_en" maxLength={120} /></label>
+                        <label>{t.memberTitleAr}<input name="title_ar" maxLength={120} /></label>
+                        <label>{t.memberTitleEn}<input name="title_en" maxLength={120} /></label>
+                        <label>{t.memberBioAr}<textarea name="bio" rows={3} maxLength={1000} /></label>
+                        <label>{t.memberBioEn}<textarea name="bio_en" rows={3} maxLength={1000} /></label>
+                        <label>{t.memberSpecAr}<input name="specialties_ar" maxLength={500} /></label>
+                        <label>{t.memberSpecEn}<input name="specialties_en" maxLength={500} /></label>
+                        <label>{t.memberAvailAr}<input name="availability_ar" maxLength={250} /></label>
+                        <label>{t.memberAvailEn}<input name="availability_en" maxLength={250} /></label>
+                        <label>{t.bookingUrl}<input name="booking_url" dir="ltr" type="url" /></label>
+                        <button className="owner-primary" disabled={!canEdit || busy} title={!canEdit ? t.readonlyReason : undefined}>
+                          <Plus size={17} aria-hidden="true" />{t.add}
+                        </button>
+                      </fieldset>
+                    </form>
+                    <div className="owner-data-list">
+                      {barbers.map((b) => editingBarberId === b.id ? (
+                        <form className="owner-form-grid" key={b.id} onSubmit={(e) => updateBarber(e, b)}>
+                          <fieldset className="owner-fieldset" disabled={!canEdit || busy}>
+                            <label>{t.memberNameAr}<input name="name" defaultValue={b.display_name} required maxLength={120} /></label>
+                            <label>{t.memberNameEn}<input name="name_en" defaultValue={b.display_name_en || ""} maxLength={120} /></label>
+                            <label>{t.memberTitleAr}<input name="title_ar" defaultValue={b.title_ar || ""} maxLength={120} /></label>
+                            <label>{t.memberTitleEn}<input name="title_en" defaultValue={b.title_en || ""} maxLength={120} /></label>
+                            <label>{t.memberBioAr}<textarea name="bio" rows={3} defaultValue={b.bio_ar || ""} maxLength={1000} /></label>
+                            <label>{t.memberBioEn}<textarea name="bio_en" rows={3} defaultValue={b.bio_en || ""} maxLength={1000} /></label>
+                            <label>{t.memberSpecAr}<input name="specialties_ar" defaultValue={b.specialties_ar || ""} maxLength={500} /></label>
+                            <label>{t.memberSpecEn}<input name="specialties_en" defaultValue={b.specialties_en || ""} maxLength={500} /></label>
+                            <label>{t.memberAvailAr}<input name="availability_ar" defaultValue={b.availability_ar || ""} maxLength={250} /></label>
+                            <label>{t.memberAvailEn}<input name="availability_en" defaultValue={b.availability_en || ""} maxLength={250} /></label>
+                            <label>{t.bookingUrl}<input name="booking_url" defaultValue={b.booking_url || ""} dir="ltr" type="url" /></label>
+                            <label className="owner-check-label">{t.activeM}<input name="is_active" type="checkbox" defaultChecked={b.is_active} /></label>
+                            <button className="owner-primary" disabled={!canEdit || busy}><Check size={16} aria-hidden="true" />{t.save}</button>
+                            <button type="button" className="owner-small-primary" onClick={() => navigate({ edit: null }, "replace")}>{t.cancel}</button>
+                          </fieldset>
+                        </form>
+                      ) : (
+                        <article className="owner-data-row" key={b.id}>
+                          <Users size={18} aria-hidden="true" />
+                          <div className="owner-row-copy">
+                            <strong>{lang === "ar" ? b.display_name : b.display_name_en || b.display_name}</strong>
+                            <small>{(lang === "ar" ? b.title_ar || b.bio_ar : b.title_en || b.bio_en || b.title_ar) || "—"} · {b.is_active ? t.activeM : t.inactiveM}</small>
+                          </div>
+                          <button type="button" className="owner-small-primary" disabled={!canEdit}
+                            title={!canEdit ? t.readonlyReason : undefined}
+                            onClick={() => navigate({ edit: b.id })}>
+                            {t.edit}
+                          </button>
+                        </article>
+                      ))}
+                      {!barbers.length && <Empty text={t.teamEmpty} />}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+
+            {route.tab === "settings" && db && (
+              <>
+                <h2 className="owner-page-title">{t.settings}</h2>
+                <div className="owner-chip-row owner-section-chips" role="group" aria-label={t.settings}>
+                  {SETTINGS_SECTIONS.map((section) => (
+                    <button key={section} type="button"
+                      className={settingsSection === section ? "owner-chip is-active" : "owner-chip"}
+                      aria-pressed={settingsSection === section}
+                      onClick={() => navigate({ section, edit: null, focus: section === "links" ? "social" : null })}>
+                      {t.sections[section]}
+                    </button>
+                  ))}
+                </div>
+                {!canEdit && settingsSection !== "slug" && (
+                  <p className="owner-readonly-reason" role="status">{t.readonlyReason}</p>
+                )}
+
+                {settingsSection === "profile" && (
+                  <>
+                    <IdentitySection
+                      key={salon.id + ":identity:" + String(extrasAvailable)}
+                      db={db} salon={salon} extras={extras} extrasAvailable={extrasAvailable}
+                      lang={lang} t={t} canEdit={canEdit}
+                      onSaved={(patch, nextExtras) => { patchSalon(patch); if (nextExtras) setExtras(nextExtras); }}
+                      notify={setNotice}
+                    />
+                    <ContactSection
+                      key={salon.id + ":contact:" + String(extrasAvailable)}
+                      db={db} salon={salon} extras={extras} extrasAvailable={extrasAvailable}
+                      lang={lang} t={t} canEdit={canEdit}
+                      onSaved={(patch, nextExtras) => { patchSalon(patch); if (nextExtras) setExtras(nextExtras); }}
+                      notify={setNotice}
+                    />
+                  </>
+                )}
+
+                {settingsSection === "hours" && (
+                  <HoursSection
+                    key={salon.id}
+                    db={db} salonId={salon.id} hours={businessHours}
+                    lang={lang} t={t} canEdit={canEdit}
+                    onSaved={(rows) => setBusinessHours(rows)}
+                    notify={setNotice}
+                  />
+                )}
+
+                {settingsSection === "media" && (
+                  <>
+                    {/* Appearance (template + hero video) lives with the
+                        photos, matching the lib section contract. */}
+                    <fieldset className="owner-fieldset" disabled={!canEdit}>
+                      <TemplatePicker salonId={salon.id} slug={salon.slug} selected={salon.template_key || "atelier"}
+                        onSaved={(template_key) => patchSalon({ template_key })} />
+                      <HeroVideoEditor salonId={salon.id} />
+                    </fieldset>
+                    <section className="owner-panel">
+                      <p>{t.appearanceNote}</p>
+                    </section>
+                    <SalonMediaEditor key={salon.id} salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang} canEdit={canEdit} />
+                  </>
+                )}
+
+                {settingsSection === "links" && (
+                  <>
+                    <section className="owner-panel">
+                      <p>{t.socialNote}</p>
+                    </section>
+                    {/* The media editor is one inseparable block (logo, hero,
+                        gallery, service/team photos and social links share
+                        consent + upload state), so it is kept whole under
+                        both media and links; focus=social scrolls straight
+                        to the links form. Splitting it would risk the
+                        upload/consent flow. */}
+                    <SalonMediaEditor key={salon.id + ":links"} salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang} canEdit={canEdit} />
+                  </>
+                )}
+
+                {settingsSection === "slug" && (
+                  <>
+                    <SlugSection
+                      key={salon.id + ":" + salon.slug}
+                      db={db} salon={salon} lang={lang} t={t} isOwner={role === "owner"}
+                      onSlugChanged={(slug) => patchSalon({ slug })}
+                      notify={setNotice}
+                    />
+                    <div id="owner-focus-publish">
+                      <fieldset className="owner-fieldset" disabled={!canEdit}>
+                        <PublishPanel key={salon.id} db={db} salon={salon} services={services} team={barbers} hours={businessHours} lang={lang}
+                          onChanged={(is_published) => patchSalon({ is_published })} />
+                      </fieldset>
+                    </div>
+                    {!canEdit && <p className="owner-readonly-reason" role="status">{t.readonlyReason}</p>}
+                    <SalonQrCard slug={salon.slug} salonName={salon.name_ar || salon.name_en || salon.slug} published={salon.is_published} />
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        <footer className="owner-footer">MENUUN · {t.title}</footer>
+      </section>
+
+      {dialog && (
+        <AppointmentDialog
+          dialog={dialog}
+          lang={lang}
+          t={t}
+          busy={busy}
+          canPay={canPay}
+          paymentsAvailable={paymentsAvailable}
+          onClose={() => setDialog(null)}
+          onCancelAppointment={(a) => void updateStatus(a, "cancelled")}
+          onCompleteOnly={(a) => void updateStatus(a, "completed")}
+          onCompleteAndPay={(a, method, amount) => void completeWithPayment(a, method, amount)}
+          onRecordPayment={(a, method, amount) => void recordPayment(a, method, amount)}
+        />
+      )}
+    </main>
+  );
+}
+
+function StatLink({ icon: Icon, label, value, onClick }: { icon: any; label: string; value: number; onClick?: () => void }) {
+  const body = (
+    <>
+      <span className="owner-stat-icon"><Icon size={19} aria-hidden="true" /></span>
+      <p>{label}</p>
+      <strong>{value}</strong>
+    </>
+  );
+  return onClick ? (
+    <button type="button" className="owner-stat owner-stat-link" onClick={onClick}>{body}</button>
+  ) : (
+    <article className="owner-stat">{body}</article>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <div className="owner-empty">{text}</div>;
+}
+
+function Dialog({ title, onClose, closeLabel, children }: { title: string; onClose: () => void; closeLabel: string; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="owner-dialog-overlay" onClick={onClose}>
+      <div className="owner-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="owner-dialog-head">
+          <h2>{title}</h2>
+          <button type="button" className="owner-icon-button" onClick={onClose} aria-label={closeLabel}>
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function PaymentFields({ lang, t, amount, setAmount, method, setMethod }: {
+  lang: Lang; t: Copy; amount: string; setAmount: (v: string) => void;
+  method: "cash" | "card" | "transfer"; setMethod: (m: "cash" | "card" | "transfer") => void;
+}) {
+  return (
+    <div className="owner-payment-fields">
+      <label>
+        {t.paymentAmount}
+        <input type="number" min="0" step=".01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+      </label>
+      <div className="owner-chip-row" role="radiogroup" aria-label={t.paymentMethod}>
+        {(["cash", "card", "transfer"] as const).map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={method === m}
+            className={method === m ? "owner-chip is-active" : "owner-chip"}
+            onClick={() => setMethod(m)}>
+            {t[m]}
+          </button>
+        ))}
+      </div>
+      <span className="owner-field-hint">{lang === "ar" ? t.paymentMethod : t.paymentMethod}</span>
+    </div>
+  );
+}
+
+function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, onClose, onCancelAppointment, onCompleteOnly, onCompleteAndPay, onRecordPayment }: {
+  dialog: NonNullable<DialogState>; lang: Lang; t: Copy; busy: boolean; canPay: boolean; paymentsAvailable: boolean;
+  onClose: () => void;
+  onCancelAppointment: (a: Appointment) => void;
+  onCompleteOnly: (a: Appointment) => void;
+  onCompleteAndPay: (a: Appointment, method: "cash" | "card" | "transfer", amount: number) => void;
+  onRecordPayment: (a: Appointment, method: "cash" | "card" | "transfer", amount: number) => void;
+}) {
+  const a = dialog.appointment;
+  const [amount, setAmount] = useState(String(Number(a.price_sar_snapshot || 0)));
+  const [method, setMethod] = useState<"cash" | "card" | "transfer">("cash");
+  const amountValue = Number(amount);
+  const amountValid = Number.isFinite(amountValue) && amountValue >= 0;
+  const summary = (
+    <p className="owner-dialog-summary">
+      <strong>{a.customer_name}</strong>
+      {" · "}{lang === "ar" ? a.service_name_ar_snapshot || "—" : a.service_name_en_snapshot || a.service_name_ar_snapshot || "—"}
+      {" · "}{money(Number(a.price_sar_snapshot || 0), lang)}
+    </p>
+  );
+
+  if (dialog.type === "cancel") {
+    return (
+      <Dialog title={t.cancelTitle} onClose={onClose} closeLabel={t.close}>
+        {summary}
+        <p>{t.cancelBody}</p>
+        <div className="owner-dialog-actions">
+          <button type="button" className="owner-small-primary" onClick={onClose} disabled={busy}>{t.keepAppointment}</button>
+          <button type="button" className="owner-small-danger" onClick={() => onCancelAppointment(a)} disabled={busy}>{t.cancelConfirm}</button>
+        </div>
+      </Dialog>
+    );
+  }
+
+  if (dialog.type === "complete") {
+    // Specialists (canPay false) get no payment fields, no payment notice
+    // and no complete-and-pay button: completing is all they can do here.
+    return (
+      <Dialog title={t.completeTitle} onClose={onClose} closeLabel={t.close}>
+        {summary}
+        <p>{canPay ? t.completeBody : (lang === "ar" ? "تأكيد إكمال هذا الموعد؟" : "Mark this appointment as completed?")}</p>
+        {canPay && (paymentsAvailable ? (
+          <PaymentFields lang={lang} t={t} amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} />
+        ) : (
+          <p className="owner-notice" role="status">{t.paymentUnavailable}</p>
+        ))}
+        <div className="owner-dialog-actions">
+          <button type="button" className={canPay ? "owner-small-primary" : "owner-primary"} onClick={() => onCompleteOnly(a)} disabled={busy}>{canPay ? t.completeOnly : t.complete}</button>
+          {canPay && (
+            <button type="button" className="owner-primary" disabled={busy || !paymentsAvailable || !amountValid}
+              title={!paymentsAvailable ? t.paymentUnavailable : undefined}
+              onClick={() => onCompleteAndPay(a, method, amountValue)}>
+              {t.completeAndPay}
+            </button>
+          )}
+        </div>
+      </Dialog>
+    );
+  }
+
+  return (
+    <Dialog title={t.paymentTitle} onClose={onClose} closeLabel={t.close}>
+      {summary}
+      {!canPay ? (
+        <p className="owner-notice" role="status">{t.permission}</p>
+      ) : paymentsAvailable ? (
+        <PaymentFields lang={lang} t={t} amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} />
+      ) : (
+        <p className="owner-notice" role="status">{t.paymentUnavailable}</p>
+      )}
+      <div className="owner-dialog-actions">
+        <button type="button" className="owner-small-primary" onClick={onClose} disabled={busy}>{t.cancel}</button>
+        {canPay && (
+          <button type="button" className="owner-primary" disabled={busy || !paymentsAvailable || !amountValid}
+            title={!paymentsAvailable ? t.paymentUnavailable : undefined}
+            onClick={() => onRecordPayment(a, method, amountValue)}>
+            {t.recordPayment}
+          </button>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function whatsappHref(phone: string): string | null {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  const normalized = digits.startsWith("00") ? digits.slice(2)
+    : digits.startsWith("0") ? "966" + digits.slice(1)
+    : /^5\d{8}$/.test(digits) ? "966" + digits : digits;
+  return "https://wa.me/" + normalized;
+}
+
+function AppointmentList({ rows, lang, t, tz, payments, paymentsAvailable, canPay, barberName, emptyText, grouped, dayKey, todayKey, highlightId, highlightLabel, onConfirm, onComplete, onCancel, onRecordPayment }: {
+  rows: Appointment[]; lang: Lang; t: Copy; tz: string;
+  payments: Record<string, Payment>; paymentsAvailable: boolean; canPay: boolean;
+  barberName: (id: string | null) => string | null;
+  emptyText: string;
+  grouped?: boolean;
+  dayKey?: (iso: string) => string;
+  todayKey?: string;
+  highlightId?: string | null;
+  highlightLabel?: string;
+  onConfirm: (a: Appointment) => void;
+  onComplete: (a: Appointment) => void;
+  onCancel: (a: Appointment) => void;
+  onRecordPayment: (a: Appointment) => void;
+}) {
+  if (!rows.length) return <Empty text={emptyText} />;
+
+  const card = (a: Appointment) => {
+    const status = displayStatus(a);
+    const payment = payments[a.id];
+    const specialist = barberName(a.barber_id);
+    const wa = whatsappHref(a.customer_phone || "");
+    const time = new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-GB", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(a.starts_at));
+    const date = new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-GB", { dateStyle: "medium", timeZone: tz }).format(new Date(a.starts_at));
+    return (
+      <article key={a.id} className={highlightId === a.id ? "owner-appointment owner-appointment-next" : "owner-appointment"}>
+        <div className="owner-appointment-title">
+          <strong>{a.customer_name}</strong>
+          {highlightId === a.id && highlightLabel && <span className="owner-badge owner-next-badge">{highlightLabel}</span>}
+          <span className={"owner-badge status-" + status}>{statuses[status]?.[lang] || a.status}</span>
+        </div>
+        <div className="owner-appointment-meta">
+          <span className="owner-appointment-time">{grouped ? time : `${date} · ${time}`}</span>
+          <span>{lang === "ar" ? a.service_name_ar_snapshot || "—" : a.service_name_en_snapshot || a.service_name_ar_snapshot || "—"}</span>
+          {specialist && <span>{specialist}</span>}
+          <strong>{money(Number(a.price_sar_snapshot || 0), lang)}</strong>
+        </div>
+        <div className="owner-appointment-contact">
+          <span dir="ltr">{a.customer_phone}</span>
+          {a.customer_phone && (
+            <a className="owner-small-primary" href={`tel:${a.customer_phone.replace(/[^\d+]/g, "")}`}>
+              <Phone size={13} aria-hidden="true" />{t.call}
+            </a>
+          )}
+          {wa && (
+            <a className="owner-small-primary" href={wa} target="_blank" rel="noreferrer">
+              <MessageCircle size={13} aria-hidden="true" />{t.whatsappAction}
+            </a>
+          )}
+        </div>
+        <div className="owner-appointment-actions">
+          {a.status === "pending" && !isExpiredPending(a) && (
+            <button type="button" className="owner-small-primary" onClick={() => onConfirm(a)}>{t.confirm}</button>
+          )}
+          {a.status === "confirmed" && (
+            <button type="button" className="owner-small-primary" onClick={() => onComplete(a)}>{t.complete}</button>
+          )}
+          {((a.status === "pending" && !isExpiredPending(a)) || a.status === "confirmed") && (
+            <button type="button" className="owner-small-danger" onClick={() => onCancel(a)}>{t.cancel}</button>
+          )}
+          {a.status === "completed" && canPay && (
+            !paymentsAvailable ? (
+              <span className="owner-payment-unavailable" title={t.paymentUnavailable}>
+                {lang === "ar" ? "الدفع: غير مفعّل بعد" : "Payment: not enabled yet"}
+              </span>
+            ) : payment?.isPaid ? (
+              <span className="owner-badge status-completed">
+                {t.paid}{payment.method ? ` · ${t[payment.method as "cash" | "card" | "transfer"] || payment.method}` : ""}
+                {payment.amount != null ? ` · ${money(payment.amount, lang)}` : ""}
+              </span>
+            ) : (
+              <button type="button" className="owner-small-primary" onClick={() => onRecordPayment(a)}>{t.recordPayment}</button>
+            )
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  if (!grouped || !dayKey) {
+    return <div className="owner-appointments">{rows.map(card)}</div>;
+  }
+
+  const groups = new Map<string, Appointment[]>();
+  for (const a of [...rows].sort((x, y) => x.starts_at.localeCompare(y.starts_at))) {
+    const key = dayKey(a.starts_at);
+    groups.set(key, [...(groups.get(key) || []), a]);
+  }
+  const tomorrowKey = todayKey
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
+        .format(new Date(Date.now() + 24 * 3600 * 1000))
+    : null;
+  const dayLabel = (key: string, sample: Appointment) =>
+    key === todayKey ? t.todayTitle
+    : key === tomorrowKey ? (lang === "ar" ? "غداً" : "Tomorrow")
+    : new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz }).format(new Date(sample.starts_at));
+
+  return (
+    <div className="owner-appointment-days">
+      {[...groups.entries()].map(([key, dayRows]) => (
+        <section key={key} className="owner-appointment-day" aria-label={dayLabel(key, dayRows[0])}>
+          <h3 className="owner-appointment-day-title">{dayLabel(key, dayRows[0])}</h3>
+          <div className="owner-appointments">{dayRows.map(card)}</div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function CharCount({ value, max }: { value: string; max: number }) {
+  return <small className="owner-char-count" dir="ltr">{value.length}/{max}</small>;
+}
+
+function IdentitySection({ db, salon, extras, extrasAvailable, lang, t, canEdit, onSaved, notify }: {
+  db: SupabaseClient; salon: Salon; extras: SalonExtras; extrasAvailable: boolean;
+  lang: Lang; t: Copy; canEdit: boolean;
+  onSaved: (patch: Partial<Salon>, extras?: SalonExtras) => void;
+  notify: (message: string) => void;
+}) {
+  const [nameAr, setNameAr] = useState(salon.name_ar || "");
+  const [nameEn, setNameEn] = useState(salon.name_en || "");
+  const [taglineAr, setTaglineAr] = useState(extras.tagline_ar || "");
+  const [taglineEn, setTaglineEn] = useState(extras.tagline_en || "");
+  const [descAr, setDescAr] = useState(extras.description_ar || "");
+  const [descEn, setDescEn] = useState(extras.description_en || "");
+  const [busy, setBusy] = useState(false);
+  const [localNotice, setLocalNotice] = useState("");
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canEdit || busy) return;
+    setBusy(true);
+    setLocalNotice("");
+    try {
+      const p = { name_ar: nameAr.trim(), name_en: nameEn.trim() || null };
+      if (!p.name_ar) throw Error(lang === "ar" ? "اسم المنشأة بالعربية مطلوب." : "The Arabic business name is required.");
+      const { data, error } = await db.from("salons").update(p).eq("id", salon.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw Error(t.permission);
+      // Tagline/description are a separate write: before the batch-2
+      // migration their grants may be missing, and that must not lose the
+      // name save above.
+      const extrasPatch: Record<string, string | null> = {
+        tagline_ar: taglineAr.trim() || null,
+        description_ar: descAr.trim() || null,
+      };
+      if (extrasAvailable) {
+        extrasPatch.tagline_en = taglineEn.trim() || null;
+        extrasPatch.description_en = descEn.trim() || null;
+      }
+      const { data: extrasData, error: extrasError } = await db.from("salons").update(extrasPatch).eq("id", salon.id).select("id").maybeSingle();
+      if (extrasError || !extrasData) {
+        // Only the name actually saved: report that patch alone and never
+        // push the unsaved tagline/description into studio state.
+        onSaved(p);
+        setLocalNotice((lang === "ar" ? "حُفظ الاسم، لكن تعذر حفظ الشعار/الوصف: " : "Name saved, but tagline/description could not be saved: ") +
+          (isBatch2BackendError(extrasError) ? t.batch2 : extrasError?.message || t.permission));
+      } else {
+        onSaved(p, {
+          ...extras,
+          tagline_ar: extrasPatch.tagline_ar,
+          description_ar: extrasPatch.description_ar,
+          tagline_en: extrasAvailable ? extrasPatch.tagline_en : extras.tagline_en,
+          description_en: extrasAvailable ? extrasPatch.description_en : extras.description_en,
+        });
+        notify(t.identitySaved);
+      }
+    } catch (e: any) {
+      setLocalNotice(e?.message || t.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="owner-panel" aria-label={lang === "ar" ? "هوية الصالون" : "Salon identity"}>
+      <h2>{lang === "ar" ? "هوية الصالون" : "Salon identity"}</h2>
+      {!extrasAvailable && <p className="owner-notice" role="status">{t.extrasUnavailable}</p>}
+      <form className="owner-form-grid" onSubmit={save}>
+        <fieldset className="owner-fieldset" disabled={!canEdit || busy}>
+          <label>{t.nameAr}<input value={nameAr} onChange={(e) => setNameAr(e.target.value)} required maxLength={120} /></label>
+          <label>{t.nameEn}<input value={nameEn} onChange={(e) => setNameEn(e.target.value)} maxLength={120} /></label>
+          <label>{t.taglineAr}<input value={taglineAr} onChange={(e) => setTaglineAr(e.target.value)} maxLength={160} /><CharCount value={taglineAr} max={160} /></label>
+          <label>{t.taglineEn}<input value={taglineEn} onChange={(e) => setTaglineEn(e.target.value)} maxLength={160} disabled={!extrasAvailable} /><CharCount value={taglineEn} max={160} /></label>
+          <label>{t.descAr}<textarea value={descAr} onChange={(e) => setDescAr(e.target.value)} rows={4} maxLength={2000} /><CharCount value={descAr} max={2000} /></label>
+          <label>{t.descEn}<textarea value={descEn} onChange={(e) => setDescEn(e.target.value)} rows={4} maxLength={2000} disabled={!extrasAvailable} /><CharCount value={descEn} max={2000} /></label>
+          <button className="owner-primary" disabled={!canEdit || busy} title={!canEdit ? t.readonlyReason : undefined}>
+            <Check size={17} aria-hidden="true" />{t.save}
+          </button>
+        </fieldset>
+      </form>
+      {localNotice && <p className="owner-notice" role="status">{localNotice}</p>}
+    </section>
+  );
+}
+
+function SlugSection({ db, salon, lang, t, isOwner, onSlugChanged, notify }: {
+  db: SupabaseClient; salon: Salon; lang: Lang; t: Copy; isOwner: boolean;
+  onSlugChanged: (slug: string) => void;
+  notify: (message: string) => void;
+}) {
+  const [newSlug, setNewSlug] = useState(salon.slug);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [localNotice, setLocalNotice] = useState("");
+
+  async function changeSlug() {
+    const slug = newSlug.trim().toLowerCase();
+    if (!isOwner || busy) return;
+    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+      setLocalNotice(lang === "ar" ? "الرابط المختصر يجب أن يكون أحرفاً إنجليزية صغيرة وأرقاماً وشرطات." : "The slug must use lowercase letters, numbers and hyphens.");
+      return;
+    }
+    if (isReservedSlug(slug)) {
+      setLocalNotice(lang === "ar" ? "هذا الرابط محجوز للمنصة، اختر رابطاً آخر." : "That slug is reserved by the platform. Choose another.");
+      return;
+    }
+    setBusy(true);
+    setLocalNotice("");
+    try {
+      const { error } = await db.rpc("change_salon_slug", { p_salon_id: salon.id, p_new_slug: slug });
+      if (error) throw error;
+      onSlugChanged(slug);
+      setConfirming(false);
+      notify(t.slugSaved);
+    } catch (e: any) {
+      const message = e?.message || "";
+      setLocalNotice(
+        isMissingBackend(e) ? t.batch2
+        : /SLUG_TAKEN/.test(message) ? (lang === "ar" ? "هذا الرابط مستخدم بالفعل، اختر رابطاً آخر." : "That slug is already taken.")
+        : /RESERVED_SALON_SLUG/.test(message) ? (lang === "ar" ? "هذا الرابط محجوز للمنصة، اختر رابطاً آخر." : "That slug is reserved by the platform.")
+        : /SLUG_CHANGE_COOLDOWN:(\d{4}-\d{2}-\d{2})/.test(message)
+          ? (lang === "ar" ? `لا يمكن تغيير الرابط مجدداً قبل ${message.match(/SLUG_CHANGE_COOLDOWN:(\d{4}-\d{2}-\d{2})/)?.[1]}.` : `The slug cannot change again before ${message.match(/SLUG_CHANGE_COOLDOWN:(\d{4}-\d{2}-\d{2})/)?.[1]}.`)
+        : /SALON_OWNER_REQUIRED/.test(message) ? t.slugOwnerOnly
+        : message || t.error,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="owner-panel owner-slug-editor" aria-label={t.slug}>
+      <h2>{t.slug}</h2>
+      <p className="owner-slug-current" dir="ltr">/s/{salon.slug}</p>
+      <p className="owner-field-hint">{t.slugWarning}</p>
+      {!isOwner && <p className="owner-readonly-reason" role="status">{t.slugOwnerOnly}</p>}
+      <div className="owner-slug-row">
+        <input
+          value={newSlug}
+          onChange={(e) => setNewSlug(e.target.value)}
+          dir="ltr"
+          pattern="[a-z0-9][a-z0-9-]{0,62}"
+          maxLength={63}
+          disabled={!isOwner || busy}
+          aria-label={t.slug}
+        />
+        <button type="button" className="owner-small-danger"
+          disabled={!isOwner || busy || newSlug.trim().toLowerCase() === salon.slug}
+          title={!isOwner ? t.slugOwnerOnly : undefined}
+          onClick={() => setConfirming(true)}>
+          {t.slugChange}
+        </button>
+      </div>
+      {localNotice && <p className="owner-notice" role="status">{localNotice}</p>}
+      {confirming && (
+        <Dialog title={t.slugConfirmTitle} onClose={() => setConfirming(false)} closeLabel={t.close}>
+          <p>{t.slugConfirmBody}</p>
+          <p dir="ltr"><strong>/s/{salon.slug}</strong> → <strong>/s/{newSlug.trim().toLowerCase()}</strong></p>
+          <div className="owner-dialog-actions">
+            <button type="button" className="owner-small-primary" onClick={() => setConfirming(false)} disabled={busy}>{t.cancel}</button>
+            <button type="button" className="owner-small-danger" onClick={() => void changeSlug()} disabled={busy}>{t.slugChange}</button>
+          </div>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+function ContactSection({ db, salon, extras, extrasAvailable, lang, t, canEdit, onSaved, notify }: {
+  db: SupabaseClient; salon: Salon; extras: SalonExtras; extrasAvailable: boolean;
+  lang: Lang; t: Copy; canEdit: boolean;
+  onSaved: (patch: Partial<Salon>, extras?: SalonExtras) => void;
+  notify: (message: string) => void;
+}) {
+  const [phone, setPhone] = useState(salon.phone || "");
+  const [whatsapp, setWhatsapp] = useState(salon.whatsapp || "");
+  const [addressAr, setAddressAr] = useState(salon.address_ar || "");
+  const [addressEn, setAddressEn] = useState(extras.address_en || "");
+  const [city, setCity] = useState(salon.city || "");
+  const [timezone, setTimezone] = useState(salon.timezone || "Asia/Riyadh");
+  const [busy, setBusy] = useState(false);
+  const [localNotice, setLocalNotice] = useState("");
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canEdit || busy) return;
+    setBusy(true);
+    setLocalNotice("");
+    try {
+      const p = {
+        phone: phone.trim() || null,
+        whatsapp: whatsapp.trim() || null,
+        address_ar: addressAr.trim() || null,
+        city: city.trim() || null,
+        timezone,
+      };
+      const { data, error } = await db.from("salons").update(p).eq("id", salon.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw Error(t.permission);
+      let addressEnError: { code?: string; message?: string } | null = null;
+      if (extrasAvailable) {
+        const result = await db.from("salons")
+          .update({ address_en: addressEn.trim() || null }).eq("id", salon.id).select("id").maybeSingle();
+        addressEnError = result.error;
+      }
+      onSaved(p, extrasAvailable && !addressEnError ? { ...extras, address_en: addressEn.trim() || null } : undefined);
+      if (addressEnError) {
+        setLocalNotice((lang === "ar" ? "حُفظت بيانات التواصل، لكن تعذر حفظ العنوان بالإنجليزية: " : "Contact details saved, but the English address could not be saved: ") +
+          (isBatch2BackendError(addressEnError) ? t.batch2 : addressEnError.message));
+      } else {
+        notify(t.contactSaved);
+      }
+    } catch (e: any) {
+      setLocalNotice(e?.message || t.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="owner-panel" aria-label={lang === "ar" ? "التواصل والموقع" : "Contact & location"}>
+      <h2>{lang === "ar" ? "التواصل والموقع" : "Contact & location"}</h2>
+      {!extrasAvailable && <p className="owner-notice" role="status">{t.extrasUnavailable}</p>}
+      <form className="owner-form-grid" onSubmit={save}>
+        <fieldset className="owner-fieldset" disabled={!canEdit || busy}>
+          <label>{t.phone}<input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" inputMode="tel" /></label>
+          <label>{t.whatsapp}<input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} dir="ltr" inputMode="tel" /></label>
+          <label>{t.address}<input value={addressAr} onChange={(e) => setAddressAr(e.target.value)} maxLength={300} /></label>
+          <label>{t.addressEn}<input value={addressEn} onChange={(e) => setAddressEn(e.target.value)} maxLength={300} disabled={!extrasAvailable} /></label>
+          <label>{t.city}<input value={city} onChange={(e) => setCity(e.target.value)} maxLength={120} /></label>
+          <label>{t.timezone}
+            <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+              <option>Asia/Riyadh</option>
+              <option>Asia/Dubai</option>
+              <option>UTC</option>
+            </select>
+          </label>
+          <button className="owner-primary" disabled={!canEdit || busy} title={!canEdit ? t.readonlyReason : undefined}>
+            <Check size={17} aria-hidden="true" />{t.save}
+          </button>
+        </fieldset>
+      </form>
+      <p className="owner-field-hint">{t.mapsNote}</p>
+      {localNotice && <p className="owner-notice" role="status">{localNotice}</p>}
+    </section>
+  );
+}
+
+function HoursSection({ db, salonId, hours, lang, t, canEdit, onSaved, notify }: {
+  db: SupabaseClient; salonId: string; hours: BusinessHour[];
+  lang: Lang; t: Copy; canEdit: boolean;
+  onSaved: (rows: BusinessHour[]) => void;
+  notify: (message: string) => void;
+}) {
+  const normalize = (rows: BusinessHour[]): BusinessHour[] =>
+    Array.from({ length: 7 }, (_, weekday) => {
+      const row = rows.find((h) => h.weekday === weekday);
+      return {
+        weekday,
+        opens_at: (row?.opens_at || "10:00").slice(0, 5),
+        closes_at: (row?.closes_at || "22:00").slice(0, 5),
+        is_closed: row?.is_closed ?? false,
+      };
+    });
+  const [draft, setDraft] = useState<BusinessHour[]>(() => normalize(hours));
+  const [busy, setBusy] = useState(false);
+  const [localNotice, setLocalNotice] = useState("");
+  const dayNames = lang === "ar"
+    ? ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+    : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  const patchDay = (weekday: number, patch: Partial<BusinessHour>) =>
+    setDraft((rows) => rows.map((h) => (h.weekday === weekday ? { ...h, ...patch } : h)));
+  const copyToRest = (source: BusinessHour) =>
+    setDraft((rows) => rows.map((h) => (h.weekday === source.weekday ? h : { ...h, opens_at: source.opens_at, closes_at: source.closes_at, is_closed: source.is_closed })));
+
+  const openDays = draft.filter((h) => !h.is_closed);
+  const summary = openDays.length
+    ? `${t.hoursSummaryOpen}: ${openDays.map((h) => `${dayNames[h.weekday]} ${h.opens_at}–${h.closes_at}`).join(" · ")}` +
+      (draft.some((h) => h.is_closed) ? ` | ${t.hoursSummaryClosed}: ${draft.filter((h) => h.is_closed).map((h) => dayNames[h.weekday]).join("، ")}` : "")
+    : t.hoursNone;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canEdit || busy) return;
+    setBusy(true);
+    setLocalNotice("");
+    try {
+      for (const h of draft) {
+        if (!h.is_closed && (h.opens_at || "") >= (h.closes_at || "")) {
+          throw Error(lang === "ar" ? `وقت الإغلاق يجب أن يكون بعد وقت الافتتاح (${dayNames[h.weekday]}).` : `Closing time must be after opening time (${dayNames[h.weekday]}).`);
+        }
+        const row = { salon_id: salonId, weekday: h.weekday, opens_at: h.opens_at, closes_at: h.closes_at, is_closed: h.is_closed };
+        const { error } = await db.from("business_hours").upsert(row, { onConflict: "salon_id,weekday" });
+        if (error) throw error;
+      }
+      onSaved(draft);
+      notify(t.hoursSaved);
+    } catch (e: any) {
+      setLocalNotice(e?.message || t.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="owner-panel" aria-label={t.hoursTitle}>
+      <h2>{t.hoursTitle}</h2>
+      <form className="owner-form-grid" onSubmit={save}>
+        <fieldset className="owner-fieldset" disabled={!canEdit || busy}>
+          {draft.map((h) => (
+            <div key={h.weekday} className="owner-hours-row">
+              <strong>{dayNames[h.weekday]}</strong>
+              <label>{t.opens}
+                <input type="time" name={"opens_"+h.weekday} value={h.opens_at || "10:00"} disabled={h.is_closed}
+                  onChange={(e) => patchDay(h.weekday, { opens_at: e.target.value })} />
+              </label>
+              <label>{t.closes}
+                <input type="time" name={"closes_"+h.weekday} value={h.closes_at || "22:00"} disabled={h.is_closed}
+                  onChange={(e) => patchDay(h.weekday, { closes_at: e.target.value })} />
+              </label>
+              <label className="owner-hours-closed">{t.closed}
+                <input type="checkbox" name={"closed_"+h.weekday} checked={h.is_closed}
+                  onChange={(e) => patchDay(h.weekday, { is_closed: e.target.checked })} />
+              </label>
+              <button type="button" className="owner-small-primary owner-hours-copy" disabled={!canEdit || busy}
+                onClick={() => copyToRest(h)}>
+                <Copy size={13} aria-hidden="true" />{t.copyToRest}
+              </button>
+            </div>
+          ))}
+          <p className="owner-hours-summary">{summary}</p>
+          <button className="owner-primary" disabled={!canEdit || busy} title={!canEdit ? t.readonlyReason : undefined}>
+            <Check size={17} aria-hidden="true" />{t.saveHours}
+          </button>
+        </fieldset>
+      </form>
+      {localNotice && <p className="owner-notice" role="status">{localNotice}</p>}
+    </section>
+  );
+}

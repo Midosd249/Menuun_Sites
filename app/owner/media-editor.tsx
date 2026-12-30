@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Facebook, Globe, ImagePlus, Instagram, MapPin, Trash2, Upload } from "lucide-react";
+import { Facebook, Globe, ImagePlus, Instagram, MapPin, Trash2, Upload, Youtube } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resolveMediaUrls } from "@/lib/media-url.mjs";
 
@@ -10,8 +10,8 @@ const ACCEPTED_IMAGES = "image/jpeg,image/png,image/webp,image/avif";
 type MediaAsset = { id: string; kind: string; storage_path: string; public_url: string | null; alt_ar: string | null; alt_en: string | null; sort_order: number };
 type ServiceAsset = { id: string; name_ar: string; image_url: string | null; price_sar: number; duration_minutes: number };
 type BarberAsset = { id: string; display_name: string; image_url: string | null; bio_ar: string | null };
-type SocialLinks = { instagram_url: string; tiktok_url: string; snapchat_url: string; facebook_url: string; google_maps_url: string; website_url: string };
-const EMPTY_LINKS: SocialLinks = { instagram_url: "", tiktok_url: "", snapchat_url: "", facebook_url: "", google_maps_url: "", website_url: "" };
+type SocialLinks = { instagram_url: string; tiktok_url: string; snapchat_url: string; facebook_url: string; google_maps_url: string; website_url: string; x_url: string; youtube_url: string };
+const EMPTY_LINKS: SocialLinks = { instagram_url: "", tiktok_url: "", snapchat_url: "", facebook_url: "", google_maps_url: "", website_url: "", x_url: "", youtube_url: "" };
 
 function safeName(name: string) { return name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-90) || "image"; }
 function validateImage(file: File) {
@@ -34,7 +34,7 @@ function pathFromPublicUrl(url: string | null) {
   return index >= 0 ? decodeURIComponent(url.slice(index + marker.length).split("?")[0]) : null;
 }
 
-export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" }: { salonId: string; initialLogoUrl: string | null; lang?: "ar" | "en" }) {
+export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar", canEdit = true }: { salonId: string; initialLogoUrl: string | null; lang?: "ar" | "en"; canEdit?: boolean }) {
   const [db] = useState(() => createSupabaseBrowserClient());
   const [logoUrl, setLogoUrl] = useState(initialLogoUrl);
   const [media, setMedia] = useState<MediaAsset[]>([]);
@@ -44,6 +44,9 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   const [barbers, setBarbers] = useState<BarberAsset[]>([]);
   const [links, setLinks] = useState<SocialLinks>(EMPTY_LINKS);
   const [socialLinksAvailable, setSocialLinksAvailable] = useState(true);
+  // x_url/youtube_url arrive with the batch-2 migration; before it the
+  // legacy six links keep working and these two stay honestly disabled.
+  const [extendedLinksAvailable, setExtendedLinksAvailable] = useState(true);
   const [serviceImagesAvailable, setServiceImagesAvailable] = useState(true);
   const [busy, setBusy] = useState(false);
   // Explicit consent before any photo is uploaded for public display.
@@ -72,7 +75,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
       db.from("media_assets").select("id,kind,storage_path,public_url,alt_ar,alt_en,sort_order").eq("salon_id", salonId).in("kind", ["gallery", "hero_poster", "location_image"]).order("sort_order"),
       db.from("services").select("id,name_ar,image_url,price_sar,duration_minutes").eq("salon_id", salonId).eq("is_active", true).order("sort_order"),
       db.from("barbers").select("id,display_name,image_url,bio_ar").eq("salon_id", salonId).eq("is_active", true).order("sort_order"),
-      db.from("salons").select("id,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url").eq("id", salonId).maybeSingle()
+      db.from("salons").select("id,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url,x_url,youtube_url").eq("id", salonId).maybeSingle()
     ]);
     if (mediaResult.error) throw mediaResult.error;
     if (barberResult.error) throw barberResult.error;
@@ -91,14 +94,30 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
       setServiceImagesAvailable(true);
       setServices((serviceResult.data || []) as ServiceAsset[]);
     }
-    if (socialResult.error && /instagram_url|tiktok_url|snapchat_url|facebook_url|google_maps_url|website_url/.test(socialResult.error.message || "")) {
+    if (socialResult.error && /x_url|youtube_url/.test(socialResult.error.message || "")) {
+      // Pre-batch-2 schema: retry with the legacy columns only.
+      const legacy = await db.from("salons").select("id,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url").eq("id", salonId).maybeSingle();
+      if (legacy.error && /instagram_url|tiktok_url|snapchat_url|facebook_url|google_maps_url|website_url/.test(legacy.error.message || "")) {
+        setSocialLinksAvailable(false);
+        setExtendedLinksAvailable(false);
+        setLinks(EMPTY_LINKS);
+      } else {
+        if (legacy.error) throw legacy.error;
+        setSocialLinksAvailable(true);
+        setExtendedLinksAvailable(false);
+        const row = legacy.data as Partial<SocialLinks> | null;
+        setLinks({ instagram_url: row?.instagram_url || "", tiktok_url: row?.tiktok_url || "", snapchat_url: row?.snapchat_url || "", facebook_url: row?.facebook_url || "", google_maps_url: row?.google_maps_url || "", website_url: row?.website_url || "", x_url: "", youtube_url: "" });
+      }
+    } else if (socialResult.error && /instagram_url|tiktok_url|snapchat_url|facebook_url|google_maps_url|website_url/.test(socialResult.error.message || "")) {
       setSocialLinksAvailable(false);
+      setExtendedLinksAvailable(false);
       setLinks(EMPTY_LINKS);
     } else {
       if (socialResult.error) throw socialResult.error;
       setSocialLinksAvailable(true);
+      setExtendedLinksAvailable(true);
       const row = socialResult.data as Partial<SocialLinks> | null;
-      setLinks({ instagram_url: row?.instagram_url || "", tiktok_url: row?.tiktok_url || "", snapchat_url: row?.snapchat_url || "", facebook_url: row?.facebook_url || "", google_maps_url: row?.google_maps_url || "", website_url: row?.website_url || "" });
+      setLinks({ instagram_url: row?.instagram_url || "", tiktok_url: row?.tiktok_url || "", snapchat_url: row?.snapchat_url || "", facebook_url: row?.facebook_url || "", google_maps_url: row?.google_maps_url || "", website_url: row?.website_url || "", x_url: row?.x_url || "", youtube_url: row?.youtube_url || "" });
     }
   }
 
@@ -277,7 +296,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
     setBusy(true); setNotice("");
     try {
       if (!socialLinksAvailable) throw new Error("يلزم تطبيق تحديث قاعدة البيانات لتفعيل روابط التواصل.");
-      const payload = {
+      const payload: Record<string, string | null> = {
         instagram_url: normalizeUrl(links.instagram_url),
         tiktok_url: normalizeUrl(links.tiktok_url),
         snapchat_url: normalizeUrl(links.snapchat_url),
@@ -285,10 +304,26 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
         google_maps_url: normalizeUrl(links.google_maps_url),
         website_url: normalizeUrl(links.website_url)
       };
-      const { data, error } = await db.from("salons").update(payload).eq("id", salonId).select("id").maybeSingle();
+      if (extendedLinksAvailable) {
+        payload.x_url = normalizeUrl(links.x_url);
+        payload.youtube_url = normalizeUrl(links.youtube_url);
+      }
+      let { data, error } = await db.from("salons").update(payload).eq("id", salonId).select("id").maybeSingle();
+      let extendedDropped = false;
+      if (error && extendedLinksAvailable && /x_url|youtube_url/.test(error.message || "")) {
+        // Columns/grants vanished (pre-migration): save the legacy links
+        // and say plainly that X/YouTube were not saved.
+        const { x_url: _x, youtube_url: _y, ...legacyPayload } = payload;
+        ({ data, error } = await db.from("salons").update(legacyPayload).eq("id", salonId).select("id").maybeSingle());
+        extendedDropped = !error;
+        if (extendedDropped) setExtendedLinksAvailable(false);
+      }
       if (error) throw error;
       if (!data) throw new Error("لا توجد صلاحية لتعديل روابط هذا الصالون.");
-      await load(); setNotice("تم حفظ روابط التواصل والموقع.");
+      await load();
+      setNotice(extendedDropped
+        ? (lang === "ar" ? "حُفظت الروابط، عدا X وYouTube: فعّل الدفعة 2 (تحديث قاعدة البيانات) لحفظهما." : "Links saved except X and YouTube: activate batch 2 (database update) to save those.")
+        : "تم حفظ روابط التواصل والموقع.");
     } catch (e: any) { setNotice(e?.message || "تعذر حفظ الروابط."); }
     finally { setBusy(false); }
   }
@@ -296,19 +331,20 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   return <section className="owner-panel">
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}><ImagePlus size={19}/><h2 style={{margin:0}}>صور وهوية الصالون</h2></div>
     <p style={{fontSize:12,color:"#5f6459",lineHeight:1.9,marginTop:0}}>أدر صور الهوية والخدمات والفريق ومعرض الأعمال وصورة الموقع من هنا. الصور لا تظهر للزوار إلا بعد نشر الصفحة، وعند إلغاء النشر تتوقف روابطها عن العمل.</p>
+    {!canEdit && <p className="owner-readonly-reason" role="status">{lang === "ar" ? "دورك الحالي للاطّلاع على الصور والروابط فقط؛ تحرير المحتوى للمالك أو المدير." : "Your current role can view photos and links only; content editing is for the owner or manager."}</p>}
     <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:13,lineHeight:1.9,margin:"0 0 18px"}}>
-      <input type="checkbox" checked={mediaConsent} onChange={e=>setMediaConsent(e.target.checked)} style={{marginTop:5}} />
+      <input type="checkbox" checked={mediaConsent} disabled={!canEdit} onChange={e=>setMediaConsent(e.target.checked)} style={{marginTop:5}} />
       <span>أؤكد أن لدي حق نشر الصور التي أرفعها، بما فيها موافقة الأشخاص الظاهرين فيها. لن تُفعَّل أزرار الرفع قبل هذا التأكيد.</span>
     </label>
-    <div className="menuun-media-logo">{logoUrl?<img src={displayUrl(logoUrl) || undefined} alt="شعار الصالون الحالي"/>:<div className="menuun-media-placeholder">لا يوجد شعار بعد</div>}<div><strong>شعار الصالون</strong><small>JPG أو PNG أو WebP أو AVIF — حتى 10 ميجابايت</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{busy?"جارٍ العمل…":"رفع / استبدال الشعار"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={uploadLogo}/></label>{logoUrl&&<button type="button" className="owner-small-danger" disabled={busy} onClick={removeLogo}><Trash2 size={14}/> إزالة الشعار</button>}</div></div>
+    <div className="menuun-media-logo">{logoUrl?<img src={displayUrl(logoUrl) || undefined} alt="شعار الصالون الحالي"/>:<div className="menuun-media-placeholder">لا يوجد شعار بعد</div>}<div><strong>شعار الصالون</strong><small>JPG أو PNG أو WebP أو AVIF — حتى 10 ميجابايت</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{busy?"جارٍ العمل…":"رفع / استبدال الشعار"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={uploadLogo}/></label>{logoUrl&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={removeLogo}><Trash2 size={14}/> إزالة الشعار</button>}</div></div>
 
     <div className="menuun-owner-media-grid" style={{marginTop:20}}>
       {([{kind:"hero_poster",title:"الصورة الرئيسية",item:heroMedia},{kind:"location_image",title:"صورة الموقع",item:locationMedia}] as const).map(slot=><article className="menuun-owner-media-card" key={slot.kind}>
         {slot.item?.public_url?<img src={displayUrl(slot.item.public_url) || undefined} alt={slot.item.alt_ar||slot.title}/>:<div className="menuun-media-placeholder">{slot.title}</div>}
         <div><strong>{slot.title}</strong><small>{slot.kind==="hero_poster"?"تظهر في واجهة الصالون الرئيسية.":"تظهر في نهاية الصفحة بجوار معلومات الموقع."}</small>
-          <label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{slot.item?"استبدال الصورة":"إضافة صورة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={e=>uploadSpecialImage(e,slot.kind,slot.item)}/></label>
-          {slot.item&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeImage(slot.item!)}><Trash2 size={14}/> حذف الصورة</button>}
-          {slot.item&&<><label>النص البديل بالعربية<input defaultValue={slot.item.alt_ar||""} maxLength={250} onBlur={e=>saveAltText(slot.item!,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={slot.item.alt_en||""} maxLength={250} onBlur={e=>saveAltText(slot.item!,"alt_en",e.currentTarget.value)}/></label></>}
+          <label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{slot.item?"استبدال الصورة":"إضافة صورة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={e=>uploadSpecialImage(e,slot.kind,slot.item)}/></label>
+          {slot.item&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeImage(slot.item!)}><Trash2 size={14}/> حذف الصورة</button>}
+          {slot.item&&<><label>النص البديل بالعربية<input defaultValue={slot.item.alt_ar||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(slot.item!,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={slot.item.alt_en||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(slot.item!,"alt_en",e.currentTarget.value)}/></label></>}
         </div>
       </article>)}
     </div>
@@ -316,32 +352,35 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الخدمات</h3>
       {!serviceImagesAvailable && <p role="status" className="owner-notice">تحديث قاعدة البيانات مطلوب لحفظ صور الخدمات. الصور الاسترشادية ستبقى ظاهرة إلى حين تطبيق التحديث.</p>}
-      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={displayUrl(service.image_url) || undefined} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!serviceImagesAvailable} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={displayUrl(service.image_url) || undefined} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!serviceImagesAvailable||!canEdit} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
       {services.length===0 && <p className="empty">أضف الخدمات أولًا، ثم ارفع صورة لكل خدمة.</p>}
     </div>
 
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الحلاقين وفريق العمل</h3>
-      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={displayUrl(barber.image_url) || undefined} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={displayUrl(barber.image_url) || undefined} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
       {barbers.length===0 && <p className="empty">أضف أعضاء الفريق من تبويب «فريق العمل» ثم ارفع صورهم من هنا.</p>}
     </div>
 
-    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginTop:28,marginBottom:12,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:15}}>معرض الصور ({media.length})</h3><label className="owner-primary menuun-upload-button"><ImagePlus size={15}/>إضافة صور<input type="file" multiple accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={uploadGallery}/></label></div>
-    <div className="menuun-gallery-grid">{media.map(item=><article className="menuun-gallery-item" key={item.id}>{item.public_url&&<img src={displayUrl(item.public_url) || undefined} alt={item.alt_ar||"صورة من الصالون"}/>}<span>{item.alt_ar||"صورة الصالون"}</span><label>النص البديل بالعربية<input defaultValue={item.alt_ar||""} maxLength={250} onBlur={e=>saveAltText(item,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={item.alt_en||""} maxLength={250} onBlur={e=>saveAltText(item,"alt_en",e.currentTarget.value)}/></label><button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeImage(item)} aria-label="حذف الصورة"><Trash2 size={14}/> حذف</button></article>)}</div>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginTop:28,marginBottom:12,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:15}}>معرض الصور ({media.length})</h3><label className="owner-primary menuun-upload-button"><ImagePlus size={15}/>إضافة صور<input type="file" multiple accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={uploadGallery}/></label></div>
+    <div className="menuun-gallery-grid">{media.map(item=><article className="menuun-gallery-item" key={item.id}>{item.public_url&&<img src={displayUrl(item.public_url) || undefined} alt={item.alt_ar||"صورة من الصالون"}/>}<span>{item.alt_ar||"صورة الصالون"}</span><label>النص البديل بالعربية<input defaultValue={item.alt_ar||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(item,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={item.alt_en||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(item,"alt_en",e.currentTarget.value)}/></label><button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeImage(item)} aria-label="حذف الصورة"><Trash2 size={14}/> حذف</button></article>)}</div>
 
-    <form onSubmit={saveSocialLinks} className="menuun-social-form">
+    <form onSubmit={saveSocialLinks} className="menuun-social-form" id="owner-focus-social">
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}><Globe size={18}/><h3 style={{margin:0,fontSize:15}}>{lang === "ar" ? "الموقع ووسائل التواصل الاجتماعي" : "Website & social media"}</h3></div>
       <p style={{fontSize:12,color:"#697469",lineHeight:1.9,marginTop:0}}>أدخل الروابط الكاملة التي تريد عرضها للزوار. لا نعرض إلا الروابط الآمنة التي تبدأ بـ HTTPS.</p>
       {!socialLinksAvailable && <p role="status" className="owner-notice">تحديث قاعدة البيانات مطلوب لتفعيل روابط التواصل والموقع.</p>}
       <div className="menuun-social-grid">
-        <label><span><Instagram size={15}/> Instagram</span><input type="url" name="instagram_url" dir="ltr" placeholder="https://instagram.com/..." value={links.instagram_url} disabled={busy||!socialLinksAvailable} onChange={e=>setLinks(v=>({...v,instagram_url:e.target.value}))}/></label>
-        <label><span><span style={{fontWeight:800}}>♪</span> TikTok</span><input type="url" name="tiktok_url" dir="ltr" placeholder="https://tiktok.com/@..." value={links.tiktok_url} disabled={busy||!socialLinksAvailable} onChange={e=>setLinks(v=>({...v,tiktok_url:e.target.value}))}/></label>
-        <label><span><span style={{fontWeight:800}}>S</span> Snapchat</span><input type="url" name="snapchat_url" dir="ltr" placeholder="https://snapchat.com/add/..." value={links.snapchat_url} disabled={busy||!socialLinksAvailable} onChange={e=>setLinks(v=>({...v,snapchat_url:e.target.value}))}/></label>
-        <label><span><Facebook size={15}/> Facebook</span><input type="url" name="facebook_url" dir="ltr" placeholder="https://facebook.com/..." value={links.facebook_url} disabled={busy||!socialLinksAvailable} onChange={e=>setLinks(v=>({...v,facebook_url:e.target.value}))}/></label>
-        <label><span><MapPin size={15}/> رابط خرائط Google</span><input type="url" name="google_maps_url" dir="ltr" placeholder="https://maps.google.com/..." value={links.google_maps_url} disabled={busy||!socialLinksAvailable} onChange={e=>setLinks(v=>({...v,google_maps_url:e.target.value}))}/></label>
-        <label><span><Globe size={15}/> الموقع الإلكتروني</span><input type="url" name="website_url" dir="ltr" placeholder="https://your-salon.com" value={links.website_url} disabled={busy||!socialLinksAvailable} onChange={e=>setLinks(v=>({...v,website_url:e.target.value}))}/></label>
+        <label><span><Instagram size={15}/> Instagram</span><input type="url" name="instagram_url" dir="ltr" placeholder="https://instagram.com/..." value={links.instagram_url} disabled={busy||!socialLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,instagram_url:e.target.value}))}/></label>
+        <label><span><span style={{fontWeight:800}}>♪</span> TikTok</span><input type="url" name="tiktok_url" dir="ltr" placeholder="https://tiktok.com/@..." value={links.tiktok_url} disabled={busy||!socialLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,tiktok_url:e.target.value}))}/></label>
+        <label><span><span style={{fontWeight:800}}>S</span> Snapchat</span><input type="url" name="snapchat_url" dir="ltr" placeholder="https://snapchat.com/add/..." value={links.snapchat_url} disabled={busy||!socialLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,snapchat_url:e.target.value}))}/></label>
+        <label><span><Facebook size={15}/> Facebook</span><input type="url" name="facebook_url" dir="ltr" placeholder="https://facebook.com/..." value={links.facebook_url} disabled={busy||!socialLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,facebook_url:e.target.value}))}/></label>
+        <label><span><MapPin size={15}/> رابط خرائط Google</span><input type="url" name="google_maps_url" dir="ltr" placeholder="https://maps.google.com/..." value={links.google_maps_url} disabled={busy||!socialLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,google_maps_url:e.target.value}))}/></label>
+        <label><span><Globe size={15}/> الموقع الإلكتروني</span><input type="url" name="website_url" dir="ltr" placeholder="https://your-salon.com" value={links.website_url} disabled={busy||!socialLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,website_url:e.target.value}))}/></label>
+        <label><span><span style={{fontWeight:800}}>X</span> X</span><input type="url" name="x_url" id="owner-focus-x_url" dir="ltr" placeholder="https://x.com/..." value={links.x_url} disabled={busy||!socialLinksAvailable||!extendedLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,x_url:e.target.value}))}/></label>
+        <label><span><Youtube size={15}/> YouTube</span><input type="url" name="youtube_url" id="owner-focus-youtube_url" dir="ltr" placeholder="https://youtube.com/@..." value={links.youtube_url} disabled={busy||!socialLinksAvailable||!extendedLinksAvailable||!canEdit} onChange={e=>setLinks(v=>({...v,youtube_url:e.target.value}))}/></label>
       </div>
-      <button type="submit" className="owner-primary" disabled={busy||!socialLinksAvailable}>{busy?(lang === "ar" ? "جارٍ الحفظ…" : "Saving…"):(lang === "ar" ? "حفظ روابط التواصل" : "Save social links")}</button>
+      {socialLinksAvailable && !extendedLinksAvailable && <p role="status" className="owner-notice">{lang === "ar" ? "روابط X وYouTube تُفعَّل مع الدفعة 2 (تحديث قاعدة البيانات)." : "X and YouTube links activate with batch 2 (database update)."}</p>}
+      <button type="submit" className="owner-primary" disabled={busy||!socialLinksAvailable||!canEdit}>{busy?(lang === "ar" ? "جارٍ الحفظ…" : "Saving…"):(lang === "ar" ? "حفظ روابط التواصل" : "Save social links")}</button>
     </form>
     {notice&&<p role="status" className="owner-notice" style={{marginTop:14}}>{notice}</p>}
   </section>;

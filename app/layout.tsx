@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { cookies } from "next/headers";
-import { Cairo } from "next/font/google";
+import { fontVariables } from "./fonts";
 import { getMenuunPublicOrigin } from "@/lib/public-origin";
-
-const cairo = Cairo({ subsets: ["arabic", "latin"], display: "swap", preload: true, variable: "--font-cairo" });
 
 const siteUrl = getMenuunPublicOrigin();
 
@@ -52,14 +50,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#183d31"
+  themeColor: "#102A22"
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = (await cookies()).get("menuun-locale")?.value === "en" ? "en" : "ar";
   return (
     <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <body className={cairo.variable}>{children}</body>
+      <body className={fontVariables}>{children}</body>
     </html>
   );
 }

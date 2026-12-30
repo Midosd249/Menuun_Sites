@@ -13,7 +13,11 @@ const css = readFileSync(new URL("../app/s/[slug]/public-salon.module.css", impo
 
 test("public salon template resolves only active, published tenants by stable slug", () => {
   assert.match(page, /\.eq\("slug",slug\)\.eq\("is_active",true\)\.eq\("is_published",true\)/);
-  assert.match(page, /if \(!result\) notFound\(\)/);
+  // Batch 2: unknown slug first checks slug redirects (renamed salon, QR
+  // keeps working), then 404s — still only active, published tenants resolve.
+  assert.match(page, /salon_slug_redirects/);
+  assert.match(page, /permanentRedirect\("\/s\/" \+ target\.slug/);
+  assert.match(page, /notFound\(\)/);
   assert.match(page, /export const dynamic = "force-dynamic"/);
 });
 

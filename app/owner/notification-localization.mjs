@@ -7,6 +7,25 @@ const statusCopy = {
   reschedule_requested: { ar: "طلب تغيير الموعد", en: "Reschedule requested" }
 };
 
+const roleCopy = {
+  owner: { ar: "المالك", en: "Owner" },
+  manager: { ar: "مدير", en: "Manager" },
+  receptionist: { ar: "موظف استقبال", en: "Receptionist" },
+  specialist: { ar: "مختص", en: "Specialist" }
+};
+
+// Payload values are rendered into notification copy, so only accept the
+// shapes the database actually writes: known role codes, and slugs in the
+// platform slug charset. Anything else falls back to copy without the value
+// instead of echoing arbitrary stored text.
+function roleLabel(value, ar) {
+  return typeof value === "string" ? roleCopy[value]?.[ar ? "ar" : "en"] : undefined;
+}
+
+function slugLabel(value) {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,62}$/.test(value) ? value : undefined;
+}
+
 export function localizeNotification(row, locale) {
   const ar = locale === "ar";
   const payload = row?.payload && typeof row.payload === "object" ? row.payload : {};
@@ -16,6 +35,39 @@ export function localizeNotification(row, locale) {
   if (row?.kind === "appointment_updated") {
     const status = statusCopy[payload.status]?.[ar ? "ar" : "en"];
     if (status) return { title: ar ? "تحديث الموعد" : "Appointment updated", body: ar ? "حالة الموعد: " + status + "." : "Appointment status: " + status + "." };
+  }
+  if (row?.kind === "team_invitation_accepted") {
+    const role = roleLabel(payload.role, ar);
+    return {
+      title: ar ? "انضم عضو جديد إلى الفريق" : "New team member joined",
+      body: role
+        ? (ar ? "قبل عضو جديد دعوة الانضمام بدور: " + role + "." : "A new member accepted the invitation as: " + role + ".")
+        : (ar ? "قبل عضو جديد دعوة الانضمام إلى الفريق." : "A new member accepted the team invitation.")
+    };
+  }
+  if (row?.kind === "team_role_changed") {
+    const oldRole = roleLabel(payload.old_role, ar);
+    const newRole = roleLabel(payload.new_role, ar);
+    return {
+      title: ar ? "تغيّر دورك في الفريق" : "Your team role changed",
+      body: newRole
+        ? (ar
+          ? "أصبح دورك: " + newRole + (oldRole ? " (كان: " + oldRole + ")" : "") + "."
+          : "Your role is now: " + newRole + (oldRole ? " (was: " + oldRole + ")" : "") + ".")
+        : (ar ? "غيّر المالك دورك في هذا الصالون." : "The owner changed your role in this salon.")
+    };
+  }
+  if (row?.kind === "slug_changed") {
+    const oldSlug = slugLabel(payload.old_slug);
+    const newSlug = slugLabel(payload.new_slug);
+    return {
+      title: ar ? "تغيّر رابط الصالون" : "Salon link changed",
+      body: newSlug
+        ? (ar
+          ? "الرابط الجديد: /s/" + newSlug + (oldSlug ? " (كان: /s/" + oldSlug + "، ويبقى الرابط القديم محوَّلاً إليه)" : "") + "."
+          : "The new link is /s/" + newSlug + (oldSlug ? " (was /s/" + oldSlug + ", which keeps redirecting to it)" : "") + ".")
+        : (ar ? "غيّر المالك رابط صفحة الصالون، والرابط القديم يبقى محوَّلاً إلى الجديد." : "The owner changed the salon page link; the old link keeps redirecting to the new one.")
+    };
   }
   return { title: row?.title || (ar ? "إشعار" : "Notification"), body: row?.body || (ar ? "لديك إشعار جديد." : "You have a new notification.") };
 }
