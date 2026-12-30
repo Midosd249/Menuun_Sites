@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./public-salon.module.css";
 import { emptyStateMessage } from "@/lib/public-salon-cta.mjs";
+import { subscriptionErrorMessage } from "@/lib/plans.mjs";
 import {
   buildAppointmentIcs, buildManageLink, isManageTokenShape,
 } from "@/lib/manage-link.mjs";
@@ -95,6 +96,12 @@ function localDateTime(value: string, timeZone: string, language: "ar" | "en") {
 }
 
 function errorMessage(message: string, english: boolean) {
+  // Batch 5: subscription paused/expired — polite, no plan details.
+  if (/SALON_SUBSCRIPTION_INACTIVE/.test(message)) {
+    return subscriptionErrorMessage(message, english ? "en" : "ar")
+      || (english ? "Online booking is temporarily paused for this salon. Please contact the salon directly to book."
+                  : "الحجز الإلكتروني متوقف مؤقتاً لهذا الصالون. تواصل مع الصالون مباشرة لحجز موعدك.");
+  }
   if (/SLOT|EXCLUSION|duplicate key|no rows/i.test(message)) return english ? "That time is no longer available. Refresh and choose another." : "هذا الموعد لم يعد متاحًا. حدّث الأوقات واختر موعدًا آخر.";
   if (/SALON_NOT_AVAILABLE|SERVICE_NOT_AVAILABLE|BARBER_NOT_AVAILABLE/i.test(message)) return english ? "The salon or service is no longer available." : "تعذّر إتمام الطلب لأن الصالون أو الخدمة لم تعد متاحة.";
   if (/OUTSIDE_BUSINESS_HOURS|INVALID_APPOINTMENT_TIME|INVALID_AVAILABILITY_DATE/i.test(message)) return english ? "That time is unavailable. Choose another time." : "الوقت المختار غير متاح. اختر وقتًا آخر.";

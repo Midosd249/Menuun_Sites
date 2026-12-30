@@ -1,164 +1,349 @@
 "use client";
 
+// Menuun marketing page (batch 5 — activation & selling).
+// Pricing, trial length, managed-setup label and the platform WhatsApp
+// contact come from lib/plans.mjs (the single source of truth owned by the
+// plans module). No price or limit numbers are duplicated here; if the
+// WhatsApp number is absent the activation CTA degrades honestly to signup
+// instead of linking to a fabricated number.
+
 import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpLeft, Check, ChevronDown, CirclePlay, Menu, Sparkles, X } from "lucide-react";
+import {
+  PLANS, TRIAL_DAYS, MANAGED_SETUP,
+  buildActivationWhatsAppMessage, buildPlatformWhatsAppUrl,
+} from "@/lib/plans.mjs";
+import {
+  ArrowUpLeft, BadgeCheck, BellRing, CalendarDays, Check, ChevronDown,
+  CirclePlay, Globe2, Link2, Menu, MessageCircle, QrCode, Scissors,
+  ShieldCheck, Sparkles, Users, Wallet, X,
+} from "lucide-react";
+import styles from "./marketing.module.css";
 
 type Language = "ar" | "en";
 
+/* ------------------------------------------------------------------ */
+/* Copy                                                                */
+/* ------------------------------------------------------------------ */
+
 const copy = {
   ar: {
-    nav: ["كيف يعمل", "المزايا", "القوالب", "الأسئلة الشائعة"],
-    login: "تسجيل الدخول",
-    signup: "ابدأ الآن",
-    badge: "مساحة رقمية أرقى لأعمال الخدمات",
-    heroA: "أعمالك تستحق",
-    heroB: "تجربة تليق بها.",
-    heroText: "أنشئ حضورك الرقمي، نظّم خدماتك ومواعيدك، وامنح عملاءك طريقة أسهل للتعامل معك — من مكان واحد.",
-    primary: "اكتشف Menuun",
-    secondary: "شاهد كيف يعمل",
-    note: "مصمم للأعمال التي تبدأ من تجربة العميل",
-    previewLabel: "مساحة عملك، ببساطة",
-    previewStatus: "واجهة تجريبية",
-    previewTitle: "ATELIER 09",
-    previewSub: "تفاصيل تصنع الفرق",
-    today: "نظرة سريعة",
-    bookings: "المواعيد",
-    services: "الخدمات",
-    team: "فريق العمل",
-    serviceOne: "قصة شعر كلاسيكية",
-    serviceTwo: "قص وتصفيف",
-    serviceThree: "العناية باللحية",
-    open: "متاح للحجز",
-    sectionEyebrow: "من الفكرة إلى حضور متكامل",
-    sectionTitle: "كل شيء يبدأ بتجربة أفضل.",
-    sectionText: "الأدوات الرقمية لا ينبغي أن تزيد عملك تعقيداً. Menuun يجمع واجهتك وخدماتك وخطوات العميل في تجربة واضحة وقابلة للنمو.",
-    feature1Title: "حضور يحمل هويتك",
-    feature1Text: "واجهة مرتبة تعكس أسلوب عملك وتساعد العملاء على فهم خدماتك بسرعة.",
-    feature2Title: "رحلة عميل أوضح",
-    feature2Text: "اجعل الوصول إلى الخدمة والمعلومات والخطوة التالية أكثر سهولة.",
-    feature3Title: "مساحة تنمو معك",
-    feature3Text: "ابدأ بالأساسيات، ثم وسّع تجربتك مع تطور احتياجات عملك.",
-    stepsLabel: "بداية سهلة",
-    stepsTitle: "من عملك اليوم، إلى تجربة أفضل غداً.",
-    step1Title: "عرّف عملك",
-    step1Text: "ابدأ بمعلوماتك وخدماتك وما يجعل تجربتك مختلفة.",
-    step2Title: "اختر مظهرك",
-    step2Text: "تأتي القوالب لتمنحك نقطة بداية أنيقة قابلة للتخصيص.",
-    step3Title: "استعد للنمو",
-    step3Text: "نطوّر مساحة العمل لتجمع حضورك الرقمي وإدارة تجربة العميل.",
-    templatesLabel: "مصممة لتناسب هويتك",
-    templatesTitle: "أسلوبك أولاً. والقالب يتبعه.",
-    templatesText: "نعمل على مجموعة قوالب متنوعة، من الهادئ والبسيط إلى التحريري والجريء، لتبدأ من تصميم مناسب لطبيعة عملك.",
     templateNames: ["Atelier", "Oasis", "Forge Men"],
-    templateTaglines: ["تحريري داكن", "طبيعي هادئ", "فورج للرجال"],
-    templateNote: "القوالب الثلاثة متاحة من مساحة المالك.",
-    faqLabel: "أسئلة شائعة",
-    faqTitle: "قبل أن تبدأ.",
-    faqs: [
-      ["ما هي Menuun؟", "Menuun منصة تساعد أعمال الخدمات على بناء حضور رقمي منظم وتقديم تجربة أوضح لعملائها، مع تطوير مساحة عمل وأدوات قابلة للتوسع."],
-      ["لمن صُممت المنصة؟", "نبدأ بأعمال الخدمات التي تعتمد على المواعيد، مثل الصالونات والحلاقة، مع بنية قابلة للتوسع إلى قطاعات أخرى."],
-      ["هل يمكنني اختيار شكل موقعي؟", "نعم، القوالب جزء من خارطة الطريق. سيصبح بإمكانك استعراض الأنماط المتاحة واختيار ما يناسب هوية عملك عندما تُطلق مساحة القوالب."],
-      ["هل التسجيل متاح الآن؟", "نعمل حالياً على بناء تجربة الحسابات بشكل آمن. يمكنك استعراض الموقع العام الآن، وستظهر مساحة الدخول والتسجيل عند اكتمال المرحلة التالية."]
+    nav: [
+      ["المميزات", "#features"],
+      ["القوالب", "#templates"],
+      ["الأسعار", "#pricing"],
+      ["الأسئلة الشائعة", "#faq"],
     ],
-    finalTitle: "جاهز لتجربة أكثر ترتيباً؟",
-    finalText: "ابدأ بالتعرّف على Menuun، واكتشف كيف يمكن لحضور رقمي أفضل أن يخدم عملك.",
-    finalCta: "تعرّف على المنصة",
-    footerText: "تجربة رقمية أفضل، تبدأ من هنا.",
-    footerLinks: ["المنصة", "القوالب", "الأسئلة الشائعة"],
-    stagedTitle: "مساحة الحسابات قيد البناء",
-    stagedText: "نجهّز تجربة دخول وتسجيل آمنة مرتبطة بمساحة عملك. لم يتم إنشاء حساب أو إرسال بيانات في هذه المرحلة.",
-    backHome: "العودة إلى الصفحة الرئيسية",
+    login: "تسجيل الدخول",
+    headerCta: `ابدأ تجربتك المجانية`,
+    badge: "لصالونات الحلاقة الرجالية أولاً، والصالونات النسائية أيضاً",
+    heroA: "صفحة حجز لصالونك،",
+    heroB: "وتقويم يدير يومك.",
+    lead: "Menuun يمنح صالونك صفحة رقمية بهويته يحجز منها عملاؤك، وتقويم مواعيد وجدولة مختصين وسجل عملاء محمياً — كلها من مساحة عمل واحدة، بالعربية والإنجليزية.",
+    primaryCta: `ابدأ تجربة ${TRIAL_DAYS} يوماً مجاناً`,
+    demoCta: "شاهد مثالاً حياً",
+    trust: [
+      `تجربة ${TRIAL_DAYS} يوماً بلا بطاقة ائتمانية`,
+      "أسعار معلنة شاملة الضريبة",
+      "عربي RTL وإنجليزي LTR",
+    ],
+    stageLabel: "مثال توضيحي ببيانات نموذجية",
+    stageNote: "المعاينة توضيحية وليست بيانات صالون حقيقي.",
+    studio: "مساحة المالك",
+    studioTitle: "تقويم مواعيد اليوم",
+    tabs: ["المواعيد", "الخدمات", "الفريق"],
+    appts: [
+      ["قص شعر + لحية", "مؤكد", true],
+      ["حلاقة كلاسيكية", "بانتظار التأكيد", false],
+      ["تصفيف وصبغة", "مؤكد", true],
+    ] as Array<[string, string, boolean]>,
+    phoneKicker: "صالون رجالي",
+    phoneTitle: "احجز موعدك في دقيقة",
+    phoneText: "اختر الخدمة والمختص والوقت المناسب لك.",
+    phoneCta: "احجز الآن",
+    phoneServices: "الخدمات",
+    phoneRows: [
+      ["قص الشعر", "٤٥ دقيقة"],
+      ["العناية باللحية", "٣٠ دقيقة"],
+    ],
+    proof: [
+      "صفحة صالون + حجز مباشر",
+      "تقويم وجدولة مختصين",
+      "رابط ورمز QR للمشاركة",
+      "تذكيرات واتساب يدوية بضغطة واحدة",
+    ],
+    featuresKicker: "مميزات حقيقية، مبنية ومجرّبة",
+    featuresTitle: "كل ما يحتاجه صالونك ليعمل بهدوء",
+    featuresLead:
+      "لا وعود مستقبلية هنا: هذه هي الأدوات العاملة اليوم في Menuun، من صفحة الحجز التي يراها عميلك إلى تقويمك وسجل عملائك.",
+    features: [
+      ["صفحة صالون وحجز مباشر", "صفحة تحمل هوية صالونك: خدمات وأسعار ومدد وفريق وصور وساعات عمل وموقع، وحجز يختار فيه العميل الخدمة والمختص والوقت."],
+      ["تقويم مواعيد وإجراءات كاملة", "راجع طلبات الحجز، أكّد أو أعد الجدولة أو ألغِ، وتابع حالة كل موعد من تقويم واحد واضح."],
+      ["جدولة مختصين", "جدول عمل لكل مختص على حدة، حتى لا يُحجز موعد في وقت لا يعمل فيه صاحبه."],
+      ["سجل عملاء محمي", "بيانات عملائك ومواعيدهم السابقة في سجل واحد، لا يطّلع عليه إلا من تمنحه الصلاحية من فريقك."],
+      ["رابط إدارة للعميل", "يصل عميلك رابط آمن خاص بموعدِه يلغي منه أو يعيد الجدولة بنفسه، ضمن سياسة الإلغاء التي تحددها أنت."],
+      ["تذكيرات واتساب بضغطة", "عند استحقاق التذكير تجد رسالة جاهزة بصياغة مهذبة؛ تضغط مرة واحدة فتُفتح في واتساب وترسلها من رقمك."],
+      ["أدوار فريق ودعوات", "ادعُ فريقك بأدوار واضحة: مالك ومدير واستقبال ومختص، ولكل دور ما يناسبه من الصلاحيات."],
+    ],
+    reminderHonest: "يدوية بضغطة — ليست تلقائية",
+    howKicker: "من التسجيل إلى أول حجز",
+    howTitle: "ابدأ بنفسك، أو دعنا نجهّز كل شيء عنك",
+    steps: [
+      ["أنشئ حسابك", `ابدأ تجربتك المجانية لمدة ${TRIAL_DAYS} يوماً بلا بطاقة، وأضف بيانات صالونك الأساسية.`],
+      ["جهّز خدماتك وفريقك", "أدخل الخدمات والأسعار والمدد وجداول المختصين وساعات العمل."],
+      ["اختر قالبك وانشر", "اختر أحد القوالب الثلاثة، أضف صورك وشعارك، ثم انشر صفحتك وشارك رابطها ورمز QR."],
+      ["استقبل الحجوزات", "تابع الطلبات من تقويمك، وأرسل التذكيرات بضغطة، ودع عملاءك يديرون مواعيدهم برابطهم الخاص."],
+    ],
+    managedTitle: "الإعداد المُدار: صالونك جاهز خلال 48 ساعة",
+    managedText:
+      "أرسل لنا بيانات صالونك وخدماتك وصورك، ونبني لك الصفحة ونضبط الخدمات والفريق والقالب، لتكون جاهزة خلال 48 ساعة من اكتمال البيانات. خدمة اختيارية بسعر يُتفق عليه قبل البدء.",
+    templatesKicker: "ثلاث هويات تصميم فعلية",
+    templatesTitle: "اختر الأسلوب الذي يشبه صالونك",
+    templatesLead:
+      "القوالب الثلاثة متاحة في مساحة المالك، وتبديل القالب لا يغيّر خدماتك ولا مواعيدك. المثال الحي أدناه بقالب واحد حالياً — بدّل القالب في الاستوديو لترى الباقي على بياناتك.",
+    templateCards: [
+      ["Forge Men", "داكن وحاد بلمسة نحاسية — مصمم خصيصاً لصالونات الحلاقة الرجالية.", "قوة ودقة"],
+      ["Oasis", "عاجي هادئ ومريمية وطين بأقواس ناعمة — أجواء مريحة تناسب الصالونات النسائية.", "هدوء وطقوس عناية"],
+      ["Atelier", "فحمي تحريري بلمسة ليمونية — حضور جريء لمن يريد أن يتميّز.", "حرفة وتفاصيل"],
+    ],
+    liveExample: "مثال حي: أتيليه 09 — صالون تجريبي (ديمو) وليس عميلاً دافعاً",
+    templateExampleBadge: "المثال الحي بقالب واحد — بدّله في الاستوديو",
+    templatesNote:
+      "المثال الحي «أتيليه 09» صالون تجريبي أنشأناه لعرض المنتج كما هو، وهو معروض بقالب واحد حالياً؛ جرّب فيه الحجز بنفسك، وبدّل القالب في الاستوديو لترى القوالب الأخرى على بيانات صالونك.",
+    pricingKicker: "أسعار معلنة، بلا مفاجآت",
+    pricingTitle: "خطة واحدة واضحة حسب حجم فريقك",
+    pricingLead:
+      "كل الخطط تشمل المميزات كاملة؛ الفرق بينها حدود المختصين والخدمات والصالونات فقط. الأسعار شهرية وشاملة الضريبة.",
+    trialBanner: `تجربة مجانية لمدة ${TRIAL_DAYS} يوماً على أي خطة — بلا بطاقة ائتمانية، وبلا التزام.`,
+    planFor: {
+      solo: "للحلاق أو المختصة التي تعمل وحدها وتريد صفحة حجز احترافية.",
+      small: "لصالون صغير بفريق متنامٍ يحتاج تقويماً واحداً يجمع الجميع.",
+      growth: "لصالون أكبر بفريق واسع وحجوزات يومية كثيفة.",
+    } as Record<string, string>,
+    featuredTag: "الأنسب للفرق الصغيرة",
+    perMonth: "ر.س / شهر",
+    vatIncluded: "شامل الضريبة",
+    specialistLine: (limit: number) =>
+      limit === 1 ? "مختص واحد" : `حتى ${limit} مختصين`,
+    servicesLine: (limit: number, unlimited: boolean) =>
+      unlimited ? "خدمات نشطة غير محدودة" : `حتى ${limit} خدمة نشطة`,
+    salonsLine: (limit: number) =>
+      limit === 1 ? "صالون واحد للحساب" : `حتى ${limit} صالونات للحساب`,
+    sharedFeaturesTitle: "وكل الخطط تشمل المميزات كاملة:",
+    planCta: "ابدأ التجربة المجانية",
+    activationTitle: "التفعيل ببساطة: تحويل بنكي، ونفعّل حسابك عبر واتساب",
+    activationText:
+      "بعد انتهاء تجربتك، اختر خطتك وحوّل قيمة الاشتراك تحويلاً بنكياً، ثم أرسل لنا إشعار التحويل عبر واتساب وسنفعّل اشتراكك فور تأكيده. لا عقود معقدة ولا رسوم خفية — تدفع فقط عن الخطة التي اخترتها.",
+    activationHonest:
+      "بشفافية: لا تعرض المنصة حاليًا بوابة دفع إلكتروني، ولهذا يتم التفعيل بالتحويل البنكي والتواصل عبر واتساب.",
+    activationCta: "فعّل اشتراكك عبر واتساب",
+    activationFallbackCta: "ابدأ تجربتك أولاً",
+    activationFallbackNote:
+      "رقم واتساب المنصة غير منشور بعد. ابدأ تجربتك الآن، ونرتّب التفعيل معك عند اختيار خطتك.",
+    faqKicker: "إجابات واضحة قبل البدء",
+    faqTitle: "أسئلة يطرحها أصحاب الصالونات",
+    faqs: [
+      ["هل التجربة المجانية تحتاج بطاقة ائتمانية؟", `لا. تبدأ تجربتك لمدة ${TRIAL_DAYS} يوماً بلا بطاقة وبلا أي التزام، وتجرّب فيها المنصة كاملة: الصفحة والحجز والتقويم وسجل العملاء.`],
+      ["كيف أدفع بعد انتهاء التجربة؟", "بتحويل بنكي لقيمة خطتك الشهرية شاملة الضريبة، ثم ترسل إشعار التحويل عبر واتساب فنفعّل اشتراكك فور تأكيده. لا تعرض المنصة حاليًا بوابة دفع إلكتروني."],
+      ["هل Menuun للصالونات الرجالية فقط؟", "بدأنا بصالونات الحلاقة الرجالية أولاً — قالب Forge Men مصمم لها — والمنصة تعمل بالكامل للصالونات النسائية أيضاً، وقالب Oasis صُمم بأجواء تناسبها."],
+      ["ما الإعداد المُدار وكم يستغرق؟", "خدمة اختيارية نبني فيها صفحتك ونضبط خدماتك وفريقك وقالبك نيابة عنك، وتكون جاهزة خلال 48 ساعة من اكتمال بياناتك لدينا. اطلب عرضاً وسنتفق على السعر قبل البدء."],
+      ["هل تذكيرات واتساب تلقائية؟", "لا، وبصدق: التذكير رسالة جاهزة الصياغة تظهر لك عند استحقاقها، وتضغط مرة واحدة لتُفتح في واتساب وترسلها أنت من رقم صالونك. هكذا تبقى علاقتك بعميلك شخصية ومباشرة."],
+      ["كيف يلغي العميل أو يعيد جدولة موعده؟", "عبر رابط إدارة آمن خاص بموعدِه يصله عند الحجز؛ يلغي أو يعيد الجدولة بنفسه ضمن سياسة الإلغاء والمهلة التي تحددها أنت في إعدادات صالونك."],
+      ["من يستطيع رؤية بيانات عملائي؟", "أنت ومن تدعوه من فريقك فقط، وبحسب دوره: المالك والمدير والاستقبال والمختص لكلٍّ صلاحياته، وسجل العملاء محمي بهذه الصلاحيات."],
+      ["هل تدعم المنصة العربية والإنجليزية؟", "نعم، تجربة عربية كاملة باتجاه RTL وتجربة إنجليزية باتجاه LTR في صفحة صالونك ومساحة عملك."],
+    ],
+    finalTitle: "صالونك يستحق صفحة تليق به، ويوماً أهدأ في إدارته.",
+    finalText: `ابدأ تجربتك المجانية لمدة ${TRIAL_DAYS} يوماً بلا بطاقة، أو شاهد المثال الحي أولاً لترى ما سيراه عملاؤك.`,
+    finalPrimary: "ابدأ التجربة المجانية",
+    finalSecondary: "شاهد المثال الحي",
+    footerText: "منصة لأعمال الخدمات المعتمدة على المواعيد، تبدأ بصالونات الحلاقة الرجالية والصالونات النسائية.",
+    footerNav: [
+      ["المميزات", "#features"],
+      ["القوالب", "#templates"],
+      ["الأسعار", "#pricing"],
+      ["الأسئلة الشائعة", "#faq"],
+      ["تسجيل الدخول", "/login/"],
+    ],
+    skip: "تجاوز إلى المحتوى",
+    menuOpen: "فتح القائمة",
+    menuClose: "إغلاق القائمة",
+    langLabel: "Switch to English",
     signInTitle: "أهلاً بعودتك",
     signUpTitle: "ابدأ مع Menuun",
-    stagedLabel: "المرحلة التالية",
-    menuLabel: "فتح القائمة",
-    closeLabel: "إغلاق القائمة"
+    backHome: "العودة إلى الصفحة الرئيسية",
+    whatsappManagedMessage: "مرحباً Menuun، أرغب في طلب عرض للإعداد المُدار لصالوني.",
   },
   en: {
-    nav: ["How it works", "Benefits", "Templates", "FAQs"],
-    login: "Sign in",
-    signup: "Get started",
-    badge: "A more considered digital home for service businesses",
-    heroA: "Your business deserves",
-    heroB: "a better experience.",
-    heroText: "Build your digital presence, organise your services, and give customers a clearer way to work with you — all in one place.",
-    primary: "Explore Menuun",
-    secondary: "See how it works",
-    note: "Designed around the customer experience",
-    previewLabel: "Your workspace, simplified",
-    previewStatus: "Concept preview",
-    previewTitle: "ATELIER 09",
-    previewSub: "Craft is in the details",
-    today: "A quick overview",
-    bookings: "Appointments",
-    services: "Services",
-    team: "Team",
-    serviceOne: "Classic haircut",
-    serviceTwo: "Cut & styling",
-    serviceThree: "Beard grooming",
-    open: "Available",
-    sectionEyebrow: "From an idea to a considered presence",
-    sectionTitle: "Better experiences start here.",
-    sectionText: "Digital tools should make business simpler, not more complicated. Menuun brings your presence, services, and customer journey into one clear experience.",
-    feature1Title: "A presence that feels like you",
-    feature1Text: "A considered interface that reflects your style and helps customers understand your services.",
-    feature2Title: "A clearer customer journey",
-    feature2Text: "Make it easier to discover a service, find the details, and understand what comes next.",
-    feature3Title: "Room to grow",
-    feature3Text: "Start with the essentials, then expand as your business and needs evolve.",
-    stepsLabel: "A simple beginning",
-    stepsTitle: "Your business today. A better experience tomorrow.",
-    step1Title: "Introduce your business",
-    step1Text: "Start with your details, services, and what makes your experience different.",
-    step2Title: "Choose your look",
-    step2Text: "Templates give you a thoughtful, adaptable starting point.",
-    step3Title: "Get ready to grow",
-    step3Text: "We are shaping a workspace that brings your digital presence and customer experience together.",
-    templatesLabel: "Made to fit your identity",
-    templatesTitle: "Your style comes first.",
-    templatesText: "We are building a varied template collection, from quiet minimalism to expressive editorial styles, so your business can start with the right feel.",
     templateNames: ["Atelier", "Oasis", "Forge Men"],
-    templateTaglines: ["Dark editorial", "Calm and natural", "Forge Men"],
-    templateNote: "All three templates are available in the owner workspace.",
-    faqLabel: "Frequently asked questions",
-    faqTitle: "Before you begin.",
-    faqs: [
-      ["What is Menuun?", "Menuun helps service businesses build a considered digital presence and a clearer customer experience, with a workspace designed to grow over time."],
-      ["Who is it for?", "We are starting with appointment-led businesses such as salons and barbershops, with an architecture that can support more categories over time."],
-      ["Can I choose my website style?", "Yes. Templates are part of the roadmap. You will be able to explore available styles and choose one that fits your brand when the template workspace launches."],
-      ["Can I sign up today?", "We are building the account experience with security as a priority. You can explore the public website now; sign-in and registration will open with the next phase."]
+    nav: [
+      ["Features", "#features"],
+      ["Templates", "#templates"],
+      ["Pricing", "#pricing"],
+      ["FAQs", "#faq"],
     ],
-    finalTitle: "Ready for a more considered experience?",
-    finalText: "Discover Menuun and see how a better digital presence can support your business.",
-    finalCta: "Explore the platform",
-    footerText: "A better digital experience starts here.",
-    footerLinks: ["Platform", "Templates", "FAQs"],
-    stagedTitle: "The account workspace is in progress",
-    stagedText: "We are preparing a secure sign-in and registration experience connected to your workspace. No account has been created and no data has been submitted at this stage.",
-    backHome: "Back to the homepage",
+    login: "Sign in",
+    headerCta: "Start your free trial",
+    badge: "For barbershops first — and women's salons too",
+    heroA: "A booking page for your salon,",
+    heroB: "and a calendar that runs your day.",
+    lead: "Menuun gives your salon a branded page customers book from, plus an appointment calendar, specialist scheduling and a protected client record — all in one workspace, in Arabic and English.",
+    primaryCta: `Start your ${TRIAL_DAYS}-day free trial`,
+    demoCta: "See a live example",
+    trust: [
+      `${TRIAL_DAYS}-day trial, no card required`,
+      "Published prices, VAT included",
+      "Arabic RTL and English LTR",
+    ],
+    stageLabel: "Example preview with sample content",
+    stageNote: "This preview is illustrative and contains no real salon data.",
+    studio: "Owner workspace",
+    studioTitle: "Today's appointment calendar",
+    tabs: ["appointments", "services", "team"],
+    appts: [
+      ["Haircut + beard", "Confirmed", true],
+      ["Classic shave", "Awaiting confirmation", false],
+      ["Styling & colour", "Confirmed", true],
+    ] as Array<[string, string, boolean]>,
+    phoneKicker: "BARBERSHOP",
+    phoneTitle: "Book your appointment in a minute",
+    phoneText: "Choose your service, specialist and time.",
+    phoneCta: "Book now",
+    phoneServices: "Services",
+    phoneRows: [
+      ["Haircut", "45 min"],
+      ["Beard care", "30 min"],
+    ],
+    proof: [
+      "Salon page + direct booking",
+      "Calendar & specialist scheduling",
+      "Shareable link and QR code",
+      "Manual one-tap WhatsApp reminders",
+    ],
+    featuresKicker: "Real features, built and in use",
+    featuresTitle: "Everything your salon needs to run calmly",
+    featuresLead:
+      "No future promises here: these are the tools working in Menuun today, from the booking page your customer sees to your calendar and client record.",
+    features: [
+      ["Salon page & direct booking", "A page that carries your identity — services, prices, durations, team, photos, opening-hours and location — with booking by service, specialist and time."],
+      ["Appointment calendar, full actions", "Review booking requests, confirm, reschedule or cancel, and follow every appointment's status from one clear calendar."],
+      ["Specialist scheduling", "A working schedule for each specialist, so nobody gets booked at a time they are not working."],
+      ["Protected client record", "Your clients and their appointment history in one record, visible only to team members you grant access."],
+      ["Client manage link", "Each client gets a secure link for their own appointment to cancel or reschedule themselves, within the policy you set."],
+      ["One-tap WhatsApp reminders", "When a reminder is due you get a ready-written message; one tap opens it in WhatsApp and you send it from your own number."],
+      ["Team roles & invitations", "Invite your team with clear roles — owner, manager, receptionist and specialist — each with fitting permissions."],
+    ],
+    reminderHonest: "Manual, one tap — not automatic",
+    howKicker: "From sign-up to first booking",
+    howTitle: "Start it yourself, or let us set it all up",
+    steps: [
+      ["Create your account", `Start your ${TRIAL_DAYS}-day free trial with no card, and add your salon's basic details.`],
+      ["Set up services & team", "Enter services, prices, durations, specialist schedules and opening hours."],
+      ["Choose a template & publish", "Pick one of the three templates, add your photos and logo, then publish and share your link and QR code."],
+      ["Receive bookings", "Follow requests in your calendar, send reminders in one tap, and let clients manage their appointments via their own link."],
+    ],
+    managedTitle: "Managed setup: your salon ready within 48 hours",
+    managedText:
+      "Send us your salon details, services and photos, and we build your page and configure services, team and template — ready within 48 hours of receiving complete data. An optional service, priced and agreed before we start.",
+    templatesKicker: "Three live design directions",
+    templatesTitle: "Choose a look that feels like your salon",
+    templatesLead:
+      "All three templates are available in the owner workspace, and switching never changes your services or appointments. The live example below uses one template for now — switch templates in the studio to see the rest on your own data.",
+    templateCards: [
+      ["Forge Men", "Sharp and dark with a copper accent — designed specifically for barbershops.", "Built on precision"],
+      ["Oasis", "Calm ivory, sage and clay with soft arches — a relaxed feel that suits women's salons.", "Your ritual"],
+      ["Atelier", "Charcoal editorial with a signal-lime accent — a bold presence for salons that stand out.", "Craft & detail"],
+    ],
+    liveExample: "Live example: Atelier 09 — a demo salon, not a paying customer",
+    templateExampleBadge: "Live example in one template — switch it in the studio",
+    templatesNote:
+      "The live example “Atelier 09” is a demo salon we created to show the product as it is, shown in one template for now; try booking there, and switch templates in the studio to see the others on your own salon data.",
+    pricingKicker: "Published pricing, no surprises",
+    pricingTitle: "One clear plan, sized to your team",
+    pricingLead:
+      "Every plan includes the full feature set; plans differ only in specialist, service and salon limits. Prices are monthly and include VAT.",
+    trialBanner: `A ${TRIAL_DAYS}-day free trial on any plan — no card required, no commitment.`,
+    planFor: {
+      solo: "For the barber or specialist working alone who wants a professional booking page.",
+      small: "For a small salon with a growing team that needs one shared calendar.",
+      growth: "For a larger salon with a wide team and busy daily bookings.",
+    } as Record<string, string>,
+    featuredTag: "Best fit for small teams",
+    perMonth: "SAR / month",
+    vatIncluded: "VAT included",
+    specialistLine: (limit: number) =>
+      limit === 1 ? "1 specialist" : `Up to ${limit} specialists`,
+    servicesLine: (limit: number, unlimited: boolean) =>
+      unlimited ? "Unlimited active services" : `Up to ${limit} active services`,
+    salonsLine: (limit: number) =>
+      limit === 1 ? "1 salon per account" : `Up to ${limit} salons per account`,
+    sharedFeaturesTitle: "And every plan includes the full feature set:",
+    planCta: "Start the free trial",
+    activationTitle: "Activation, simply: bank transfer, then we activate via WhatsApp",
+    activationText:
+      "When your trial ends, choose your plan and transfer the subscription amount by bank transfer, then send us the transfer notice on WhatsApp and we activate your subscription as soon as it is confirmed. No complex contracts, no hidden fees — you pay only for the plan you chose.",
+    activationHonest:
+      "In full transparency: There is no online payment gateway at present, which is why activation happens by bank transfer and WhatsApp.",
+    activationCta: "Activate via WhatsApp",
+    activationFallbackCta: "Start your trial first",
+    activationFallbackNote:
+      "Our WhatsApp number is not published yet. Start your trial now, and we will arrange activation when you choose a plan.",
+    faqKicker: "Clear answers before you begin",
+    faqTitle: "Questions salon owners ask",
+    faqs: [
+      ["Does the free trial need a card?", `No. Your ${TRIAL_DAYS}-day trial starts with no card and no commitment, and you can try the full platform: page, booking, calendar and client record.`],
+      ["How do I pay after the trial?", "By bank transfer for your monthly plan, VAT included; send the transfer notice on WhatsApp and we activate your subscription once confirmed. There is no online payment gateway at present."],
+      ["Is Menuun only for barbershops?", "We started with barbershops first — the Forge Men template is designed for them — and the platform works fully for women's salons too, with the Oasis template designed for that atmosphere."],
+      ["What is managed setup, and how long does it take?", "An optional service where we build your page and configure your services, team and template for you, ready within 48 hours of receiving your complete data. Request a quote and we agree the price before starting."],
+      ["Are WhatsApp reminders automatic?", "No — honestly: a reminder is a ready-written message that appears when due; you tap once to open it in WhatsApp and send it yourself from your salon's number. Your client relationship stays personal and direct."],
+      ["How does a client cancel or reschedule?", "Through a secure manage link for their own appointment, sent at booking; they cancel or reschedule themselves within the cancellation policy and notice period you set."],
+      ["Who can see my client data?", "Only you and the team members you invite, according to their role — owner, manager, receptionist and specialist each have their own permissions, and the client record is protected by them."],
+      ["Does the platform support Arabic and English?", "Yes — a full Arabic RTL experience and an English LTR experience across your salon page and workspace."],
+    ],
+    finalTitle: "Your salon deserves a page that fits it — and a calmer day running it.",
+    finalText: `Start your ${TRIAL_DAYS}-day free trial with no card, or see the live example first to view what your customers will see.`,
+    finalPrimary: "Start the free trial",
+    finalSecondary: "See the live example",
+    footerText: "A platform for appointment-led service businesses, starting with barbershops and women's salons.",
+    footerNav: [
+      ["Features", "#features"],
+      ["Templates", "#templates"],
+      ["Pricing", "#pricing"],
+      ["FAQs", "#faq"],
+      ["Sign in", "/login/"],
+    ],
+    skip: "Skip to content",
+    menuOpen: "Open menu",
+    menuClose: "Close menu",
+    langLabel: "التبديل إلى العربية",
     signInTitle: "Welcome back",
     signUpTitle: "Get started with Menuun",
-    stagedLabel: "Coming in the next phase",
-    menuLabel: "Open menu",
-    closeLabel: "Close menu"
-  }
+    backHome: "Back to the homepage",
+    whatsappManagedMessage: "Hello Menuun, I would like a quote for managed setup for my salon.",
+  },
 } as const;
 
-function Logo({ lang = "ar" }: { lang?: Language }) {
+const featureIcons = [Scissors, CalendarDays, Users, ShieldCheck, Link2, BellRing, BadgeCheck];
+const proofIcons = [Globe2, CalendarDays, QrCode, MessageCircle];
+const templateArtClasses = [styles.artForge, styles.artOasis, styles.artAtelier];
+
+function Logo({ lang }: { lang: Language }) {
   const isArabic = lang === "ar";
-  return <a className="brand" href="/" aria-label={isArabic ? "الصفحة الرئيسية Menuun" : "Menuun home"}>
-    <img
-      src={isArabic ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"}
-      alt={isArabic ? "شعار Menuun" : "Menuun"}
-      width={160}
-      height={58}
-    />
-  </a>;
+  return (
+    <a className={styles.brand} href="/" aria-label={isArabic ? "الصفحة الرئيسية Menuun" : "Menuun home"}>
+      <img
+        src={isArabic ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"}
+        alt={isArabic ? "شعار Menuun" : "Menuun"}
+        width={148}
+        height={54}
+      />
+    </a>
+  );
 }
 
+/* Slim account entry kept for /login and /signup path handling. */
 function AccountPage({ lang, mode }: { lang: Language; mode: "login" | "signup" }) {
   const t = copy[lang];
   const router = useRouter();
@@ -168,33 +353,20 @@ function AccountPage({ lang, mode }: { lang: Language; mode: "login" | "signup" 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [client, setClient] = useState<SupabaseClient | null>(null);
-  const [ready, setReady] = useState(false);
   const nextPath = params.get("next") || "/owner/";
   const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/owner/";
 
   useEffect(() => {
     try {
-      // Use the same @supabase/ssr browser client as the owner workspace.
-      // This persists auth in cookies so middleware and Server Components can
-      // verify the session after the redirect to /owner.
       setClient(createSupabaseBrowserClient());
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      setNotice(lang === "ar"
-        ? (message.includes("Supabase is not configured")
-          ? "إعدادات الاتصال بقاعدة البيانات غير مكتملة على الخادم. يرجى ضبط متغيرات NEXT_PUBLIC_SUPABASE_URL وNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY في Vercel."
-          : "تعذر تهيئة الاتصال الآمن. تحقق من إعدادات Supabase.")
-        : (message || "Supabase is not configured. Set the public Supabase URL and publishable key in Vercel."));
+    } catch {
+      setNotice(lang === "ar" ? "تعذر تهيئة الاتصال الآمن. تحقق من إعدادات Supabase." : "Supabase is not configured.");
     }
-    setReady(true);
   }, [lang]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!client) {
-      setNotice(lang === "ar" ? "اتصال Supabase غير جاهز. تحقق من إعدادات النشر ثم أعد المحاولة." : "Supabase is not ready. Check deployment configuration and retry.");
-      return;
-    }
+    if (!client) return;
     setBusy(true);
     setNotice("");
     try {
@@ -204,39 +376,63 @@ function AccountPage({ lang, mode }: { lang: Language; mode: "login" | "signup" 
         router.replace(safeNext);
         router.refresh();
       } else {
-        const { data, error } = await client.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: typeof window !== "undefined" ? window.location.origin + "/login/" : undefined } });
+        const { data, error } = await client.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: window.location.origin + "/login/" },
+        });
         if (error) throw error;
-        setNotice(data.session
-          ? (lang === "ar" ? "تم إنشاء الحساب بنجاح. يمكنك الآن تسجيل الدخول." : "Account created successfully. You can now sign in.")
-          : (lang === "ar" ? "تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول." : "A confirmation email was sent. Confirm your email, then sign in."));
+        setNotice(
+          data.session
+            ? lang === "ar" ? "تم إنشاء الحساب بنجاح. يمكنك الآن تسجيل الدخول." : "Account created successfully. You can now sign in."
+            : lang === "ar" ? "تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول." : "A confirmation email was sent. Confirm your email, then sign in.",
+        );
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      setNotice(lang === "ar" ? (message.includes("Invalid login credentials") ? "البريد الإلكتروني أو كلمة المرور غير صحيحة." : message.includes("Email not confirmed") ? "يرجى تأكيد بريدك الإلكتروني من الرسالة المرسلة إليك أولاً." : "تعذر إكمال العملية. تحقق من بيانات الدخول وإعدادات مصادقة Supabase ثم أعد المحاولة.") : (message || "Authentication failed. Check your credentials and Supabase Auth settings."));
+      setNotice(
+        lang === "ar"
+          ? message.includes("Invalid login credentials")
+            ? "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+            : "تعذر إكمال العملية. تحقق من بيانات الدخول ثم أعد المحاولة."
+          : message || "Authentication failed.",
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  return <main className="account-stage">
-    <Logo lang={lang} />
-    <div className="account-card">
-      <div className="account-icon"><Sparkles size={22} /></div>
-      <p className="eyebrow">{lang === "ar" ? "حسابك في Menuun" : "YOUR MENUUN ACCOUNT"}</p>
-      <h1>{mode === "login" ? t.signInTitle : t.signUpTitle}</h1>
-      <p className="account-title">{mode === "login" ? (lang === "ar" ? "سجّل الدخول إلى مساحة عملك" : "Sign in to your workspace") : (lang === "ar" ? "أنشئ حسابك للبدء" : "Create your account to begin")}</p>
-      <form onSubmit={submit} className="account-form">
-        <label htmlFor="account-email">{lang === "ar" ? "البريد الإلكتروني" : "Email address"}</label>
-        <input id="account-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" />
-        <label htmlFor="account-password">{lang === "ar" ? "كلمة المرور" : "Password"}</label>
-        <input id="account-password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
-        <button className="button button-dark" type="submit" disabled={busy || !ready || !client}>{busy ? (lang === "ar" ? "جارٍ المعالجة..." : "Please wait...") : mode === "login" ? (lang === "ar" ? "تسجيل الدخول" : "Sign in") : (lang === "ar" ? "إنشاء حساب" : "Create account")}<ArrowLeft size={16} /></button>
-      </form>
-      {notice && <p role="status" aria-live="polite" className="muted account-notice">{notice}</p>}
-      <p className="muted">{mode === "login" ? (lang === "ar" ? "ليس لديك حساب؟" : "New to Menuun?") : (lang === "ar" ? "لديك حساب بالفعل؟" : "Already have an account?")} <a href={mode === "login" ? "/signup/" : "/login/"}>{mode === "login" ? (lang === "ar" ? "إنشاء حساب" : "Create account") : (lang === "ar" ? "تسجيل الدخول" : "Sign in")}</a></p>
-      <a className="button button-dark" href="/">{t.backHome}<ArrowLeft size={16} /></a>
-    </div>
-  </main>;
+  return (
+    <main className="account-stage">
+      <Logo lang={lang} />
+      <div className="account-card">
+        <div className="account-icon"><Sparkles size={22} /></div>
+        <p className="eyebrow">{lang === "ar" ? "حسابك في Menuun" : "YOUR MENUUN ACCOUNT"}</p>
+        <h1>{mode === "login" ? t.signInTitle : t.signUpTitle}</h1>
+        <form onSubmit={submit} className="account-form">
+          <label htmlFor="account-email">{lang === "ar" ? "البريد الإلكتروني" : "Email address"}</label>
+          <input id="account-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
+          <label htmlFor="account-password">{lang === "ar" ? "كلمة المرور" : "Password"}</label>
+          <input id="account-password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button className="button button-dark" type="submit" disabled={busy || !client}>
+            {busy
+              ? lang === "ar" ? "جارٍ المعالجة..." : "Please wait..."
+              : mode === "login" ? (lang === "ar" ? "تسجيل الدخول" : "Sign in") : (lang === "ar" ? "إنشاء حساب" : "Create account")}
+          </button>
+        </form>
+        {notice && <p role="status" aria-live="polite" className="muted account-notice">{notice}</p>}
+        <p className="muted">
+          {mode === "signup"
+            ? lang === "ar" ? "لم يتم إنشاء حساب أو إرسال بيانات حتى تضغط زر إنشاء الحساب." : "No account has been created and no data sent until you submit this form."
+            : lang === "ar" ? "ليس لديك حساب؟" : "New to Menuun?"}{" "}
+          <a href={mode === "login" ? "/signup/" : "/login/"}>
+            {mode === "login" ? (lang === "ar" ? "إنشاء حساب" : "Create account") : (lang === "ar" ? "تسجيل الدخول" : "Sign in")}
+          </a>
+        </p>
+        <a className="button button-dark" href="/">{t.backHome}</a>
+      </div>
+    </main>
+  );
 }
 
 function AppContent() {
@@ -249,18 +445,27 @@ function AppContent() {
   const t = copy[lang];
   const isArabic = lang === "ar";
 
+  // Initial language from the project-wide locale cookie (set by owner/public pages).
+  useEffect(() => {
+    const cookie = document.cookie.split("; ").find((entry) => entry.startsWith("menuun-locale="));
+    if (cookie?.split("=")[1] === "en") setLang("en");
+  }, []);
+
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.title = isAccount
       ? (mode === "login" ? t.signInTitle : t.signUpTitle) + " — Menuun"
       : isArabic
-        ? "Menuun — إدارة صالونك وصفحته الرقمية من مكان واحد"
-        : "Menuun — Run your salon and its digital presence in one place";
-    const description = document.querySelector('meta[name="description"]');
-    description?.setAttribute("content", isArabic
-      ? "أدر الخدمات والفريق والمواعيد، وانشر صفحة صالون تحمل هويتك وتعرض المعلومات التي تختار نشرها."
-      : "Manage services, your team and appointments, then publish a salon website that reflects your brand and the information you choose to share.");
+        ? "Menuun — صفحة حجز وتقويم مواعيد لصالونات الحلاقة والصالونات النسائية"
+        : "Menuun — Booking page and appointment calendar for barbershops and salons";
+    const description = isArabic
+      ? `صفحة صالون بهويتك وحجز مباشر وتقويم مواعيد وجدولة مختصين وسجل عملاء محمي. تجربة مجانية ${TRIAL_DAYS} يوماً بلا بطاقة، وأسعار معلنة شاملة الضريبة.`
+      : `A branded salon page with direct booking, an appointment calendar, specialist scheduling and a protected client record. ${TRIAL_DAYS}-day free trial, no card, published VAT-included pricing.`;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
+    document.querySelector('meta[property="og:locale"]')?.setAttribute("content", isArabic ? "ar_SA" : "en_US");
   }, [lang, isAccount, mode, t.signInTitle, t.signUpTitle, isArabic]);
 
   useEffect(() => {
@@ -274,278 +479,377 @@ function AppContent() {
 
   if (isAccount) return <AccountPage lang={lang} mode={mode} />;
 
-  const content = isArabic ? {
-    nav: [["المنتج", "#product"], ["كيف يعمل", "#how-it-works"], ["القوالب", "#templates"], ["الأسئلة الشائعة", "#faq"]],
-    badge: "لصالونات الحلاقة الرجالية والصالونات النسائية",
-    titleA: "أدر صالونك",
-    titleB: "وامنحه حضورًا يليق به.",
-    lead: "من الخدمات والفريق والمواعيد إلى صفحة رقمية تحمل هويتك؛ Menuun يجمع إدارة الصالون وتجربة العميل في مساحة واحدة.",
-    login: "دخول المالك",
-    sample: "مثال: صفحة صالون رجالي",
-    preview: "مثال توضيحي ببيانات نموذجية",
-    workspace: "مساحة المالك",
-    workspaceSub: "تحكم في تفاصيل عملك",
-    overview: "نظرة عامة",
-    appointments: "المواعيد",
-    services: "الخدمات",
-    team: "الفريق",
-    settings: "الإعدادات",
-    today: "متابعة المواعيد",
-    pending: "بانتظار التأكيد",
-    confirmed: "مؤكد",
-    serviceName: "الخدمات والأسعار",
-    serviceOne: "قص الشعر",
-    serviceTwo: "العناية باللحية",
-    publicSite: "صفحة الصالون العامة",
-    publicSub: "ما يراه عميلك",
-    publicName: "ATELIER 09",
-    publicTitle: "العناية بالتفاصيل تصنع الفرق",
-    publicText: "اكتشف الخدمات واختر ما يناسبك",
-    publicCta: "اطلب موعدك",
-    connection: "تحدّث عن عملك هنا — وانشر ما تختاره لعميلك هناك",
-    productLabel: "مساحة واحدة، تجربتان مترابطتان",
-    productTitle: "إدارة واضحة لك. وتجربة مريحة لعميلك.",
-    productLead: "تتحكم في معلومات الصالون ومحتواه من مساحة المالك، بينما تعرض الصفحة العامة المعلومات المنشورة فقط وتمنح العميل طريقًا واضحًا للتعرّف على خدماتك وطلب موعد.",
-    ownerTitle: "أدِر تفاصيل العمل",
-    ownerText: "حدّث بيانات الصالون، الخدمات ومددها وأسعارها، ملفات الفريق، ساعات العمل والصور من مساحة واحدة.",
-    bookingTitle: "تابع طلبات المواعيد",
-    bookingText: "راجع الطلبات، وابحث بينها، وحدّث حالاتها من لوحة المالك مع إشعارات ومتابعة للنشاط.",
-    insightTitle: "افهم أداء العمل",
-    insightText: "راجع مؤشرات المواعيد والتحصيل والخدمات الأكثر طلبًا والفترات الأكثر نشاطًا ضمن التحليلات المتاحة.",
-    mediaTitle: "اجعل الصفحة تحمل هويتك",
-    mediaText: "أضف الشعار والصور ومعرض الأعمال، واختر صورة أو فيديو للواجهة الرئيسية.",
-    teamTitle: "عرّف العملاء بفريقك",
-    teamText: "اعرض ملفات أعضاء الفريق وتخصصاتهم ومعلوماتهم التي تختار نشرها.",
-    shareTitle: "انشر وشارك بسهولة",
-    shareText: "اختر القالب، وانشر رابط الصالون، وشارك رمز QR للوصول إلى صفحتك.",
-    publicLabel: "تجربة العميل",
-    publicTitle2: "صفحة واحدة تجمع ما يحتاج العميل إلى معرفته.",
-    publicLead: "هوية الصالون، الخدمات ومددها وأسعارها، الفريق، الصور، ساعات العمل، الموقع ووسائل التواصل — وفق المعلومات التي تنشرها.",
-    publicList: ["عرض الخدمات والتفاصيل", "التعرّف على الفريق", "مشاهدة الصور والهوية", "معرفة ساعات العمل والموقع", "التواصل وطلب موعد"],
-    templatesLabel: "ثلاث هويات تصميم فعلية",
-    templatesTitle: "اختر الأسلوب الذي يشبه صالونك.",
-    templatesLead: "القوالب المتاحة في مساحة المالك، وكل قالب يقدم اتجاهًا بصريًا مختلفًا دون تغيير خدماتك أو مواعيدك.",
-    template1: "فحمي ونحاسي بلمسة تحريرية غير متماثلة",
-    template2: "عاجي هادئ ومريمية وطين، بأقواس وبطاقات ناعمة",
-    template3: "داكن حاد بلمسة ليمونية — مصمم للحلاقة الرجالية",
-    howLabel: "من الإعداد إلى النشر",
-    howTitle: "خطوات واضحة لإطلاق صفحة صالونك.",
-    steps: [
-      ["أضف بيانات الصالون", "أدخل الاسم ومعلومات التواصل والموقع وساعات العمل."],
-      ["جهّز الخدمات والفريق", "أضف الخدمات والأسعار والمدد وملفات أعضاء الفريق."],
-      ["اختر القالب والوسائط", "خصص المظهر وأضف الشعار والصور أو فيديو الواجهة."],
-      ["انشر وابدأ المتابعة", "شارك الرابط ورمز QR، وتابع طلبات المواعيد من مساحة المالك."]
-    ],
-    faqLabel: "إجابات واضحة قبل البدء",
-    faqTitle: "أسئلة يطرحها أصحاب الصالونات.",
-    faqs: [
-      ["ما هي Menuun؟", "منصة تساعد أصحاب صالونات الحلاقة الرجالية والصالونات النسائية على إدارة تفاصيل العمل وإنشاء صفحة عامة تحمل هوية الصالون."],
-      ["ما الذي يمكنني إدارته؟", "يمكنك إدارة بيانات الصالون، الخدمات والأسعار والمدد، الفريق، ساعات العمل، الوسائط، القالب، المواعيد والإشعارات والتحليلات المتاحة."],
-      ["ماذا يرى العميل في الصفحة العامة؟", "يرى المعلومات التي نشرتها: الهوية والخدمات والفريق والصور وساعات العمل والموقع ووسائل التواصل، ويمكنه استخدام مسار طلب الموعد المتاح."],
-      ["هل تدعم Menuun العربية والإنجليزية؟", "نعم، تتوفر تجربة عربية باتجاه RTL وتجربة إنجليزية باتجاه LTR في الواجهات العامة المدعومة."],
-      ["هل تعالج Menuun المدفوعات إلكترونيًا؟", "لا تعرض المنصة حاليًا بوابة دفع إلكتروني. يمكن للمالك تسجيل طريقة التحصيل مثل النقد أو البطاقة أو التحويل عند إكمال الموعد."],
-      ["كيف أدخل إلى مساحة المالك؟", "استخدم زر دخول المالك. وإذا لم يكن لديك حساب، يمكنك الانتقال إلى إنشاء حساب."]
-    ],
-    ctaTitle: "اجعل إدارة صالونك أوضح، وحضوره أقوى.",
-    ctaText: "ابدأ من مساحة المالك، وشاهد كيف يمكن أن تبدو صفحة صالونك.",
-    ctaButton: "الدخول إلى مساحة المالك",
-    footer: "إدارة الصالون وصفحته الرقمية، في تجربة واحدة.",
-    note: "مثال: المعاينات المرئية توضيحية وليست بيانات تشغيلية حقيقية."
-  } : {
-    nav: [["The product", "#product"], ["How it works", "#how-it-works"], ["Templates", "#templates"], ["FAQs", "#faq"]],
-    badge: "For barbershops and women's salons",
-    titleA: "Run your salon.",
-    titleB: "Give it a presence worth remembering.",
-    lead: "From services, team and appointments to a branded digital page, Menuun brings salon management and the customer experience together.",
-    login: "Owner sign in",
-    sample: "Example: a barbershop page",
-    preview: "Example preview with sample content",
-    workspace: "Owner workspace",
-    workspaceSub: "Manage the details of your business",
-    overview: "Overview",
-    appointments: "Appointments",
-    services: "Services",
-    team: "Team",
-    settings: "Settings",
-    today: "Appointment activity",
-    pending: "Awaiting confirmation",
-    confirmed: "Confirmed",
-    serviceName: "Services and pricing",
-    serviceOne: "Haircut",
-    serviceTwo: "Beard care",
-    publicSite: "Public salon page",
-    publicSub: "What your customers see",
-    publicName: "ATELIER 09",
-    publicTitle: "Care is found in the details",
-    publicText: "Explore the services and find what suits you",
-    publicCta: "Request an appointment",
-    connection: "Manage your business here — publish the details you choose to share",
-    productLabel: "One workspace. Two connected experiences.",
-    productTitle: "Clarity for you. A better visit for your customers.",
-    productLead: "Manage salon information and content in your owner workspace. Your public page displays only the information you publish and gives customers a clear way to explore your services and request an appointment.",
-    ownerTitle: "Manage the details",
-    ownerText: "Update salon information, service names, durations and prices, team profiles, opening hours and media in one place.",
-    bookingTitle: "Stay on top of appointments",
-    bookingText: "Review requests, search appointments and update their status from the owner workspace, with notifications and activity updates.",
-    insightTitle: "Understand your business activity",
-    insightText: "Review available appointment, collection, popular-service and busy-period insights.",
-    mediaTitle: "Make the page feel like your brand",
-    mediaText: "Add your logo, photography and gallery, then choose an image or video for the hero.",
-    teamTitle: "Introduce your team",
-    teamText: "Present team profiles, specialties and the information you choose to publish.",
-    shareTitle: "Publish and share",
-    shareText: "Choose a template, publish your salon link and share its QR code.",
-    publicLabel: "The customer experience",
-    publicTitle2: "One page for the details customers need.",
-    publicLead: "Your salon identity, services and durations, team, imagery, opening hours, location and contact options — based on the information you choose to publish.",
-    publicList: ["Explore services and details", "Meet the team", "View imagery and salon identity", "Find opening hours and location", "Contact the salon or request an appointment"],
-    templatesLabel: "Three live design directions",
-    templatesTitle: "Choose a look that feels like your salon.",
-    templatesLead: "These are the templates available in the owner workspace. Each has its own visual direction without changing your services or appointments.",
-    template1: "Charcoal and copper, asymmetric and editorial",
-    template2: "Calm ivory, sage and clay with soft arches",
-    template3: "Sharp dark Forge with a signal-lime accent",
-    howLabel: "From setup to publishing",
-    howTitle: "A clear path to your salon page.",
-    steps: [
-      ["Add your salon details", "Enter your name, contact information, location and opening hours."],
-      ["Set up services and team", "Add services, prices, durations and team profiles."],
-      ["Choose a template and media", "Personalise the look with your logo, images or a hero video."],
-      ["Publish and manage", "Share your link and QR code, then follow appointment requests in your workspace."]
-    ],
-    faqLabel: "Clear answers before you begin",
-    faqTitle: "Questions salon owners ask.",
-    faqs: [
-      ["What is Menuun?", "Menuun helps salon and barbershop owners manage business details and create a public page that reflects their brand."],
-      ["What can I manage?", "You can manage salon details, services, prices and durations, team profiles, opening hours, media, templates, appointments, notifications and available insights."],
-      ["What do customers see?", "Customers see the information you publish: your brand, services, team, images, opening hours, location and contact options, along with the supported appointment request flow."],
-      ["Does Menuun support Arabic and English?", "Yes. Supported public experiences are available in Arabic RTL and English LTR."],
-      ["Does Menuun process online payments?", "There is no online payment gateway at present. Owners can record a collection method such as cash, card or transfer when completing an appointment."],
-      ["How do I access the owner workspace?", "Use Owner sign in. If you do not have an account yet, you can continue to account creation."]
-    ],
-    ctaTitle: "Make salon management clearer — and your presence stronger.",
-    ctaText: "Open your owner workspace and explore how your salon page can look.",
-    ctaButton: "Go to the owner workspace",
-    footer: "Your salon operations and digital presence, working together.",
-    note: "Visual previews are illustrative and contain no live operational data."
+  const toggleLang = () => {
+    const next: Language = lang === "ar" ? "en" : "ar";
+    setLang(next);
+    document.cookie = "menuun-locale=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax";
   };
 
-  const features = [
-    { number: "01", title: content.ownerTitle, text: content.ownerText, icon: "01 / WORKSPACE" },
-    { number: "02", title: content.bookingTitle, text: content.bookingText, icon: "02 / APPOINTMENTS" },
-    { number: "03", title: content.insightTitle, text: content.insightText, icon: "03 / INSIGHTS" },
-    { number: "04", title: content.mediaTitle, text: content.mediaText, icon: "04 / BRAND" },
-    { number: "05", title: content.teamTitle, text: content.teamText, icon: "05 / TEAM" },
-    { number: "06", title: content.shareTitle, text: content.shareText, icon: "06 / PUBLISH" }
-  ];
+  const activationHref = buildPlatformWhatsAppUrl(
+    buildActivationWhatsAppMessage({ locale: lang }),
+  );
+  const managedHref = buildPlatformWhatsAppUrl(t.whatsappManagedMessage);
+  const managedLabel = isArabic ? MANAGED_SETUP.label_ar : MANAGED_SETUP.label_en;
+  const featuredKey = PLANS.length > 1 ? PLANS[1].key : null;
 
-  return <div className="site-shell homepage-product">
-    <a className="skip-link" href="#main">{isArabic ? "تجاوز إلى المحتوى" : "Skip to content"}</a>
-    <header className="topbar homepage-product-header">
-      <Logo lang={lang} />
-      <nav id="homepage-navigation" className={menuOpen ? "nav-links open" : "nav-links"} aria-label={isArabic ? "التنقل الرئيسي" : "Main navigation"}>
-        {content.nav.map(([label, href]) => <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>)}
-      </nav>
-      <div className="top-actions">
-        <button type="button" className="language-toggle" onClick={() => setLang(lang === "ar" ? "en" : "ar")} aria-label={isArabic ? "Switch to English" : "التبديل إلى العربية"}>{isArabic ? "EN" : "عربي"} <span aria-hidden="true">↗</span></button>
-        <a className="login-link" href="/login/">{content.login}</a>
-        <button type="button" className="mobile-menu" aria-label={menuOpen ? (isArabic ? "إغلاق القائمة" : "Close menu") : (isArabic ? "فتح القائمة" : "Open menu")} aria-expanded={menuOpen} aria-controls="homepage-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
-      </div>
-    </header>
-
-    <main id="main">
-      <section className="homepage-product-hero section-wrap" aria-labelledby="homepage-title">
-        <div className="homepage-product-copy">
-          <p className="homepage-product-eyebrow"><span />{content.badge}</p>
-          <h1 id="homepage-title">{content.titleA}<br /><em>{content.titleB}</em></h1>
-          <p className="homepage-product-lead">{content.lead}</p>
-          <div className="homepage-product-actions">
-            <a className="button button-dark" href="/login/">{content.login}<ArrowUpLeft size={17} /></a>
-            <a className="homepage-product-secondary" href="/s/atelier-09" target="_blank" rel="noreferrer"><CirclePlay size={18} />{content.sample}</a>
+  return (
+    <div className={styles.shell}>
+      <a className={styles.skip} href="#main">{t.skip}</a>
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <Logo lang={lang} />
+          <nav
+            id="homepage-navigation"
+            className={menuOpen ? `${styles.nav} ${styles.navOpen}` : styles.nav}
+            aria-label={isArabic ? "التنقل الرئيسي" : "Main navigation"}
+          >
+            {t.nav.map(([label, href]) => (
+              <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
+            ))}
+          </nav>
+          <div className={styles.actions}>
+            <button type="button" className={styles.langToggle} onClick={toggleLang} aria-label={t.langLabel}>
+              {isArabic ? "EN" : "عربي"}
+            </button>
+            <a className={styles.loginLink} href="/login/">{t.login}</a>
+            <a className={`${styles.btnPrimary} ${styles.btnSmall} ${styles.headerCta}`} href="/signup/">
+              {t.headerCta}
+            </a>
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label={menuOpen ? t.menuClose : t.menuOpen}
+              aria-expanded={menuOpen}
+              aria-controls="homepage-navigation"
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              {menuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
           </div>
-          <p className="homepage-product-micro"><Check size={15} />{isArabic ? "عربي وإنجليزي • صفحة عامة بهوية الصالون • تحكم من مساحة المالك" : "Arabic and English • Branded public page • Owner-controlled content"}</p>
         </div>
+      </header>
 
-        <div className="homepage-product-stage" role="group" aria-label={content.preview}>
-          <div className="homepage-product-preview-label"><Sparkles size={14} />{content.preview}</div>
-          <div className="homepage-product-linkline"><span />{content.connection}<span /></div>
-          <div className="homepage-product-surfaces">
-            <article className="homepage-product-window owner-workspace" aria-label={content.workspace}>
-              <div className="homepage-window-bar"><span className="homepage-window-brand">menuun <i>●</i></span><span className="homepage-window-dots">•••</span></div>
-              <div className="homepage-owner-layout">
-                <aside className="homepage-owner-nav" aria-hidden="true"><b dir="ltr">m.</b><span className="selected">▦</span><span>◷</span><span>◇</span><span>⚙</span></aside>
-                <div className="homepage-owner-content">
-                  <div className="homepage-owner-heading"><div><small>{content.workspace}</small><strong>{content.workspaceSub}</strong></div><span className="homepage-owner-avatar">A</span></div>
-                  <div className="homepage-owner-tabs"><span>{content.overview}</span><span>{content.appointments}</span><span>{content.services}</span></div>
-                  <div className="homepage-owner-stats"><div><small>{content.appointments}</small><b>◷</b></div><div><small>{content.services}</small><b>◇</b></div><div><small>{content.team}</small><b>♙</b></div></div>
-                  <div className="homepage-owner-list"><strong>{content.today}</strong><div><span className="homepage-status-dot" />{content.pending}<small>•••</small></div><div><span className="homepage-status-dot confirmed" />{content.confirmed}<small>•••</small></div></div>
-                  <div className="homepage-owner-services"><strong>{content.serviceName}</strong><span>{content.serviceOne}<i>↗</i></span><span>{content.serviceTwo}<i>↗</i></span></div>
-                </div>
+      <main id="main">
+        {/* Hero — value in five seconds */}
+        <section className={styles.hero} aria-labelledby="homepage-title" data-section="hero">
+          <div className={`${styles.wrap} ${styles.heroInner}`}>
+            <div className={styles.heroCopy}>
+              <p className={styles.eyebrow}><i aria-hidden="true" />{t.badge}</p>
+              <h1 id="homepage-title">{t.heroA}<br /><em>{t.heroB}</em></h1>
+              <p className={styles.lead}>{t.lead}</p>
+              <div className={styles.heroCtas}>
+                <a className={styles.btnPrimary} href="/signup/">{t.primaryCta}<ArrowUpLeft size={18} aria-hidden="true" /></a>
+                <a className={styles.btnGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
+                  <CirclePlay size={19} aria-hidden="true" />{t.demoCta}
+                </a>
               </div>
-              <span className="homepage-window-caption">{content.workspace}</span>
-            </article>
+              <ul className={styles.microTrust}>
+                {t.trust.map((item) => (
+                  <li key={item}><Check size={16} aria-hidden="true" />{item}</li>
+                ))}
+              </ul>
+            </div>
 
-            <article className="homepage-product-window public-salon-preview" aria-label={content.publicSite}>
-              <div className="homepage-public-top"><span className="homepage-public-monogram" dir="ltr">A.</span><span>{content.publicName}</span><span>☰</span></div>
-              <div className="homepage-public-hero"><small>EST. / ATELIER</small><h2>{content.publicTitle}</h2><p>{content.publicText}</p><span className="homepage-public-cta">{content.publicCta}</span></div>
-              <div className="homepage-public-details" data-capability="opening-hours"><small>{content.publicSite}</small><strong>{content.serviceName}</strong><div><span>{content.serviceOne}</span><i>↗</i></div><div><span>{content.serviceTwo}</span><i>↗</i></div><div className="homepage-public-gallery"><i /><i /><i /></div></div>
-              <span className="homepage-window-caption">{content.publicSite}</span>
-            </article>
+            <div className={styles.stage} role="group" aria-label={t.stageLabel}>
+              <span className={styles.stageLabel}><Sparkles size={15} aria-hidden="true" />{t.stageLabel}</span>
+              <article className={`${styles.studioCard} owner-workspace`} aria-label={t.studio}>
+                <div className={styles.studioBar}><b>menuun</b><span>{t.studio}</span></div>
+                <div className={styles.studioBody}>
+                  <aside className={styles.studioRail} aria-hidden="true">
+                    <b dir="ltr">m.</b><span className={styles.on}>▦</span><span>◷</span><span>◇</span><span>⚙</span>
+                  </aside>
+                  <div className={styles.studioMain}>
+                    <small>{t.studio}</small>
+                    <h3>{t.studioTitle}</h3>
+                    <div className={styles.studioTabs}>
+                      {t.tabs.map((tab, index) => (
+                        <span key={tab} className={index === 0 ? styles.on : undefined}>{tab}</span>
+                      ))}
+                    </div>
+                    {t.appts.map(([name, status, ok]) => (
+                      <div className={styles.appt} key={name}>
+                        <span className={ok ? `${styles.dot} ${styles.dotOk}` : styles.dot} aria-hidden="true" />
+                        {name}
+                        <small className={ok ? styles.chipOk : styles.chipWait}>{status}</small>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </article>
+              <article className={`${styles.phone} public-salon-preview`} aria-label={t.liveExample} data-capability="opening-hours">
+                <div className={styles.phoneScreen}>
+                  <div className={styles.phoneTop}>
+                    <span className="homepage-public-monogram" dir="ltr">A.</span>
+                    <span dir="ltr">ATELIER 09</span>
+                    <span aria-hidden="true">☰</span>
+                  </div>
+                  <div className={styles.phoneHero}>
+                    <small>{t.phoneKicker}</small>
+                    <h3>{t.phoneTitle}</h3>
+                    <p>{t.phoneText}</p>
+                    <span className={styles.phoneCta}>{t.phoneCta}</span>
+                  </div>
+                  <div className={styles.phoneServices}>
+                    <small>{t.phoneServices}</small>
+                    {t.phoneRows.map(([name, duration]) => (
+                      <div key={name}>{name}<span>{duration}</span></div>
+                    ))}
+                  </div>
+                </div>
+              </article>
+              <p className={styles.stageNote}>{t.stageNote}</p>
+            </div>
           </div>
-          <p className="homepage-product-note">{content.note}</p>
+        </section>
+
+        {/* Honest proof strip — capabilities, not invented numbers */}
+        <section className={styles.proof} aria-label={isArabic ? "قدرات المنصة" : "Platform capabilities"}>
+          <div className={`${styles.wrap} ${styles.proofInner}`}>
+            {t.proof.map((item, index) => {
+              const Icon = proofIcons[index];
+              return <span key={item}><Icon size={19} aria-hidden="true" />{item}</span>;
+            })}
+          </div>
+        </section>
+
+        {/* Features */}
+        <section className={styles.section} id="features" data-section="benefits">
+          <div className={styles.wrap}>
+            <div className={styles.head}>
+              <p className={styles.kicker}>{t.featuresKicker}</p>
+              <h2>{t.featuresTitle}</h2>
+              <p>{t.featuresLead}</p>
+            </div>
+            <div className={styles.featureGrid}>
+              {t.features.map(([title, text], index) => {
+                const Icon = featureIcons[index];
+                return (
+                  <article className={styles.feature} key={title}>
+                    <div className={styles.featureIcon}><Icon size={25} aria-hidden="true" /></div>
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                    {index === 5 && <span className={styles.honest}>{t.reminderHonest}</span>}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* How it works + managed setup */}
+        <section className={`${styles.section} ${styles.sectionAlt}`} id="how-it-works">
+          <div className={styles.wrap}>
+            <div className={styles.head}>
+              <p className={styles.kicker}>{t.howKicker}</p>
+              <h2>{t.howTitle}</h2>
+            </div>
+            <div className={styles.steps}>
+              {t.steps.map(([title, text], index) => (
+                <article className={styles.step} key={title}>
+                  <span className={styles.stepNum} aria-hidden="true">{index + 1}</span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </article>
+              ))}
+            </div>
+            <div className={styles.managed}>
+              <div className={styles.managedText}>
+                <h3>{t.managedTitle}</h3>
+                <p>{t.managedText}</p>
+              </div>
+              {managedHref ? (
+                <a className={styles.btnLime} href={managedHref} target="_blank" rel="noreferrer">
+                  <MessageCircle size={19} aria-hidden="true" />{managedLabel}
+                </a>
+              ) : (
+                <a className={styles.btnLime} href="/signup/">
+                  {managedLabel}<ArrowUpLeft size={18} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Templates — every card opens the honest live demo */}
+        <section className={styles.section} id="templates">
+          <div className={styles.wrap}>
+            <div className={`${styles.head} ${styles.headCenter}`}>
+              <p className={styles.kicker}>{t.templatesKicker}</p>
+              <h2>{t.templatesTitle}</h2>
+              <p>{t.templatesLead}</p>
+            </div>
+            <div className={styles.templateGrid}>
+              {t.templateCards.map(([name, text, artLine], index) => (
+                <a
+                  className={styles.templateCard}
+                  key={name}
+                  href="/s/atelier-09"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${name} — ${t.liveExample}`}
+                >
+                  <div className={`${styles.templateArt} ${templateArtClasses[index]}`} aria-hidden="true">
+                    <small dir="ltr">{name.toUpperCase()}</small>
+                    <b>{artLine}</b>
+                  </div>
+                  <div className={styles.templateBody}>
+                    <h3>{name}</h3>
+                    <p>{text}</p>
+                    <span className={styles.liveBadge}><i aria-hidden="true" />{t.templateExampleBadge}</span>
+                  </div>
+                </a>
+              ))}
+            </div>
+            <p className={styles.templateNote}>{t.templatesNote}</p>
+          </div>
+        </section>
+
+        {/* Pricing — every number from lib/plans.mjs */}
+        <section className={`${styles.section} ${styles.sectionSage}`} id="pricing">
+          <div className={styles.wrap}>
+            <div className={`${styles.head} ${styles.headCenter}`}>
+              <p className={styles.kicker}>{t.pricingKicker}</p>
+              <h2>{t.pricingTitle}</h2>
+              <p>{t.pricingLead}</p>
+            </div>
+            <p className={styles.trialBanner}>
+              <BadgeCheck size={21} aria-hidden="true" />{t.trialBanner}
+            </p>
+            <div className={styles.planGrid}>
+              {PLANS.map((plan) => {
+                const featured = plan.key === featuredKey;
+                return (
+                  <article
+                    className={featured ? `${styles.plan} ${styles.planFeatured}` : styles.plan}
+                    key={plan.key}
+                  >
+                    {featured && <span className={styles.planTag}>{t.featuredTag}</span>}
+                    <h3>{isArabic ? plan.name_ar : plan.name_en}</h3>
+                    <p className={styles.planFor}>{t.planFor[plan.key] ?? ""}</p>
+                    <div className={styles.price}>
+                      <b>{plan.price_sar_monthly}</b>
+                      <span>{t.perMonth}</span>
+                    </div>
+                    <p className={styles.vat}>{t.vatIncluded}</p>
+                    <ul>
+                      <li>
+                        <Users size={18} aria-hidden="true" />
+                        <span><b>{t.specialistLine(plan.max_specialists)}</b></span>
+                      </li>
+                      <li>
+                        <Scissors size={18} aria-hidden="true" />
+                        <span>{t.servicesLine(plan.max_active_services, plan.services_unlimited)}</span>
+                      </li>
+                      <li>
+                        <Globe2 size={18} aria-hidden="true" />
+                        <span>{t.salonsLine(plan.max_salons)}</span>
+                      </li>
+                    </ul>
+                    <a className={featured ? styles.btnPrimary : styles.btnGhost} href="/signup/">
+                      {t.planCta}
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className={styles.sharedFeatures}>
+              <h3>{t.sharedFeaturesTitle}</h3>
+              <ul>
+                {(PLANS[0]?.features ?? []).map((feature) => (
+                  <li key={feature.en}>
+                    <Check size={18} aria-hidden="true" />
+                    {isArabic ? feature.ar : feature.en}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className={styles.activation}>
+              <div className={styles.activationIcon}><Wallet size={27} aria-hidden="true" /></div>
+              <div className={styles.activationText}>
+                <h3>{t.activationTitle}</h3>
+                <p>{t.activationText}</p>
+                <p>{activationHref ? t.activationHonest : `${t.activationHonest} ${t.activationFallbackNote}`}</p>
+              </div>
+              {activationHref ? (
+                <a className={styles.btnPrimary} href={activationHref} target="_blank" rel="noreferrer">
+                  <MessageCircle size={19} aria-hidden="true" />{t.activationCta}
+                </a>
+              ) : (
+                <a className={styles.btnPrimary} href="/signup/">
+                  {t.activationFallbackCta}<ArrowUpLeft size={18} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className={styles.section} id="faq">
+          <div className={`${styles.wrap} ${styles.faqLayout}`}>
+            <div className={styles.head}>
+              <p className={styles.kicker}>{t.faqKicker}</p>
+              <h2>{t.faqTitle}</h2>
+            </div>
+            <div className={styles.faqList}>
+              {t.faqs.map(([question, answer], index) => (
+                <article className={styles.faqItem} key={question}>
+                  <h3>
+                    <button
+                      type="button"
+                      aria-expanded={openFaq === index}
+                      aria-controls={"homepage-faq-answer-" + index}
+                      onClick={() => setOpenFaq(openFaq === index ? null : index)}
+                    >
+                      {question}
+                      <ChevronDown size={20} aria-hidden="true" />
+                    </button>
+                  </h3>
+                  {openFaq === index && <p id={"homepage-faq-answer-" + index}>{answer}</p>}
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Final CTA */}
+        <section className={styles.wrap} data-section="final-cta" aria-labelledby="final-cta-title">
+          <div className={styles.finalCta}>
+            <h2 id="final-cta-title">{t.finalTitle}</h2>
+            <p>{t.finalText}</p>
+            <div className={styles.finalCtas}>
+              <a className={styles.btnLime} href="/signup/">{t.finalPrimary}<ArrowUpLeft size={18} aria-hidden="true" /></a>
+              <a className={styles.finalGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
+                <CirclePlay size={19} aria-hidden="true" />{t.finalSecondary}
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className={styles.footer}>
+        <div className={`${styles.wrap} ${styles.footerInner}`}>
+          <div>
+            <Logo lang={lang} />
+            <p>{t.footerText}</p>
+          </div>
+          <nav className={styles.footerNav} aria-label={isArabic ? "روابط الصفحة" : "Page links"}>
+            {t.footerNav.map(([label, href]) => (
+              <a key={href + label} href={href}>{label}</a>
+            ))}
+          </nav>
+          <small className={styles.copyright}>© {new Date().getFullYear()} Menuun</small>
         </div>
-      </section>
-
-      <section className="homepage-product-proof" aria-label={isArabic ? "مبادئ المنصة" : "Platform principles"}>
-        <div className="section-wrap homepage-proof-inner">
-          <span>{isArabic ? "مصممة للصالونات ومحلات الحلاقة" : "Built for salons and barbershops"}</span>
-          <span>{isArabic ? "تجربة عربية وإنجليزية" : "Arabic and English experiences"}</span>
-          <span>{isArabic ? "محتوى عام يتحكم به المالك" : "Owner-controlled public content"}</span>
-          <span>{isArabic ? "رابط صفحة ورمز QR للمشاركة" : "Shareable page link and QR"}</span>
-        </div>
-      </section>
-
-      <section className="homepage-product-section section-wrap" id="product" data-section="benefits">
-        <div className="homepage-section-heading"><p className="homepage-product-eyebrow">{content.productLabel}</p><h2>{content.productTitle}</h2><p>{content.productLead}</p></div>
-        <div className="homepage-feature-grid">
-          {features.map(feature => <article className="homepage-feature-card" key={feature.number}><span className="homepage-feature-number">{feature.number}</span><small>{feature.icon}</small><h3>{feature.title}</h3><p>{feature.text}</p><span className="homepage-feature-arrow" aria-hidden="true">↗</span></article>)}
-        </div>
-      </section>
-
-      <section className="homepage-public-section">
-        <div className="section-wrap homepage-public-layout">
-          <div className="homepage-public-copy"><p className="homepage-product-eyebrow">{content.publicLabel}</p><h2>{content.publicTitle2}</h2><p>{content.publicLead}</p><ul>{content.publicList.map(item => <li key={item}><Check size={16} />{item}</li>)}</ul><a className="button button-dark" href="/s/atelier-09" target="_blank" rel="noreferrer">{content.sample}<ArrowUpLeft size={17} /></a></div>
-          <div className="homepage-public-card" aria-hidden="true"><div className="homepage-public-card-image"><span>ATELIER 09</span><b>THE ART OF DETAIL</b></div><div className="homepage-public-card-body"><small>{isArabic ? "الخدمات المختارة" : "SELECTED SERVICES"}</small><h3>{isArabic ? "خدمات مصممة لتفاصيلك" : "Services shaped around you"}</h3><div><span>{content.serviceOne}</span><i>01</i></div><div><span>{content.serviceTwo}</span><i>02</i></div><div className="homepage-public-card-footer"><span>{isArabic ? "ساعات العمل والموقع والتواصل" : "Hours, location and contact"}</span><span>↗</span></div></div></div>
-        </div>
-      </section>
-
-      <section className="homepage-templates section-wrap" id="templates">
-        <div className="homepage-section-heading"><p className="homepage-product-eyebrow">{content.templatesLabel}</p><h2>{content.templatesTitle}</h2><p>{content.templatesLead}</p></div>
-        <div className="homepage-template-grid">
-          <article className="homepage-template-card forge"><div className="homepage-template-art"><span>FORGE MEN</span><b>BUILT ON<br />PRECISION</b><i /></div><h3>Forge Men</h3><p>{content.template3}</p></article>
-          <article className="homepage-template-card atelier"><div className="homepage-template-art"><span>ATELIER</span><b>CRAFT<br />& DETAIL</b><i /></div><h3>Atelier</h3><p>{content.template1}</p></article>
-          <article className="homepage-template-card oasis"><div className="homepage-template-art"><span>OASIS</span><b>YOUR<br />RITUAL</b><i /></div><h3>Oasis</h3><p>{content.template2}</p></article>
-          
-        </div>
-      </section>
-
-      <section className="homepage-how" id="how-it-works">
-        <div className="section-wrap"><div className="homepage-section-heading"><p className="homepage-product-eyebrow">{content.howLabel}</p><h2>{content.howTitle}</h2></div><div className="homepage-step-grid">{content.steps.map(([title, text], index) => <article className="homepage-step" key={title}><span>0{index + 1}</span><h3>{title}</h3><p>{text}</p></article>)}</div></div>
-      </section>
-
-      <section className="homepage-faq section-wrap" id="faq">
-        <div className="homepage-faq-heading"><p className="homepage-product-eyebrow">{content.faqLabel}</p><h2>{content.faqTitle}</h2></div>
-        <div className="homepage-faq-list">{content.faqs.map(([question, answer], index) => <article className="homepage-faq-item" key={question}><h3><button type="button" aria-expanded={openFaq === index} aria-controls={"homepage-faq-answer-" + index} onClick={() => setOpenFaq(openFaq === index ? null : index)}>{question}<ChevronDown size={18} /></button></h3>{openFaq === index && <p id={"homepage-faq-answer-" + index}>{answer}</p>}</article>)}</div>
-      </section>
-
-      <section className="homepage-final-cta section-wrap"><div><p className="homepage-product-eyebrow">{isArabic ? "ابدأ من مساحة المالك" : "START IN YOUR OWNER WORKSPACE"}</p><h2>{content.ctaTitle}</h2><p>{content.ctaText}</p></div><a className="button button-lime" href="/login/">{content.ctaButton}<ArrowUpLeft size={17} /></a></section>
-    </main>
-
-    <footer className="homepage-footer"><div className="section-wrap homepage-footer-inner"><div><Logo lang={lang} /><p>{content.footer}</p></div><nav aria-label={isArabic ? "روابط الصفحة" : "Page links"}>{content.nav.map(([label, href]) => <a key={href} href={href}>{label}</a>)}<a href="/login/">{content.login}</a></nav><small>© {new Date().getFullYear()} Menuun</small></div></footer>
-  </div>;
+      </footer>
+    </div>
+  );
 }
 
-
 export default function App() {
-  return <Suspense fallback={<main className="account-stage"><div className="account-card" role="status">Loading Menuun…</div></main>}><AppContent /></Suspense>;
+  return (
+    <Suspense fallback={<main className="account-stage"><div className="account-card" role="status">Loading Menuun…</div></main>}>
+      <AppContent />
+    </Suspense>
+  );
 }

@@ -28,7 +28,7 @@ import {
   Phone, Plus, QrCode, RefreshCw, Scissors, Settings2, Star, Users, X,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { isReservedSlug, MAX_SALONS_PER_ACCOUNT } from "@/lib/reserved-slugs.mjs";
+import { isReservedSlug } from "@/lib/reserved-slugs.mjs";
 import { canEditContent, canManageTeam, canRecordPayment, canViewRevenue, visibleTabs } from "@/lib/roles.mjs";
 import { ownerTabHref, parseOwnerTab } from "@/lib/owner-tabs.mjs";
 import { evaluatePublishReadiness } from "@/lib/publish-readiness.mjs";
@@ -45,6 +45,9 @@ import AppointmentsWorkspace from "./appointments";
 import SpecialistSchedule from "./specialist-schedule";
 import ClientRecord from "./client-record";
 import { BookingPolicySettings, DueRemindersPanel } from "./reminders";
+import ActivationWizard from "./activation-wizard";
+import SubscriptionPanel, { SubscriptionBanner } from "./subscription-panel";
+import { limitErrorKind, limitErrorMessage } from "./batch5-contract.mjs";
 
 type Lang = "ar" | "en";
 type Tab = "overview" | "appointments" | "services" | "team" | "settings";
@@ -321,6 +324,7 @@ export default function OwnerPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [showSubscription, setShowSubscription] = useState(false);
   const t = copy[lang] as unknown as Copy;
   const errorTextRef = useRef(t.error);
   errorTextRef.current = t.error;
@@ -572,40 +576,6 @@ export default function OwnerPage() {
     return lang === "ar" ? barber.display_name : barber.display_name_en || barber.display_name;
   }, [barbers, lang]);
 
-  async function createSalon(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!db) return;
-    const f = e.currentTarget, d = new FormData(f);
-    const slug = String(d.get("slug") || "").trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
-      setNotice(lang === "ar" ? "الرابط المختصر يجب أن يكون أحرفاً إنجليزية صغيرة وأرقاماً وشرطات." : "The slug must use lowercase letters, numbers and hyphens.");
-      return;
-    }
-    if (isReservedSlug(slug)) {
-      setNotice(lang === "ar" ? "هذا الرابط محجوز للمنصة، اختر رابطاً آخر." : "That slug is reserved by the platform. Choose another.");
-      return;
-    }
-    await run(async () => {
-      const { error } = await db!.rpc("create_salon_with_owner", {
-        p_slug: slug,
-        p_name_ar: String(d.get("name_ar") || "").trim(),
-        p_name_en: String(d.get("name_en") || "").trim(),
-      });
-      if (error) {
-        const m = error.message || "";
-        throw Error(/RESERVED_SALON_SLUG/.test(m)
-          ? (lang === "ar" ? "هذا الرابط محجوز للمنصة، اختر رابطاً آخر." : "That slug is reserved by the platform.")
-          : /SALON_LIMIT_REACHED/.test(m)
-            ? (lang === "ar" ? `وصلت إلى حد ${MAX_SALONS_PER_ACCOUNT} صالونات لهذا الحساب.` : `You reached the limit of ${MAX_SALONS_PER_ACCOUNT} salons for this account.`)
-            : /duplicate|unique/i.test(m)
-              ? (lang === "ar" ? "هذا الرابط مستخدم بالفعل، اختر رابطاً آخر." : "That slug is already taken.")
-              : m);
-      }
-      await load(db!);
-      f.reset();
-    });
-  }
-
   async function addService(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!db || !salon || !canEdit) return;
@@ -620,7 +590,7 @@ export default function OwnerPage() {
         price_sar: Number(d.get("price")), duration_minutes: Number(d.get("duration")),
         sort_order: services.length,
       });
-      if (error) throw error;
+      if (error) throw Error(limitErrorMessage(limitErrorKind(error.message), lang) || error.message);
       await load(db!, salon);
       f.reset();
     });
@@ -672,7 +642,7 @@ export default function OwnerPage() {
         availability_en: String(d.get("availability_en") || "").trim() || null,
         booking_url: booking || null, sort_order: barbers.length,
       });
-      if (error) throw error;
+      if (error) throw Error(limitErrorMessage(limitErrorKind(error.message), lang) || error.message);
       await load(db!, salon);
       f.reset();
     });
@@ -927,16 +897,7 @@ export default function OwnerPage() {
               <p>{t.permission}</p>
             </section>
           ) : (
-            <section className="owner-panel">
-              <h2>{t.newSalon}</h2>
-              <p>{t.noSalon}</p>
-              <form className="owner-form-grid" onSubmit={createSalon}>
-                <label>{t.nameAr}<input name="name_ar" required maxLength={120} /></label>
-                <label>{t.nameEn}<input name="name_en" maxLength={120} /></label>
-                <label>{t.slug}<input name="slug" required pattern="[a-z0-9][a-z0-9-]{0,62}" dir="ltr" /></label>
-                <button className="owner-primary" disabled={busy}><Plus size={17} aria-hidden="true" />{t.create}</button>
-              </form>
-            </section>
+            db ? <ActivationWizard db={db} lang={lang} onCreated={() => { if (db) void run(() => load(db)); }} /> : null
           )
         ) : (
           <>
@@ -995,6 +956,10 @@ export default function OwnerPage() {
                   <AppointmentList rows={todayRows} emptyText={t.todayEmpty} highlightId={nextTodayId} highlightLabel={t.next} {...appointmentListProps} />
                 </section>
 
+                {db && role === "owner" && (
+                  <SubscriptionBanner db={db} salonId={salon.id} lang={lang}
+                    onOpen={() => { setShowSubscription(true); navigate({ tab: "settings", section: null, edit: null, focus: null }); }} />
+                )}
                 <div className="owner-stat-grid">
                   <StatLink icon={CalendarDays} label={t.today} value={todayRows.length}
                     onClick={allowedTabs.includes("appointments") ? () => navigate({ tab: "appointments", filter: null, focus: "today", edit: null }) : undefined} />
@@ -1247,16 +1212,26 @@ export default function OwnerPage() {
                     <button key={section} type="button"
                       className={settingsSection === section ? "owner-chip is-active" : "owner-chip"}
                       aria-pressed={settingsSection === section}
-                      onClick={() => navigate({ section, edit: null, focus: section === "links" ? "social" : null })}>
+                      onClick={() => { setShowSubscription(false); navigate({ section, edit: null, focus: section === "links" ? "social" : null }); }}>
                       {t.sections[section]}
                     </button>
                   ))}
+                  {role === "owner" && <button type="button"
+                    className={showSubscription ? "owner-chip is-active" : "owner-chip"}
+                    aria-pressed={showSubscription}
+                    onClick={() => setShowSubscription(true)}>
+                    {lang === "ar" ? "الاشتراك" : "Subscription"}
+                  </button>}
                 </div>
-                {!canEdit && settingsSection !== "slug" && (
+                {showSubscription && role === "owner" && (
+                  <SubscriptionPanel db={db} salonId={salon.id} lang={lang}
+                    salonName={(lang === "ar" ? salon.name_ar || salon.name_en : salon.name_en || salon.name_ar) || salon.slug} />
+                )}
+                {!canEdit && !showSubscription && settingsSection !== "slug" && (
                   <p className="owner-readonly-reason" role="status">{t.readonlyReason}</p>
                 )}
 
-                {settingsSection === "profile" && (
+                {!showSubscription && settingsSection === "profile" && (
                   <>
                     <IdentitySection
                       key={salon.id + ":identity:" + String(extrasAvailable)}
@@ -1275,7 +1250,7 @@ export default function OwnerPage() {
                   </>
                 )}
 
-                {settingsSection === "hours" && (
+                {!showSubscription && settingsSection === "hours" && (
                   <HoursSection
                     key={salon.id}
                     db={db} salonId={salon.id} hours={businessHours}
@@ -1285,7 +1260,7 @@ export default function OwnerPage() {
                   />
                 )}
 
-                {settingsSection === "media" && (
+                {!showSubscription && settingsSection === "media" && (
                   <>
                     {/* Appearance (template + hero video) lives with the
                         photos, matching the lib section contract. */}
@@ -1301,7 +1276,7 @@ export default function OwnerPage() {
                   </>
                 )}
 
-                {settingsSection === "links" && (
+                {!showSubscription && settingsSection === "links" && (
                   <>
                     <section className="owner-panel">
                       <p>{t.socialNote}</p>
@@ -1316,7 +1291,7 @@ export default function OwnerPage() {
                   </>
                 )}
 
-                {settingsSection === "policies" && canFrontDesk && (
+                {!showSubscription && settingsSection === "policies" && canFrontDesk && (
                   <BookingPolicySettings
                     key={salon.id + ":policies"}
                     db={db}
@@ -1328,7 +1303,7 @@ export default function OwnerPage() {
                   />
                 )}
 
-                {settingsSection === "slug" && (
+                {!showSubscription && settingsSection === "slug" && (
                   <>
                     <SlugSection
                       key={salon.id + ":" + salon.slug}
