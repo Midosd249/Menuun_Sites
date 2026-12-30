@@ -1302,3 +1302,86 @@ input,select,textarea{font-size:16px}
   .appt-time-gutter{flex-basis:72px}
   .appt-lane{flex-basis:150px;min-width:150px}
 }
+
+/* ==========================================================================
+   BATCH 4 REMINDERS + POLICIES — due-reminder queue, policy settings,
+   manage-link section. Manual WhatsApp sending only; 44px targets,
+   phone-first, batch-2 tokens (pine/bone/brass).
+   ========================================================================== */
+.rem-panel h2{margin-bottom:8px}
+.rem-group{margin-top:20px}
+.rem-group-title{font-family:var(--font-display);font-size:1rem;font-weight:800;
+  color:var(--brand-700);margin:0 0 12px;padding-bottom:6px;
+  border-bottom:2px solid var(--brass-light)}
+.rem-list{display:grid;gap:12px}
+.rem-card{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;
+  border:1px solid var(--line);border-radius:var(--radius-3);
+  background:var(--surface);padding:16px;min-width:0}
+.rem-card-main{display:grid;gap:4px;flex:1 1 240px;min-width:0}
+.rem-card-main>strong{font-size:var(--text-body);overflow-wrap:anywhere}
+.rem-card-meta{font-size:var(--text-sm);color:var(--muted);overflow-wrap:anywhere}
+.rem-card-warn{font-size:var(--text-sm);color:var(--warning);font-weight:700}
+.rem-card-opened{font-size:var(--text-sm);color:var(--success);font-weight:700}
+.rem-card-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rem-card-actions .owner-primary,.rem-card-actions .owner-small-primary{
+  min-height:48px;display:inline-flex;align-items:center;justify-content:center;
+  text-decoration:none}
+.rem-preview{margin-top:6px;font-size:var(--text-sm)}
+.rem-preview summary{cursor:pointer;color:var(--brand-700);font-weight:700;
+  min-height:44px;display:flex;align-items:center}
+.rem-preview p{margin:4px 0 0;padding:12px 14px;background:var(--surface-2);
+  border-radius:var(--radius-2);line-height:1.9;color:var(--ink-2);
+  overflow-wrap:anywhere;white-space:pre-wrap}
+.rem-sent-list{list-style:none;margin:0;padding:0;display:grid}
+.rem-sent-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;
+  padding:11px 2px;border-bottom:1px solid var(--line);font-size:var(--text-sm);
+  color:var(--ink-2);min-width:0}
+.rem-sent-list small{color:var(--success);font-weight:700;white-space:nowrap}
+.rem-switch-row{display:flex;align-items:center;gap:12px;min-height:52px;
+  margin-top:18px;font-size:var(--text-body);font-weight:700;color:var(--ink-2);
+  cursor:pointer}
+.rem-switch-row input{width:44px;height:44px;min-width:44px;min-height:44px;margin:0;accent-color:var(--brand-700);flex:0 0 auto;cursor:pointer}
+.rem-field-block{margin-top:14px}
+.rem-field-label{display:block;font-size:var(--text-sm);font-weight:800;
+  color:var(--ink-2);margin-bottom:8px}
+.rem-placeholders{margin-top:10px;flex-wrap:wrap}
+.rem-preview-box{margin-top:18px;padding:16px;border:1px dashed var(--brass);
+  border-radius:var(--radius-3);background:var(--bg)}
+.rem-preview-box p{margin:0;line-height:1.95;color:var(--ink-2);
+  overflow-wrap:anywhere;white-space:pre-wrap}
+.rem-link-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.rem-link-row input{flex:1 1 220px;min-width:0;min-height:48px;
+  border:1px solid var(--input-border);border-radius:var(--radius-2);
+  background:#fff;padding:10px 12px;font-size:14px;color:var(--ink)}
+.rem-link-row .owner-small-primary{min-height:48px;display:inline-flex;
+  align-items:center;text-decoration:none}
+@media(max-width:760px){
+  .rem-card{padding:14px}
+  .rem-card-actions{width:100%}
+  .rem-card-actions>*{flex:1 1 150px}
+  .rem-link-row>*{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .rem-card,.rem-preview summary{transition:none}
+}
+
+/* Batch-4 security-review UI: per-card prepare confirmation (the
+   client's current link stops), prepared-link copy row, mark-sent
+   override, highlighted rotation/reminder/client events. */
+.rem-confirm{margin-top:10px;padding:14px;border:1.5px solid var(--warning);
+  background:var(--warning-bg);border-radius:var(--radius-2)}
+.rem-confirm p{margin:0 0 12px;font-size:var(--text-sm);line-height:1.9;
+  color:var(--ink-2);font-weight:700}
+.rem-confirm-actions{display:flex;flex-wrap:wrap;gap:8px}
+.rem-confirm-actions>*{flex:1 1 160px;min-height:48px;display:inline-flex;
+  align-items:center;justify-content:center}
+.rem-prepared-link{margin-top:10px}
+.rem-prepared-link .rem-link-row{margin:0}
+.rem-override-btn{min-height:44px;padding:8px 12px;border:0;background:transparent;
+  color:var(--brand-700);font:inherit;font-size:var(--text-sm);font-weight:700;
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.appt-event-highlight{background:var(--warning-bg);border:1px solid var(--brass-light);
+  border-radius:var(--radius-2);padding:8px 10px}
+.appt-event-kind{display:inline-block;margin-inline-end:8px;padding:2px 9px;
+  border-radius:var(--radius-pill);background:var(--brand-800);color:#FFFCF5;
+  font-size:var(--text-caption);font-weight:800}

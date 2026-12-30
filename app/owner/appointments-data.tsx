@@ -73,11 +73,13 @@ export type AppointmentRow = {
 
 export type AppointmentEvent = {
   id: string;
+  event_kind?: string | null;
   from_status: string | null;
   to_status: string;
   reason: string | null;
   created_at: string;
   actor_label?: string | null;
+  actor_role?: string | null;
 };
 
 export type Specialist = {

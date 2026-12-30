@@ -36,6 +36,22 @@ export function localizeNotification(row, locale) {
     const status = statusCopy[payload.status]?.[ar ? "ar" : "en"];
     if (status) return { title: ar ? "تحديث الموعد" : "Appointment updated", body: ar ? "حالة الموعد: " + status + "." : "Appointment status: " + status + "." };
   }
+  if (row?.kind === "appointment_client_cancelled") {
+    return {
+      title: ar ? "ألغى العميل موعده عبر الرابط" : "Client cancelled via manage link",
+      body: ar
+        ? "ألغى العميل الموعد بنفسه من رابط الإدارة، وتحرر الوقت لعميل آخر."
+        : "The client cancelled the appointment themselves from the manage link; the time is open again."
+    };
+  }
+  if (row?.kind === "appointment_client_rescheduled") {
+    return {
+      title: ar ? "غيّر العميل موعده عبر الرابط" : "Client rescheduled via manage link",
+      body: ar
+        ? "نقل العميل موعده بنفسه من رابط الإدارة إلى وقت جديد."
+        : "The client moved their appointment themselves from the manage link to a new time."
+    };
+  }
   if (row?.kind === "team_invitation_accepted") {
     const role = roleLabel(payload.role, ar);
     return {

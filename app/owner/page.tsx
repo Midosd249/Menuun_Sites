@@ -44,13 +44,14 @@ import { useOwnerLocale } from "./locale-context";
 import AppointmentsWorkspace from "./appointments";
 import SpecialistSchedule from "./specialist-schedule";
 import ClientRecord from "./client-record";
+import { BookingPolicySettings, DueRemindersPanel } from "./reminders";
 
 type Lang = "ar" | "en";
 type Tab = "overview" | "appointments" | "services" | "team" | "settings";
 // Section values come from lib/owner-tabs.mjs (OWNER_TAB_SECTIONS):
 // profile = identity + contact, media = appearance + photos,
 // links = social, slug = slug change + publish/QR.
-type SettingsSection = "profile" | "hours" | "media" | "links" | "slug";
+type SettingsSection = "profile" | "hours" | "media" | "links" | "policies" | "slug";
 type Salon = {
   id: string; slug: string; name_ar: string | null; name_en: string | null;
   is_published: boolean; is_active?: boolean; role?: string;
@@ -75,7 +76,7 @@ type DialogState =
   | null;
 
 const TABS: Tab[] = ["overview", "appointments", "services", "team", "settings"];
-const SETTINGS_SECTIONS: SettingsSection[] = ["profile", "hours", "media", "links", "slug"];
+const SETTINGS_SECTIONS: SettingsSection[] = ["profile", "hours", "media", "links", "policies", "slug"];
 
 // A pending request expires after 24h or once its start passes (mirrors the
 // database lazy expiry); show it as expired instead of awaiting action.
@@ -140,7 +141,7 @@ const copy = {
     profiles: "ملفات الفريق", schedule: "جدولة المختصين", members: "الأعضاء والأدوار", invitations: "الدعوات",
     apptList: "المواعيد", clients: "سجل العملاء",
     accessDenied: "إدارة الأدوار والدعوات للمالك فقط.",
-    sections: { profile: "الهوية والتواصل", hours: "ساعات العمل", media: "المظهر والصور", links: "روابط التواصل", slug: "الرابط والنشر" } as Record<string, string>,
+    sections: { profile: "الهوية والتواصل", hours: "ساعات العمل", media: "المظهر والصور", links: "روابط التواصل", policies: "السياسات والتذكيرات", slug: "الرابط والنشر" } as Record<string, string>,
     taglineAr: "الشعار النصي بالعربية", taglineEn: "الشعار النصي بالإنجليزية",
     descAr: "وصف الصالون بالعربية", descEn: "وصف الصالون بالإنجليزية",
     slugWarning: "الرابط القديم سيحوّل الزوار تلقائياً إلى الرابط الجديد (رموز QR المطبوعة تبقى تعمل)، لكن حدّث روابطك المنشورة، ولا يمكن تغيير الرابط مجدداً قبل 30 يوماً.",
@@ -208,7 +209,7 @@ const copy = {
     profiles: "Team profiles", schedule: "Specialist schedules", members: "Members & roles", invitations: "Invitations",
     apptList: "Appointments", clients: "Client records",
     accessDenied: "Role and invitation management is owner-only.",
-    sections: { profile: "Identity & contact", hours: "Opening hours", media: "Appearance & photos", links: "Social links", slug: "Slug & publish" } as Record<string, string>,
+    sections: { profile: "Identity & contact", hours: "Opening hours", media: "Appearance & photos", links: "Social links", policies: "Policies & reminders", slug: "Slug & publish" } as Record<string, string>,
     taglineAr: "Tagline (Arabic)", taglineEn: "Tagline (English)",
     descAr: "Salon description (Arabic)", descEn: "Salon description (English)",
     slugWarning: "The old link will redirect visitors to the new one (printed QR codes keep working), but update your published links — and the slug cannot change again for 30 days.",
@@ -333,6 +334,10 @@ export default function OwnerPage() {
   const canRevenue = safeBool(canViewRevenue, role, role === "owner" || role === "manager");
   const canTeam = safeBool(canManageTeam, role, role === "owner");
   const canPay = role !== "specialist" && safeBool(canRecordPayment, role, role !== "specialist");
+  // Batch 4: reminders + policies are front-desk surfaces. A
+  // specialist never sees them (the RPCs reject specialist too —
+  // this gate keeps the UI honest instead of erroring after tap).
+  const canFrontDesk = role === "owner" || role === "manager" || role === "receptionist";
   const roleRef = useRef<string | undefined>(undefined);
   roleRef.current = role;
   const featured = useFeaturedServices(db, salon?.id || null);
@@ -968,6 +973,20 @@ export default function OwnerPage() {
                   <AppointmentList rows={pendingRows.slice(0, 3)} emptyText={t.pendingEmpty} {...appointmentListProps} />
                 </section>
 
+                {/* Batch 4: manual reminder queue sits with the other
+                    action queues (pending, today) — staff send each
+                    reminder themselves on WhatsApp, nothing automatic. */}
+                {db && canFrontDesk && (
+                  <DueRemindersPanel
+                    key={salon.id + ":reminders"}
+                    db={db}
+                    salonId={salon.id}
+                    salonName={(lang === "ar" ? salon.name_ar || salon.name_en : salon.name_en || salon.name_ar) || salon.slug}
+                    lang={lang}
+                    tz={tz}
+                  />
+                )}
+
                 <section className="owner-panel" id="owner-focus-today" aria-label={t.todayTitle}>
                   <div className="owner-section-head">
                     <CalendarDays size={18} aria-hidden="true" />
@@ -1034,6 +1053,7 @@ export default function OwnerPage() {
                 <AppointmentsWorkspace
                   db={db}
                   salonId={salon.id}
+                  salonName={(lang === "ar" ? salon.name_ar || salon.name_en : salon.name_en || salon.name_ar) || salon.slug}
                   lang={lang}
                   tz={tz}
                   role={role || ""}
@@ -1294,6 +1314,18 @@ export default function OwnerPage() {
                         upload/consent flow. */}
                     <SalonMediaEditor key={salon.id + ":links"} salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang} canEdit={canEdit} initialServices={services} initialBarbers={barbers} />
                   </>
+                )}
+
+                {settingsSection === "policies" && canFrontDesk && (
+                  <BookingPolicySettings
+                    key={salon.id + ":policies"}
+                    db={db}
+                    salonId={salon.id}
+                    salonName={(lang === "ar" ? salon.name_ar || salon.name_en : salon.name_en || salon.name_ar) || salon.slug}
+                    lang={lang}
+                    tz={tz}
+                    canEdit={canEdit}
+                  />
                 )}
 
                 {settingsSection === "slug" && (
