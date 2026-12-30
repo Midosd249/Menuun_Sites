@@ -19,7 +19,7 @@ const lacks = (needle) =>
 // Library: plans are the single source of truth
 // ---------------------------------------------------------------------------
 
-test("lib: three plans, VAT-inclusive prices, real limits", () => {
+test("lib: three plans, final published prices, real limits", () => {
   assert.equal(lib.TRIAL_DAYS, 14);
   assert.equal(lib.TRIAL_PLAN_KEY, "small");
   assert.deepEqual(lib.PLAN_KEYS, ["solo", "small", "growth"]);
@@ -31,7 +31,7 @@ test("lib: three plans, VAT-inclusive prices, real limits", () => {
     lib.PLANS.map((p) => p.price_sar_monthly),
     [59, 119, 189],
   );
-  assert.ok(lib.PLANS.every((p) => p.price_includes_vat && p.currency === "SAR"));
+  assert.ok(lib.PLANS.every((p) => p.price_is_final && p.currency === "SAR"));
   assert.deepEqual(lib.PLANS.map((p) => p.max_specialists), [1, 5, 10]);
   assert.deepEqual(lib.PLANS.map((p) => p.max_active_services), [15, 40, 10000]);
   assert.equal(growth.services_unlimited, true);
@@ -89,7 +89,8 @@ test("lib: platform WhatsApp comes from env only, honest degradation", () => {
     planKey: "small",
   });
   assert.ok(message.includes("فريق صغير") && message.includes("119"));
-  assert.ok(message.includes("شامل الضريبة"));
+  assert.ok(message.includes("السعر النهائي"));
+  assert.ok(!message.includes("شامل الضريبة"));
   // Owner-controlled salon name: control/bidi chars stripped, capped.
   const evil = lib.buildActivationWhatsAppMessage({
     salonName: "صالون\u202E\u0007 النخبة" + "x".repeat(200),

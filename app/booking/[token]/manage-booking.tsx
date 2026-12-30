@@ -10,6 +10,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./manage.module.css";
 import { buildDirections } from "@/lib/maps.mjs";
+import {
+  LEGAL_LINKS, SUPPORT_HOURS, SUPPORT_WHATSAPP_DISPLAY,
+  supportMessage, supportWhatsAppUrl,
+} from "@/lib/support.mjs";
 import { reminderState } from "@/lib/alert-tones.mjs";
 import ToneSettingsPanel, {
   playAlertTone, useToneSettings,
@@ -359,6 +363,19 @@ export default function ManageBooking({ token, initialLang }: {
         {appt && state && (
           <>
             <Ticket appt={appt} t={t} lang={lang} salonName={salonName} state={state} />
+            {appt.depositStatus === "awaiting" && (
+              <p className={styles.footerNote} role="note">
+                {lang === "en"
+                  ? `Deposit awaiting: transfer ${appt.depositAmountSar ?? ""} SAR directly to the salon${appt.depositDeadline ? ` before ${new Date(appt.depositDeadline).toLocaleString("en-GB", { timeZone: appt.timezone || "Asia/Riyadh" })}` : ""} and send them the notice. Your appointment confirms once the salon confirms receipt; if the deadline passes, the hold cancels automatically.`
+                  : `بانتظار العربون: حوّلي ${appt.depositAmountSar ?? ""} ر.س إلى الصالون نفسه مباشرة${appt.depositDeadline ? ` قبل ${new Date(appt.depositDeadline).toLocaleString("ar-SA-u-ca-gregory", { timeZone: appt.timezone || "Asia/Riyadh" })}` : ""} وأرسلي له الإشعار. يثبت موعدك عند تأكيد الصالون الاستلام، وإن انتهت المهلة يُلغى الحجز تلقائياً.`}
+                {appt.depositInstructions ? <>{" "}{appt.depositInstructions}</> : null}
+              </p>
+            )}
+            {appt.depositStatus === "confirmed" && (
+              <p className={styles.footerNote} role="note">
+                {lang === "en" ? "Deposit confirmed by the salon ✓" : "أكّد الصالون استلام العربون ✓"}
+              </p>
+            )}
 
             {panel === "cancelled" ? (
               <section className={styles.stateCard} role="status">
@@ -511,6 +528,20 @@ export default function ManageBooking({ token, initialLang }: {
             )}
 
             <p className={styles.footerNote}>{t.privacy}</p>
+            <p className={styles.footerNote}>
+              {LEGAL_LINKS.map((link) => (
+                <span key={link.href}>
+                  <a href={lang === "en" ? `${link.href}?lang=en` : link.href} target="_blank" rel="noreferrer">
+                    {lang === "en" ? link.en : link.ar}
+                  </a>{" · "}
+                </span>
+              ))}
+              <a href={supportWhatsAppUrl(supportMessage(lang))} target="_blank" rel="noreferrer">
+                {lang === "en" ? "Menuun support" : "دعم Menuun"}{" "}
+                <bdi dir="ltr">{SUPPORT_WHATSAPP_DISPLAY}</bdi>
+              </a>
+              {" — "}{lang === "en" ? SUPPORT_HOURS.en : SUPPORT_HOURS.ar}
+            </p>
           </>
         )}
       </div>

@@ -39,6 +39,7 @@ const copy = {
     archiveUnavailable: "أرشفة المنتهية غير مفعّلة بعد — تُفعَّل مع ترحيل الدفعة 3. لم يتغير شيء.",
     archiveError: "تعذرت الأرشفة. حاول مجدداً.",
     details: "التفاصيل", confirm: "تأكيد", unassigned: "غير مُسند",
+    depositAwaiting: "بانتظار العربون", depositConfirm: "تأكيد استلام العربون", depositReject: "رفض العربون وإلغاء الحجز",
     loading: "جارٍ تحميل المواعيد…", retry: "إعادة المحاولة",
     loadError: "تعذر تحميل المواعيد. تحقق من الاتصال ثم أعد المحاولة.",
     emptyDay: "لا مواعيد في هذا اليوم. يمكنك إنشاء موعد يدوي أو التنقل إلى يوم آخر.",
@@ -68,6 +69,7 @@ const copy = {
     archiveUnavailable: "Archiving finished appointments is not enabled yet — it activates with the batch-3 migration. Nothing changed.",
     archiveError: "Archiving failed. Please retry.",
     details: "Details", confirm: "Confirm", unassigned: "Unassigned",
+    depositAwaiting: "Awaiting deposit", depositConfirm: "Confirm deposit received", depositReject: "Reject deposit & cancel",
     loading: "Loading appointments…", retry: "Retry",
     loadError: "Could not load appointments. Check the connection and retry.",
     emptyDay: "No appointments this day. Create a manual appointment or move to another day.",
@@ -521,7 +523,29 @@ export default function AppointmentsWorkspace(props: {
           <button type="button" className="owner-small-primary" onClick={() => setSelected(a)}>
             {t.details}
           </button>
-          {a.status === "pending" && !isExpiredPending(a) && (
+          {a.status === "pending" && a.deposit_status === "awaiting" && !isExpiredPending(a) && (
+            <>
+              <span className="owner-badge status-pending">
+                {t.depositAwaiting}{a.deposit_amount_sar ? ` · ${money(Number(a.deposit_amount_sar), lang)}` : ""}
+                {a.deposit_deadline ? ` · ${timeLabel(a.deposit_deadline, lang, tz)}` : ""}
+              </span>
+              <button type="button" className="owner-small-primary"
+                onClick={async () => {
+                  try {
+                    await adapter.decideDeposit(a.id, true);
+                    handleChanged();
+                  } catch (e: any) { setError(e?.message || t.loadError); }
+                }}>{t.depositConfirm}</button>
+              <button type="button" className="owner-small-danger"
+                onClick={async () => {
+                  try {
+                    await adapter.decideDeposit(a.id, false);
+                    handleChanged();
+                  } catch (e: any) { setError(e?.message || t.loadError); }
+                }}>{t.depositReject}</button>
+            </>
+          )}
+          {a.status === "pending" && a.deposit_status !== "awaiting" && !isExpiredPending(a) && (
             <button type="button" className="owner-small-primary"
               onClick={async () => {
                 try {

@@ -143,7 +143,7 @@ export default function SubscriptionPanel({ db, salonId, salonName, lang, initia
           {PLANS.map((plan) => (
             <article key={plan.key} className={`${styles.plan} ${sub?.plan_key === plan.key ? styles.current : wantedPlan === plan.key ? styles.selected : ""}`}>
               <h3>{ar ? plan.nameAr : plan.nameEn}</h3>
-              <div className={styles.price}>{plan.priceSar}{" "}<small>{ar ? "ر.س / شهر شامل الضريبة" : "SAR / month incl. VAT"}</small></div>
+              <div className={styles.price}>{plan.priceSar}{" "}<small>{ar ? "ر.س / شهر، السعر النهائي" : "SAR / month, final price"}</small></div>
               <ul>
                 <li>{ar ? <>حتى{" "}{plan.maxSpecialists}{" "}{plan.maxSpecialists === 1 ? "مختص" : "مختصين"}</> : <>Up to{" "}{plan.maxSpecialists}{" "}specialist{plan.maxSpecialists === 1 ? "" : "s"}</>}</li>
                 <li>{plan.servicesUnlimited ? (ar ? "خدمات نشطة غير محدودة" : "Unlimited active services") : (ar ? <>حتى{" "}{plan.maxServices}{" "}خدمة نشطة</> : <>Up to{" "}{plan.maxServices}{" "}active services</>)}</li>

@@ -23,6 +23,8 @@ const copy = {
     specialist: "المختص/المختصة", unassigned: "غير مُسند", when: "الموعد", price: "السعر",
     duration: "المدة", minutes: "دقيقة", source: "المصدر", call: "اتصال", whatsapp: "واتساب",
     confirmAppointment: "تأكيد الموعد", completeAndCollect: "إكمال وتحصيل",
+    depositAwaiting: "بانتظار عربون العميلة — حوّلت إلى الصالون مباشرة؟ أكّد الاستلام ليثبت الموعد، أو ارفض ليُلغى ويتحرر الوقت. ينتهي الحجز تلقائياً عند انتهاء المهلة.",
+    depositConfirm: "تأكيد استلام العربون", depositReject: "رفض العربون وإلغاء الحجز",
     completeOnly: "إكمال دون تحصيل", complete: "إكمال الموعد", collect: "تحصيل المبلغ",
     cancelAppointment: "إلغاء الموعد", noShow: "لم تحضر", reschedule: "إعادة الجدولة",
     changeSpecialist: "تغيير المختص", internalNotes: "ملاحظات داخلية",
@@ -61,6 +63,8 @@ const copy = {
     specialist: "Specialist", unassigned: "Unassigned", when: "Appointment", price: "Price",
     duration: "Duration", minutes: "min", source: "Source", call: "Call", whatsapp: "WhatsApp",
     confirmAppointment: "Confirm appointment", completeAndCollect: "Complete & collect",
+    depositAwaiting: "Awaiting the client deposit — transferred directly to the salon? Confirm receipt to lock the appointment, or reject to cancel and free the slot. The hold auto-cancels at the deadline.",
+    depositConfirm: "Confirm deposit received", depositReject: "Reject deposit & cancel",
     completeOnly: "Complete without collecting", complete: "Complete appointment", collect: "Collect payment",
     cancelAppointment: "Cancel appointment", noShow: "No-show", reschedule: "Reschedule",
     changeSpecialist: "Change specialist", internalNotes: "Internal notes",
@@ -354,7 +358,24 @@ export function AppointmentDetailSheet(props: SheetCommon & {
 
       {panel === "main" && (
         <div className="appt-action-grid">
-          {appt.status === "pending" && actionable && (
+          {appt.status === "pending" && appt.deposit_status === "awaiting" && actionable && (
+            <>
+              <p className="appt-hint" role="note">{t.depositAwaiting}</p>
+              <button type="button" className="owner-primary" disabled={busy}
+                onClick={() => void run(async () => {
+                  await adapter.decideDeposit(appt.id, true);
+                  setAppt((a) => ({ ...a, status: "confirmed", deposit_status: "confirmed" }));
+                  return t.done;
+                })}>{t.depositConfirm}</button>
+              <button type="button" className="owner-small-danger" disabled={busy}
+                onClick={() => void run(async () => {
+                  await adapter.decideDeposit(appt.id, false);
+                  setAppt((a) => ({ ...a, status: "cancelled", deposit_status: "rejected" }));
+                  return t.done;
+                })}>{t.depositReject}</button>
+            </>
+          )}
+          {appt.status === "pending" && appt.deposit_status !== "awaiting" && actionable && (
             <button type="button" className="owner-primary" disabled={busy}
               onClick={() => void doTransition("confirmed")}>{t.confirmAppointment}</button>
           )}

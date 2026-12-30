@@ -47,11 +47,16 @@ import NewBookingAlerts from "./new-booking-alerts";
 import SpecialistSchedule from "./specialist-schedule";
 import ClientRecord from "./client-record";
 import { BookingPolicySettings, DueRemindersPanel } from "./reminders";
+import { DepositSettings } from "./deposit-settings";
 import ActivationWizard from "./activation-wizard";
 import SubscriptionPanel, { SubscriptionBanner } from "./subscription-panel";
 import { limitErrorKind, limitErrorMessage } from "./batch5-contract.mjs";
 import Batch8Studio from "./batch8/studio";
 import { studioErrorMessage } from "@/lib/studio-errors.mjs";
+import {
+  LEGAL_LINKS, SUPPORT_HOURS, SUPPORT_WHATSAPP_DISPLAY,
+  supportMessage, supportWhatsAppUrl,
+} from "@/lib/support.mjs";
 
 type Lang = "ar" | "en";
 type Tab = "overview" | "appointments" | "services" | "team" | "growth" | "settings";
@@ -1359,6 +1364,14 @@ export default function OwnerPage() {
                 )}
 
                 {!showSubscription && settingsSection === "policies" && canFrontDesk && (
+                  <>
+                  <DepositSettings
+                    key={salon.id + ":deposit"}
+                    db={db}
+                    salonId={salon.id}
+                    lang={lang}
+                    canEdit={canEdit}
+                  />
                   <BookingPolicySettings
                     key={salon.id + ":policies"}
                     db={db}
@@ -1368,6 +1381,7 @@ export default function OwnerPage() {
                     tz={tz}
                     canEdit={canEdit}
                   />
+                  </>
                 )}
 
                 {!showSubscription && settingsSection === "slug" && (
@@ -1393,7 +1407,23 @@ export default function OwnerPage() {
           </>
         )}
 
-        <footer className="owner-footer">MENUUN · {t.title}</footer>
+        <footer className="owner-footer">
+          MENUUN · {t.title}
+          {" · "}
+          <a href={supportWhatsAppUrl(supportMessage(lang))} target="_blank" rel="noopener noreferrer">
+            {lang === "en" ? "WhatsApp support" : "دعم واتساب"}{" "}
+            <bdi dir="ltr">{SUPPORT_WHATSAPP_DISPLAY}</bdi>
+          </a>
+          {" — "}{lang === "en" ? SUPPORT_HOURS.en : SUPPORT_HOURS.ar}
+          {LEGAL_LINKS.map((link) => (
+            <span key={link.href}>
+              {" · "}
+              <a href={lang === "en" ? `${link.href}?lang=en` : link.href} target="_blank" rel="noopener noreferrer">
+                {lang === "en" ? link.en : link.ar}
+              </a>
+            </span>
+          ))}
+        </footer>
       </section>
 
       {dialog && (

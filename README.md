@@ -5,8 +5,9 @@ first, with women's salons fully supported. Each salon gets a public page
 (services, team, gallery, hours, booking requests, QR share) and an owner
 studio to manage everything and publish/unpublish the page themselves.
 
-- Public origin: **https://salon.menuun.com** (decided 2026-12-30; not yet
-  attached in Vercel/DNS). **Launch order — do not reorder:** (1) apply the batch-1 migration, (2) attach `salon.menuun.com` in Vercel + DNS, (3) deploy the batch-1 code. Do not deploy the code before the domain is attached: canonical, Open Graph, sitemap and QR URLs all point at `salon.menuun.com`, so they are dead links until the domain is attached. Every public URL — canonical, Open Graph,
+- Public origin: **https://salon.menuun.com** (live since 2026-12-30,
+  batches 1–8 + Majlis premium template + readiness close deployed).
+  Every public URL — canonical, Open Graph,
   sitemap, robots, JSON-LD, salon links and QR codes — derives from one
   server variable, `MENUUN_PUBLIC_ORIGIN`, defaulting to
   `https://salon.menuun.com`. (`site.menuun.com` was an earlier name and is
@@ -45,8 +46,14 @@ studio to manage everything and publish/unpublish the page themselves.
 - Security headers (CSP, HSTS, frame denial, referrer/permissions
   policy), Arabic/English branded 404, sitemap including published
   salons, robots excluding private routes.
-- No pricing page and no electronic payments yet (deferred by decision;
-  no budget allocated).
+- Pricing page live (59/119/189 SAR/month final price, 14-day trial,
+  manual bank-transfer activation, simple receipt — not a ZATCA
+  e-invoice). No payment gateway yet (deferred until budget/revenue).
+- Legal pages /privacy /terms /refunds (AR/EN), published WhatsApp
+  support 0549598318 (Sun–Thu 9am–9pm Riyadh), optional guarded
+  manual deposit per salon, full backup export with tested restore
+  (`scripts/restore-salon-backup.mjs`), weekly ops routine in
+  `docs/ops/weekly-operations.md`.
 
 ## Local commands
 
@@ -67,9 +74,11 @@ by the project owner in the Supabase dashboard of project
 never against the restaurants project. Apply a migration **before**
 deploying the code that depends on it.
 
-Batch 1 (2026-12-30, `20261230090000_batch1_trust_fixes.sql`) is written
-and committed locally but **not yet applied to the live database and not
-deployed**; see `PROJECT_STATE.md`.
+All batches through the readiness close (2026-12-30) are applied to the
+live salon database and deployed at salon.menuun.com; see
+`PROJECT_STATE.md`. Do not deploy code that depends on a migration
+before that migration is applied and its marker objects verified —
+canonical/QR links are dead links if the domain or schema lags.
 
 ## Engineering boundaries
 

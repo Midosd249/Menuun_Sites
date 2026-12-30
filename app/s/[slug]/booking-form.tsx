@@ -22,6 +22,14 @@ type Props = {
   // exist; null (pre-migration) shows nothing rather than a guess.
   salonName?: string; currency?: string;
   cancelNoticeHours?: number | null; rescheduleNoticeHours?: number | null;
+  // Guarded manual deposit (readiness close): null/disabled = no
+  // deposit. When enabled, a public booking is held awaiting the
+  // salon's one-tap confirmation of a transfer made directly to the
+  // salon; the hold auto-cancels at the deadline.
+  deposit?: {
+    enabled: boolean; amountSar: number; holdHours: number;
+    instructions: string;
+  } | null;
 };
 
 type Confirmation = {
@@ -97,7 +105,7 @@ function localDateTime(value: string, timeZone: string, language: "ar" | "en") {
   }).format(new Date(value));
 }
 
-export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false, salonName = "", currency = "SAR", cancelNoticeHours = null, rescheduleNoticeHours = null }: Props) {
+export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false, salonName = "", currency = "SAR", cancelNoticeHours = null, rescheduleNoticeHours = null, deposit = null }: Props) {
   const english = language === "en";
   const num = (n: number) => fmtPublicNum(n, language);
   const today = useMemo(() => dateInZone(timezone || "Asia/Riyadh"), [timezone]);
@@ -297,6 +305,14 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
         <span>{num(confirmation.durationMinutes)} {english ? "min" : "دقيقة"}{confirmation.priceSar > 0 ? ` · ${money(confirmation.priceSar)}` : ""}</span>
         {(confirmation.bookingCode || appointmentId) && <small>{english ? "Booking code: " : "رقم الحجز: "}{confirmation.bookingCode || appointmentId.slice(0, 8).toUpperCase()}</small>}
       </div>}
+      {deposit?.enabled && (
+        <p className={styles.policyLine} role="note">
+          {english
+            ? `Next step — deposit: transfer ${money(deposit.amountSar)} directly to the salon within ${num(deposit.holdHours)} hours and send them the transfer notice on WhatsApp. Your slot is held until then; it is confirmed once the salon confirms receipt, and auto-cancels if the deadline passes.`
+            : `الخطوة التالية — العربون: حوّل ${money(deposit.amountSar)} إلى الصالون نفسه مباشرة خلال ${num(deposit.holdHours)} ساعة وأرسل له إشعار التحويل عبر واتساب. موعدك محجوز حتى ذلك الحين؛ يثبت عند تأكيد الصالون الاستلام، ويُلغى تلقائياً إن انتهت المهلة.`}
+          {deposit.instructions ? <>{" "}{deposit.instructions}</> : null}
+        </p>
+      )}
       {confirmManageUrl ? <div className={styles.manageLinkBox}>
         <h4>{english ? "Your private manage link" : "رابط إدارة موعدك الخاص"}</h4>
         <p>{english
@@ -375,6 +391,19 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
           ))}
         </div>
       )}
+      {deposit?.enabled && (
+        <p className={styles.policyLine} role="note">
+          {english
+            ? `This salon requires a deposit of ${money(deposit.amountSar)} to hold your slot. After submitting, transfer the deposit directly to the salon (not to Menuun) within ${num(deposit.holdHours)} hours and send them the notice; your appointment is confirmed once the salon confirms receipt. If the deadline passes without confirmation, the hold is cancelled automatically and the slot is released.`
+            : `هذا الصالون يطلب عربوناً بقيمة ${money(deposit.amountSar)} لحجز موعدك. بعد إرسال الطلب حوّل العربون إلى الصالون نفسه مباشرة (لا إلى منصة Menuun) خلال ${num(deposit.holdHours)} ساعة وأرسل له إشعار التحويل؛ يثبت موعدك عند تأكيد الصالون الاستلام، وإن انتهت المهلة دون تأكيد يُلغى الحجز تلقائياً ويتحرر الموعد.`}
+          {deposit.instructions ? <>{" "}{deposit.instructions}</> : null}
+        </p>
+      )}
+      <p className={styles.bookingDisclaimer}>
+        {english
+          ? <>By submitting, you agree that the salon receives your name and mobile number to manage this appointment, under the <a href="/privacy/?lang=en" target="_blank" rel="noopener noreferrer">privacy policy</a> and <a href="/terms/?lang=en" target="_blank" rel="noopener noreferrer">terms of use</a>. We do not sell your data.</>
+          : <>بإرسال الحجز توافق على وصول اسمك ورقم جوالك إلى الصالون لإدارة موعدك، وفق <a href="/privacy/" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="/terms/" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a>. لا نبيع بياناتك.</>}
+      </p>
       <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || !selectedSlot}>{submitting ? english ? "Sending request..." : "جارٍ إرسال الطلب..." : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
       {(cancelNoticeHours != null || rescheduleNoticeHours != null) && (
         <p className={styles.policyLine} role="note">

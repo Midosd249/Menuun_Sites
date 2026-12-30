@@ -11,6 +11,7 @@ export default function SignupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const ar = lang === "ar";
@@ -64,9 +65,21 @@ export default function SignupForm() {
         <label style={{ display: "grid", gap: 7, fontSize: 13 }}>{ar ? "كلمة المرور (8 أحرف على الأقل)" : "Password (at least 8 characters)"}
           <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #d7d8cf", borderRadius: 10, padding: 12 }} />
         </label>
+        <label style={{ display: "flex", gap: 9, alignItems: "flex-start", fontSize: 13, lineHeight: 1.8 }}>
+          <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} style={{ marginTop: 5, width: 18, height: 18, flexShrink: 0 }} />
+          <span>
+            {ar ? "أوافق على " : "I agree to the "}
+            <Link href={ar ? "/terms/" : "/terms/?lang=en"} target="_blank" style={{ color: "#485d3c" }}>{ar ? "شروط الاستخدام" : "Terms of use"}</Link>
+            {ar ? " و" : " and "}
+            <Link href={ar ? "/privacy/" : "/privacy/?lang=en"} target="_blank" style={{ color: "#485d3c" }}>{ar ? "سياسة الخصوصية" : "Privacy policy"}</Link>
+            {ar ? " و" : " and "}
+            <Link href={ar ? "/refunds/" : "/refunds/?lang=en"} target="_blank" style={{ color: "#485d3c" }}>{ar ? "سياسة الاسترداد والإلغاء" : "Refund & cancellation policy"}</Link>
+            {ar ? "." : "."}
+          </span>
+        </label>
         {error && <p role="alert" style={{ color: "#a82f25", fontSize: 13 }}>{error}</p>}
         {notice && <p role="status" style={{ color: "#355c38", fontSize: 13, lineHeight: 1.8 }}>{notice}</p>}
-        <button type="submit" disabled={busy} style={{ border: 0, borderRadius: 10, padding: 13, background: "#d3f36b", fontWeight: 700, cursor: busy ? "wait" : "pointer" }}>{busy ? (ar ? "جارٍ إنشاء الحساب…" : "Creating account…") : (ar ? "إنشاء الحساب" : "Create account")}</button>
+        <button type="submit" disabled={busy || !consent} style={{ border: 0, borderRadius: 10, padding: 13, background: "#d3f36b", fontWeight: 700, cursor: busy ? "wait" : "pointer" }}>{busy ? (ar ? "جارٍ إنشاء الحساب…" : "Creating account…") : (ar ? "إنشاء الحساب" : "Create account")}</button>
       </form>
       <p style={{ marginTop: 18, fontSize: 13 }}>{ar ? "لديك حساب؟ " : "Already have an account? "}<Link href="/login" style={{ color: "#485d3c", display: "inline-flex", alignItems: "center", minHeight: 44, padding: "6px 4px" }}>{ar ? "تسجيل الدخول" : "Sign in"}</Link></p>
     </section>

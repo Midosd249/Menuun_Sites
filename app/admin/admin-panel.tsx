@@ -400,7 +400,7 @@ export default function AdminPanel() {
                   setForm((f) => ({ ...f, months, amountSar: plan ? plan.priceSar * months : f.amountSar }));
                 }} />
               </label>
-              <label className={styles.field}>{ar ? "المبلغ المستلم (ر.س شامل الضريبة)" : "Amount received (SAR incl. VAT)"}
+              <label className={styles.field}>{ar ? "المبلغ المستلم (ر.س، السعر النهائي)" : "Amount received (SAR, final price)"}
                 <input type="number" min={0} step="0.01" value={form.amountSar} onChange={(e) => { newIntent(); setForm((f) => ({ ...f, amountSar: Number(e.target.value) })); }} />
                 <span className={styles.muted}>{ar ? `المتوقع من الخادم: ${expectedSar} ر.س (${form.months} × سعر الخطة). الأقل يتطلب سبب إعفاء/خصم.` : `Server-expected: ${expectedSar} SAR (${form.months} × plan price). Less requires a comp/discount reason.`}</span>
               </label>
@@ -499,7 +499,7 @@ export default function AdminPanel() {
             <tr><td>{ar ? "الصالون" : "Salon"}</td><td>{invoice.salonName} <span dir="ltr">(/s/{invoice.slug})</span></td></tr>
             <tr><td>{ar ? "الخطة" : "Plan"}</td><td>{ar ? planByKey(invoice.planKey)?.nameAr : planByKey(invoice.planKey)?.nameEn}</td></tr>
             <tr><td>{ar ? "المدة" : "Duration"}</td><td>{invoice.months}{" "}{ar ? (invoice.months === 1 ? "شهر" : "أشهر") : (invoice.months === 1 ? "month" : "months")}</td></tr>
-            <tr><td>{ar ? "المبلغ (شامل الضريبة)" : "Amount (incl. VAT)"}</td><td>{invoice.amountSar}{" "}{ar ? "ر.س" : "SAR"}</td></tr>
+            <tr><td>{ar ? "المبلغ (السعر النهائي، بلا إضافات)" : "Amount (final price, nothing added)"}</td><td>{invoice.amountSar}{" "}{ar ? "ر.س" : "SAR"}</td></tr>
             <tr><td>{ar ? "مرجع التحويل" : "Transfer reference"}</td><td dir="ltr">{invoice.transferRef || (ar ? "— (تفعيل مجاني/إعفاء)" : "— (free/comp activation)")}</td></tr>
             {invoice.periodStart && <tr><td>{ar ? "بداية الفترة المدفوعة" : "Paid period starts"}</td><td>{fmtDate(invoice.periodStart)}</td></tr>}
             <tr><td>{ar ? "ينتهي الاشتراك في" : "Subscription ends"}</td><td>{fmtDate(invoice.periodEnd)}</td></tr>

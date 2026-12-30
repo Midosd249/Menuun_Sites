@@ -16,6 +16,10 @@ import {
   buildActivationWhatsAppMessage, buildPlatformWhatsAppUrl,
 } from "@/lib/plans.mjs";
 import {
+  LEGAL_LINKS, SUPPORT_HOURS, SUPPORT_WHATSAPP_DISPLAY,
+  supportMessage, supportWhatsAppUrl,
+} from "@/lib/support.mjs";
+import {
   ArrowUpLeft, BadgeCheck, BellRing, CalendarDays, Check, ChevronDown,
   CirclePlay, Globe2, Link2, Menu, MessageCircle, QrCode, Scissors,
   BarChart3, ShieldCheck, Sparkles, Star, Users, Wallet, X,
@@ -47,7 +51,7 @@ const copy = {
     demoCta: "شاهد مثالاً حياً",
     trust: [
       `تجربة ${TRIAL_DAYS} يوماً بلا بطاقة ائتمانية`,
-      "أسعار معلنة شاملة الضريبة",
+      "أسعار معلنة نهائية، بلا إضافات",
       "عربي RTL وإنجليزي LTR",
     ],
     stageLabel: "مثال توضيحي ببيانات نموذجية",
@@ -120,7 +124,7 @@ const copy = {
     pricingKicker: "أسعار معلنة، بلا مفاجآت",
     pricingTitle: "خطة واحدة واضحة حسب حجم فريقك",
     pricingLead:
-      "كل الخطط تشمل المميزات الأساسية كاملة، والفرق بينها حدود المختصين والخدمات والصالونات — وباقة «نمو» وحدها تضيف قالب «المجلس» البريميوم. الأسعار شهرية وشاملة الضريبة.",
+      "كل الخطط تشمل المميزات الأساسية كاملة، والفرق بينها حدود المختصين والخدمات والصالونات — وباقة «نمو» وحدها تضيف قالب «المجلس» البريميوم. الأسعار شهرية ونهائية: المبلغ المعلن هو ما تحوّله، بلا أي إضافة فوقه.",
     trialBanner: `تجربة مجانية لمدة ${TRIAL_DAYS} يوماً على أي خطة — بلا بطاقة ائتمانية، وبلا التزام.`,
     planFor: {
       solo: "للحلاق أو المختصة التي تعمل وحدها وتريد صفحة حجز احترافية.",
@@ -129,7 +133,7 @@ const copy = {
     } as Record<string, string>,
     featuredTag: "الأنسب للفرق الصغيرة",
     perMonth: "ر.س / شهر",
-    vatIncluded: "شامل الضريبة",
+    vatIncluded: "السعر النهائي",
     specialistLine: (limit: number) =>
       limit === 1 ? "مختص واحد" : `حتى ${limit} مختصين`,
     servicesLine: (limit: number, unlimited: boolean) =>
@@ -152,7 +156,7 @@ const copy = {
     faqTitle: "أسئلة يطرحها أصحاب الصالونات",
     faqs: [
       ["هل التجربة المجانية تحتاج بطاقة ائتمانية؟", `لا. تبدأ تجربتك لمدة ${TRIAL_DAYS} يوماً بلا بطاقة وبلا أي التزام، وتجرّب فيها المنصة كاملة: الصفحة والحجز والتقويم وسجل العملاء.`],
-      ["كيف أدفع بعد انتهاء التجربة؟", "بتحويل بنكي لقيمة خطتك الشهرية شاملة الضريبة، ثم ترسل إشعار التحويل عبر واتساب فنفعّل اشتراكك فور تأكيده. لا تعرض المنصة حاليًا بوابة دفع إلكتروني."],
+      ["كيف أدفع بعد انتهاء التجربة؟", "بتحويل بنكي لقيمة خطتك الشهرية المعلنة (وهي المبلغ النهائي، بلا إضافات)، ثم ترسل إشعار التحويل عبر واتساب فنفعّل اشتراكك فور تأكيده. لا تعرض المنصة حاليًا بوابة دفع إلكتروني."],
       ["هل Menuun للصالونات الرجالية فقط؟", "بدأنا بصالونات الحلاقة الرجالية أولاً — قالب Forge Men مصمم لها — والمنصة تعمل بالكامل للصالونات النسائية أيضاً، وقالب Oasis صُمم بأجواء تناسبها."],
       ["ما الإعداد المُدار وكم يستغرق؟", "خدمة اختيارية نبني فيها صفحتك ونضبط خدماتك وفريقك وقالبك نيابة عنك، وتكون جاهزة خلال 48 ساعة من اكتمال بياناتك لدينا. اطلب عرضاً وسنتفق على السعر قبل البدء."],
       ["هل تذكيرات واتساب تلقائية؟", "لا، وبصدق: التذكير رسالة جاهزة الصياغة تظهر لك عند استحقاقها، وتضغط مرة واحدة لتُفتح في واتساب وترسلها أنت من رقم صالونك. هكذا تبقى علاقتك بعميلك شخصية ومباشرة."],
@@ -199,7 +203,7 @@ const copy = {
     demoCta: "See a live example",
     trust: [
       `${TRIAL_DAYS}-day trial, no card required`,
-      "Published prices, VAT included",
+      "Published final prices, nothing added",
       "Arabic RTL and English LTR",
     ],
     stageLabel: "Example preview with sample content",
@@ -272,7 +276,7 @@ const copy = {
     pricingKicker: "Published pricing, no surprises",
     pricingTitle: "One clear plan, sized to your team",
     pricingLead:
-      "Every plan includes the full core feature set; plans differ in specialist, service and salon limits — and Growth alone adds The Majlis Edit premium template. Prices are monthly and include VAT.",
+      "Every plan includes the full core feature set; plans differ in specialist, service and salon limits — and Growth alone adds The Majlis Edit premium template. Prices are monthly and final: the published amount is what you transfer, with nothing added on top.",
     trialBanner: `A ${TRIAL_DAYS}-day free trial on any plan — no card required, no commitment.`,
     planFor: {
       solo: "For the barber or specialist working alone who wants a professional booking page.",
@@ -281,7 +285,7 @@ const copy = {
     } as Record<string, string>,
     featuredTag: "Best fit for small teams",
     perMonth: "SAR / month",
-    vatIncluded: "VAT included",
+    vatIncluded: "final price",
     specialistLine: (limit: number) =>
       limit === 1 ? "1 specialist" : `Up to ${limit} specialists`,
     servicesLine: (limit: number, unlimited: boolean) =>
@@ -304,7 +308,7 @@ const copy = {
     faqTitle: "Questions salon owners ask",
     faqs: [
       ["Does the free trial need a card?", `No. Your ${TRIAL_DAYS}-day trial starts with no card and no commitment, and you can try the full platform: page, booking, calendar and client record.`],
-      ["How do I pay after the trial?", "By bank transfer for your monthly plan, VAT included; send the transfer notice on WhatsApp and we activate your subscription once confirmed. There is no online payment gateway at present."],
+      ["How do I pay after the trial?", "By bank transfer for your published monthly plan price (the final amount, nothing added); send the transfer notice on WhatsApp and we activate your subscription once confirmed. There is no online payment gateway at present."],
       ["Is Menuun only for barbershops?", "We started with barbershops first — the Forge Men template is designed for them — and the platform works fully for women's salons too, with the Oasis template designed for that atmosphere."],
       ["What is managed setup, and how long does it take?", "An optional service where we build your page and configure your services, team and template for you, ready within 48 hours of receiving your complete data. Request a quote and we agree the price before starting."],
       ["Are WhatsApp reminders automatic?", "No — honestly: a reminder is a ready-written message that appears when due; you tap once to open it in WhatsApp and send it yourself from your salon's number. Your client relationship stays personal and direct."],
@@ -471,7 +475,7 @@ function AppContent() {
         : "Menuun — Booking page and appointment calendar for barbershops and salons";
     const description = isArabic
       ? `صفحة صالون بهويتك وحجز مباشر وتقويم مواعيد وجدولة مختصين وسجل عملاء محمي. تجربة مجانية ${TRIAL_DAYS} يوماً بلا بطاقة، وأسعار معلنة شاملة الضريبة.`
-      : `A branded salon page with direct booking, an appointment calendar, specialist scheduling and a protected client record. ${TRIAL_DAYS}-day free trial, no card, published VAT-included pricing.`;
+      : `A branded salon page with direct booking, an appointment calendar, specialist scheduling and a protected client record. ${TRIAL_DAYS}-day free trial, no card, published final pricing.`;
     document.querySelector('meta[name="description"]')?.setAttribute("content", description);
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
     document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
@@ -849,10 +853,22 @@ function AppContent() {
           <div>
             <Logo lang={lang} />
             <p>{t.footerText}</p>
+            <p>
+              {isArabic ? "الدعم عبر واتساب: " : "WhatsApp support: "}
+              <a href={supportWhatsAppUrl(supportMessage(lang))} target="_blank" rel="noopener noreferrer">
+                <bdi dir="ltr">{SUPPORT_WHATSAPP_DISPLAY}</bdi>
+              </a>
+              {" — "}{isArabic ? SUPPORT_HOURS.ar : SUPPORT_HOURS.en}
+            </p>
           </div>
           <nav className={styles.footerNav} aria-label={isArabic ? "روابط الصفحة" : "Page links"}>
             {t.footerNav.map(([label, href]) => (
               <a key={href + label} href={href}>{label}</a>
+            ))}
+            {LEGAL_LINKS.map((link) => (
+              <a key={link.href} href={isArabic ? link.href : `${link.href}?lang=en`}>
+                {isArabic ? link.ar : link.en}
+              </a>
             ))}
           </nav>
           <small className={styles.copyright}>© {new Date().getFullYear()} Menuun</small>

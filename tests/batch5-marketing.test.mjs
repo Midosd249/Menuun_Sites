@@ -22,7 +22,7 @@ const css = readFileSync(
   "utf8",
 );
 
-test("plans contract: published VAT-inclusive prices and specialist limits", () => {
+test("plans contract: published final prices and specialist limits", () => {
   assert.equal(TRIAL_DAYS, 14);
   assert.deepEqual(
     PLANS.map((plan) => [plan.key, plan.price_sar_monthly, plan.max_specialists]),
@@ -32,7 +32,7 @@ test("plans contract: published VAT-inclusive prices and specialist limits", () 
       ["growth", 189, 10],
     ],
   );
-  for (const plan of PLANS) assert.equal(plan.price_includes_vat, true);
+  for (const plan of PLANS) assert.equal(plan.price_is_final, true);
   assert.equal(MANAGED_SETUP.label_ar, "اطلب عرضاً");
   assert.equal(MANAGED_SETUP.price_sar, null);
 });
@@ -48,9 +48,12 @@ test("marketing page imports pricing from lib/plans and duplicates no numbers", 
   // No price or trial-length literal may be hard-coded in the page.
   assert.doesNotMatch(page, /\b(59|119|189)\b/);
   assert.doesNotMatch(page, /\b14\b/);
-  // VAT-inclusive wording in both languages.
-  assert.match(page, /شامل الضريبة/);
-  assert.match(page, /VAT included/);
+  // Final-price wording in both languages; no VAT claim anywhere
+  // (readiness close: receipt is not a ZATCA e-invoice).
+  assert.match(page, /السعر النهائي/);
+  assert.match(page, /final price/i);
+  assert.doesNotMatch(page, /شامل الضريبة/);
+  assert.doesNotMatch(page, /VAT included/);
   // Trial without a card, in both languages.
   assert.match(page, /بلا بطاقة/);
   assert.match(page, /no card/i);
