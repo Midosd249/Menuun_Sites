@@ -8,8 +8,8 @@ const BUCKET = "salon-public-media";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_IMAGES = "image/jpeg,image/png,image/webp,image/avif";
 type MediaAsset = { id: string; kind: string; storage_path: string; public_url: string | null; alt_ar: string | null; alt_en: string | null; sort_order: number };
-type ServiceAsset = { id: string; name_ar: string; image_url: string | null; price_sar: number; duration_minutes: number };
-type BarberAsset = { id: string; display_name: string; image_url: string | null; bio_ar: string | null };
+type ServiceAsset = { id: string; name_ar: string; image_url?: string | null; price_sar: number; duration_minutes: number; is_active?: boolean };
+type BarberAsset = { id: string; display_name: string; image_url?: string | null; bio_ar: string | null; is_active?: boolean };
 type SocialLinks = { instagram_url: string; tiktok_url: string; snapchat_url: string; facebook_url: string; google_maps_url: string; website_url: string; x_url: string; youtube_url: string };
 const EMPTY_LINKS: SocialLinks = { instagram_url: "", tiktok_url: "", snapchat_url: "", facebook_url: "", google_maps_url: "", website_url: "", x_url: "", youtube_url: "" };
 
@@ -34,14 +34,21 @@ function pathFromPublicUrl(url: string | null) {
   return index >= 0 ? decodeURIComponent(url.slice(index + marker.length).split("?")[0]) : null;
 }
 
-export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar", canEdit = true }: { salonId: string; initialLogoUrl: string | null; lang?: "ar" | "en"; canEdit?: boolean }) {
+export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar", canEdit = true, initialServices = [], initialBarbers = [] }: {
+  salonId: string; initialLogoUrl: string | null; lang?: "ar" | "en"; canEdit?: boolean;
+  // Services/team already loaded by the studio shell are the single source
+  // of truth: seed from them so this section never claims "add services
+  // first" while the services tab shows six. The editor's own refresh
+  // below only enriches image_url; a failed refresh keeps the seed.
+  initialServices?: ServiceAsset[]; initialBarbers?: BarberAsset[];
+}) {
   const [db] = useState(() => createSupabaseBrowserClient());
   const [logoUrl, setLogoUrl] = useState(initialLogoUrl);
   const [media, setMedia] = useState<MediaAsset[]>([]);
   const [heroMedia, setHeroMedia] = useState<MediaAsset | null>(null);
   const [locationMedia, setLocationMedia] = useState<MediaAsset | null>(null);
-  const [services, setServices] = useState<ServiceAsset[]>([]);
-  const [barbers, setBarbers] = useState<BarberAsset[]>([]);
+  const [services, setServices] = useState<ServiceAsset[]>(initialServices);
+  const [barbers, setBarbers] = useState<BarberAsset[]>(initialBarbers);
   const [links, setLinks] = useState<SocialLinks>(EMPTY_LINKS);
   const [socialLinksAvailable, setSocialLinksAvailable] = useState(true);
   // x_url/youtube_url arrive with the batch-2 migration; before it the
@@ -49,6 +56,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
   const [extendedLinksAvailable, setExtendedLinksAvailable] = useState(true);
   const [serviceImagesAvailable, setServiceImagesAvailable] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   // Explicit consent before any photo is uploaded for public display.
   const [mediaConsent, setMediaConsent] = useState(false);
   const [signedUrls, setSignedUrls] = useState<Map<string, string>>(new Map());
@@ -71,26 +79,35 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
   const [notice, setNotice] = useState("");
 
   async function load() {
+    // Fault-isolated: each query settles on its own. One failing query
+    // (media, social, ...) must never empty the services/team lists, and
+    // inactive services/profiles stay visible here so their photos can
+    // still be managed. Errors surface as a notice, not as fake emptiness.
     const [mediaResult, serviceResult, barberResult, socialResult] = await Promise.all([
       db.from("media_assets").select("id,kind,storage_path,public_url,alt_ar,alt_en,sort_order").eq("salon_id", salonId).in("kind", ["gallery", "hero_poster", "location_image"]).order("sort_order"),
-      db.from("services").select("id,name_ar,image_url,price_sar,duration_minutes").eq("salon_id", salonId).eq("is_active", true).order("sort_order"),
-      db.from("barbers").select("id,display_name,image_url,bio_ar").eq("salon_id", salonId).eq("is_active", true).order("sort_order"),
+      db.from("services").select("id,name_ar,image_url,price_sar,duration_minutes,is_active").eq("salon_id", salonId).order("sort_order"),
+      db.from("barbers").select("id,display_name,image_url,bio_ar,is_active").eq("salon_id", salonId).order("sort_order"),
       db.from("salons").select("id,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url,x_url,youtube_url").eq("id", salonId).maybeSingle()
     ]);
-    if (mediaResult.error) throw mediaResult.error;
-    if (barberResult.error) throw barberResult.error;
-    const mediaRows = (mediaResult.data || []) as MediaAsset[];
-    setMedia(mediaRows.filter(item => item.kind === "gallery"));
-    setHeroMedia(mediaRows.find(item => item.kind === "hero_poster") || null);
-    setLocationMedia(mediaRows.find(item => item.kind === "location_image") || null);
-    setBarbers((barberResult.data || []) as BarberAsset[]);
+    const failures: string[] = [];
+    if (mediaResult.error) failures.push(mediaResult.error.message || "media");
+    else {
+      const mediaRows = (mediaResult.data || []) as MediaAsset[];
+      setMedia(mediaRows.filter(item => item.kind === "gallery"));
+      setHeroMedia(mediaRows.find(item => item.kind === "hero_poster") || null);
+      setLocationMedia(mediaRows.find(item => item.kind === "location_image") || null);
+    }
+    if (barberResult.error) failures.push(barberResult.error.message || "barbers");
+    else setBarbers((barberResult.data || []) as BarberAsset[]);
     if (serviceResult.error && /image_url/.test(serviceResult.error.message || "")) {
       setServiceImagesAvailable(false);
-      const legacy = await db.from("services").select("id,name_ar,price_sar,duration_minutes").eq("salon_id", salonId).eq("is_active", true).order("sort_order");
-      if (legacy.error) throw legacy.error;
+      const legacy = await db.from("services").select("id,name_ar,price_sar,duration_minutes,is_active").eq("salon_id", salonId).order("sort_order");
+      if (legacy.error) failures.push(legacy.error.message || "services");
+      else
       setServices((legacy.data || []).map((row: any) => ({ ...row, image_url: null })) as ServiceAsset[]);
+    } else if (serviceResult.error) {
+      failures.push(serviceResult.error.message || "services");
     } else {
-      if (serviceResult.error) throw serviceResult.error;
       setServiceImagesAvailable(true);
       setServices((serviceResult.data || []) as ServiceAsset[]);
     }
@@ -101,8 +118,9 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
         setSocialLinksAvailable(false);
         setExtendedLinksAvailable(false);
         setLinks(EMPTY_LINKS);
+      } else if (legacy.error) {
+        failures.push(legacy.error.message || "social");
       } else {
-        if (legacy.error) throw legacy.error;
         setSocialLinksAvailable(true);
         setExtendedLinksAvailable(false);
         const row = legacy.data as Partial<SocialLinks> | null;
@@ -112,13 +130,16 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
       setSocialLinksAvailable(false);
       setExtendedLinksAvailable(false);
       setLinks(EMPTY_LINKS);
+    } else if (socialResult.error) {
+      failures.push(socialResult.error.message || "social");
     } else {
-      if (socialResult.error) throw socialResult.error;
       setSocialLinksAvailable(true);
       setExtendedLinksAvailable(true);
       const row = socialResult.data as Partial<SocialLinks> | null;
       setLinks({ instagram_url: row?.instagram_url || "", tiktok_url: row?.tiktok_url || "", snapchat_url: row?.snapchat_url || "", facebook_url: row?.facebook_url || "", google_maps_url: row?.google_maps_url || "", website_url: row?.website_url || "", x_url: row?.x_url || "", youtube_url: row?.youtube_url || "" });
     }
+    setLoaded(true);
+    if (failures.length) setNotice((lang === "ar" ? "تعذر تحميل بعض بيانات الصور: " : "Some photo data failed to load: ") + failures.join(" · "));
   }
 
   useEffect(() => { setLogoUrl(initialLogoUrl); let live = true; load().catch(e => live && setNotice(e?.message || "تعذر تحميل الصور.")); return () => { live = false; }; }, [salonId, initialLogoUrl]);
@@ -164,7 +185,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
       const { data, error } = await db.from(table).update({ image_url: null }).eq("id", item.id).eq("salon_id", salonId).select("id").maybeSingle();
       if (error) throw error;
       if (!data) throw new Error("لا توجد صلاحية لتعديل هذا العنصر.");
-      const oldPath = pathFromPublicUrl(item.image_url);
+      const oldPath = pathFromPublicUrl(item.image_url ?? null);
       if (oldPath) await db.storage.from(BUCKET).remove([oldPath]);
       await load();
       setNotice("تمت إزالة الصورة وسيظهر بديل مناسب في الصفحة.");
@@ -260,7 +281,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     if (!file) return;
     if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
-    try { await uploadTargetImage(file, "services", service.id, service.image_url); await load(); setNotice("تم تحديث صورة الخدمة: " + service.name_ar); }
+    try { await uploadTargetImage(file, "services", service.id, service.image_url ?? null); await load(); setNotice("تم تحديث صورة الخدمة: " + service.name_ar); }
     catch (e: any) { setNotice(e?.message || "تعذر رفع صورة الخدمة."); }
     finally { setBusy(false); }
   }
@@ -270,7 +291,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     if (!file) return;
     if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
-    try { await uploadTargetImage(file, "barbers", barber.id, barber.image_url); await load(); setNotice("تم تحديث صورة الحلاق: " + barber.display_name); }
+    try { await uploadTargetImage(file, "barbers", barber.id, barber.image_url ?? null); await load(); setNotice("تم تحديث صورة الحلاق: " + barber.display_name); }
     catch (e: any) { setNotice(e?.message || "تعذر رفع صورة الحلاق."); }
     finally { setBusy(false); }
   }
@@ -352,14 +373,16 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الخدمات</h3>
       {!serviceImagesAvailable && <p role="status" className="owner-notice">تحديث قاعدة البيانات مطلوب لحفظ صور الخدمات. الصور الاسترشادية ستبقى ظاهرة إلى حين تطبيق التحديث.</p>}
-      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={displayUrl(service.image_url) || undefined} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!serviceImagesAvailable||!canEdit} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
-      {services.length===0 && <p className="empty">أضف الخدمات أولًا، ثم ارفع صورة لكل خدمة.</p>}
+      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={displayUrl(service.image_url) || undefined} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س{service.is_active === false ? " · غير نشطة" : ""}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!serviceImagesAvailable||!canEdit} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      {!loaded && services.length===0 && <p className="empty" role="status">جارٍ تحميل الخدمات…</p>}
+      {loaded && services.length===0 && <p className="empty">أضف الخدمات أولًا، ثم ارفع صورة لكل خدمة.</p>}
     </div>
 
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الحلاقين وفريق العمل</h3>
-      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={displayUrl(barber.image_url) || undefined} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
-      {barbers.length===0 && <p className="empty">أضف أعضاء الفريق من تبويب «فريق العمل» ثم ارفع صورهم من هنا.</p>}
+      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={displayUrl(barber.image_url) || undefined} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}{barber.is_active === false ? " · غير نشط" : ""}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      {!loaded && barbers.length===0 && <p className="empty" role="status">جارٍ تحميل فريق العمل…</p>}
+      {loaded && barbers.length===0 && <p className="empty">أضف أعضاء الفريق من تبويب «فريق العمل» ثم ارفع صورهم من هنا.</p>}
     </div>
 
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginTop:28,marginBottom:12,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:15}}>معرض الصور ({media.length})</h3><label className="owner-primary menuun-upload-button"><ImagePlus size={15}/>إضافة صور<input type="file" multiple accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={uploadGallery}/></label></div>
