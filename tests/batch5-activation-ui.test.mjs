@@ -97,7 +97,8 @@ test("wizard keeps the existing creation RPC and honest trial copy", () => {
   assert.match(wizard, /for \(let step = 0; step <= 4/); // full revalidation
   assert.match(wizard, /getSubscription|RPC\.getSubscription/);
   assert.match(wizard, /ستظهر حالتها الدقيقة في قسم الاشتراك فور تفعيلها/); // honest when RPC absent
-  for (const tpl of ["rose", "oasis", "atelier"]) assert.match(wizard, new RegExp(`id: "${tpl}"`));
+  for (const tpl of ["rose", "oasis", "atelier", "majlis"]) assert.match(wizard, new RegExp(`id: "${tpl}"`));
+  assert.match(wizard, /locked: true/); // Majlis premium shown locked in wizard
   assert.match(ownerPage, /<ActivationWizard/);
 });
 

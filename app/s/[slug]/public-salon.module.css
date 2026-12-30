@@ -928,6 +928,9 @@
 .alternativeButton:hover{background:var(--tpl-accent);color:var(--tpl-accent-ink)}
 .templateOasis .alternativeButton:hover{background:#405C46;color:#FFFCF5}
 .atelierPhone{min-height:44px}
+/* Slot-heading date is now a localized Gregorian date (was raw ISO),
+   so it inherits the page direction instead of forcing LTR. */
+.slotHeading span{direction:inherit}
 .templateOasis .atelierPhone{color:#405C46}
 /* Final review fix: Forge location panel is dark, but its address text and
    secondary buttons kept the light-panel colours (near-invisible). The
@@ -947,4 +950,266 @@
   .templateRose .brand,.templateAtelier .brand{flex-direction:column;align-items:flex-start;gap:8px}
   .templateRose .brand>span,.templateAtelier .brand>span{max-width:100%}
   .templateRose .brandLogo,.templateAtelier .brandLogo{max-width:100%}
+}
+
+/* ==========================================================================
+   PREMIUM TEMPLATE 4 — «المجلس» The Majlis Edit (2026-12-30)
+   Quiet Saudi hospitality, editorial structure: stone ivory, warm
+   charcoal, deep palm green, matte copper in a small dose. Appended as a
+   self-contained layer; every rule is scoped to .templateMajlis (or the
+   majlis-only ritual/sticky classes) so the three live templates are
+   untouched. Existing fonts only (Noto Naskh / Fraunces headings, IBM
+   Plex Sans Arabic / Manrope UI). No new assets.
+   ========================================================================== */
+.templateMajlis{
+  --tpl-bg:#F3EEE6;--tpl-surface:#FBF8F1;--tpl-surface-2:#EAE2D2;
+  --tpl-ink:#1C1A17;--tpl-muted:#57534A;--tpl-accent:#24382E;
+  --tpl-accent-ink:#F3EEE6;--tpl-line:#D8CDB8;
+  --tpl-info-bg:#24382E;--tpl-info-ink:#F3EEE6;--tpl-info-muted:#D9D2BF;
+  --tpl-radius:2px;--tpl-radius-sm:2px;
+  --tpl-heading:var(--font-serif-ar),var(--font-serif-en),serif;
+  --majlis-copper:#7C4F28;--majlis-copper-on-dark:#C89B6A;
+  --salon-ink:#F3EEE6;--salon-accent:#24382E;
+  background:
+    radial-gradient(1100px 520px at 85% -120px,rgba(169,124,80,.14),transparent 60%),
+    var(--tpl-bg);
+  color:var(--tpl-ink);
+}
+.templateMajlis :focus-visible{outline-color:var(--majlis-copper)}
+/* Topline becomes a deep-palm hospitality strip; header stays ivory. */
+.templateMajlis .topline{background:#24382E;color:#E8DFC9;border-bottom:1px solid #24382E;
+  font-size:.8125rem;letter-spacing:0}
+.templateMajlis[dir="ltr"] .topline{letter-spacing:.06em}
+.templateMajlis .header{background:rgba(243,238,230,.92);border-bottom:1px solid var(--tpl-line);
+  box-shadow:0 1px 0 rgba(124,79,40,.18)}
+.templateMajlis .brand{min-height:44px}
+.templateMajlis .brandMark{border:1px solid var(--majlis-copper);color:var(--majlis-copper);
+  border-radius:50%;background:transparent}
+.templateMajlis .brand strong{font-weight:600}
+.templateMajlis .brand small{color:var(--majlis-copper)}
+/* No nowrap: with a long salon name the nowrap nav slid UNDER the
+   language button at 1440 (independent visual review 2026-12-30);
+   wrapping like the other templates keeps every link readable. */
+.templateMajlis .header nav a{color:var(--tpl-muted);text-align:center;line-height:1.5}
+.templateMajlis .header nav a:hover{color:var(--majlis-copper)}
+.templateMajlis .shareButton,.templateMajlis .secondaryButton,.templateMajlis .languageToggle{
+  border-color:#B9A888;color:var(--tpl-ink);background:transparent;border-radius:2px}
+.templateMajlis .shareButton:hover,.templateMajlis .secondaryButton:hover,
+.templateMajlis .languageToggle:hover{border-color:var(--majlis-copper);color:var(--majlis-copper)}
+/* Editorial hero: oversized serif, hairline rules, offset frame image. */
+.templateMajlis .hero{grid-template-columns:minmax(0,1.12fr) minmax(300px,.88fr);
+  align-items:center;padding-block:clamp(64px,9vw,132px) clamp(56px,7vw,104px)}
+.templateMajlis .heroCopy{max-width:680px;border-top:2px solid var(--tpl-ink);padding-top:28px;
+  animation:majlisRise .7s cubic-bezier(.22,.61,.21,1) both}
+.templateMajlis .eyebrow{color:var(--majlis-copper)}
+.templateMajlis .hero h1{font-weight:600;font-size:clamp(2.75rem,6.4vw,4.75rem);line-height:1.32}
+.templateMajlis[dir="ltr"] .hero h1{line-height:1.12;letter-spacing:-.01em}
+.templateMajlis .description{font-size:1.125rem;line-height:2;max-width:560px}
+.templateMajlis .primaryButton{background:#24382E;border-color:#24382E;color:#F3EEE6;
+  border-radius:2px;padding:16px 30px;box-shadow:inset 0 0 0 1px rgba(243,238,230,.25)}
+.templateMajlis .primaryButton:hover{background:#1B2C23;color:#F3EEE6}
+.templateMajlis .quickFacts{border-top:1px solid var(--tpl-line);padding-top:18px}
+.templateMajlis .quickFacts a:hover{color:var(--majlis-copper)}
+.templateMajlis .heroVisual{border:1px solid #B9A888;border-radius:2px;background:var(--tpl-surface-2);
+  min-height:clamp(440px,52vw,640px);aspect-ratio:4/5;
+  box-shadow:22px 22px 0 rgba(36,56,46,.14),0 30px 70px rgba(28,26,23,.16);
+  animation:majlisRise .7s .08s cubic-bezier(.22,.61,.21,1) both}
+.templateMajlis .heroImage{opacity:1;filter:saturate(.86) contrast(1.03)}
+.templateMajlis .heroVisual:after{background:linear-gradient(180deg,transparent 52%,rgba(20,32,26,.82) 100%)}
+.templateMajlis .visualCaption{color:#F3EEE6;font-size:.875rem;padding:14px 10px 6px}
+.templateMajlis .artCard{inset:0;border:0;border-radius:2px;color:#F3EEE6;padding-bottom:64px;
+  background:
+    radial-gradient(circle at 50% 42%,transparent 0 118px,rgba(200,155,106,.55) 119px 120px,transparent 121px),
+    radial-gradient(circle at 50% 42%,transparent 0 150px,rgba(200,155,106,.28) 151px 152px,transparent 153px),
+    linear-gradient(165deg,#2C4438,#1B2C23 72%)}
+.templateMajlis .artNumber,.templateMajlis .artCard small{color:#D9D2BF}
+.templateMajlis .artGlyph{color:var(--majlis-copper-on-dark)}
+.templateMajlis .artCard strong{color:#F3EEE6}
+/* Ritual strip ٠١–٠٣ (majlis-only JSX): the visit as three calm stages. */
+.majlisRitual{max-width:1600px;margin:auto;
+  padding:clamp(44px,6vw,80px) clamp(18px,8vw,120px);
+  border-top:1px solid var(--tpl-line)}
+.majlisRitualHead{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;
+  margin-bottom:30px;flex-wrap:wrap}
+.majlisRitualHead h2{font-family:var(--tpl-heading);font-weight:600;
+  font-size:clamp(1.625rem,3.5vw,2.375rem);line-height:1.45;margin:0;color:var(--tpl-ink)}
+.majlisRitualHead p{margin:0;max-width:420px;color:var(--tpl-muted);
+  font-size:.9375rem;line-height:1.95}
+.majlisRitualGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;
+  border-block:1px solid var(--tpl-line)}
+.majlisStep{padding:30px 26px 34px;min-width:0}
+.majlisStep+.majlisStep{border-inline-start:1px solid var(--tpl-line)}
+.majlisStep b{display:block;font-family:var(--tpl-heading);font-weight:600;
+  font-size:2rem;line-height:1;color:var(--majlis-copper);margin-bottom:16px;
+  direction:ltr;text-align:right}
+.templateMajlis[dir="ltr"] .majlisStep b{text-align:left}
+.majlisStep h3{font-family:var(--tpl-heading);font-weight:600;font-size:1.25rem;
+  line-height:1.5;margin:0 0 8px;color:var(--tpl-ink)}
+.majlisStep p{margin:0;color:var(--tpl-muted);font-size:.9375rem;line-height:1.95}
+/* Documentary service menu: one ruled line per service, price + minutes
+   visible together, no cards, no thumbnails competing with the text.
+   The menu column is capped at ~1080px and centred on desktop — a
+   ruled ledger stretched across the full 1600px section read as
+   sparse, not editorial (independent reviews 2026-12-30). */
+.templateMajlis .sectionHeading{border-bottom:2px solid var(--tpl-ink);padding-bottom:20px}
+.templateMajlis [id="services"] .sectionHeading,
+.templateMajlis .services,
+.templateMajlis .groomPackage{max-width:1080px;margin-inline:auto}
+.templateMajlis [id="services"] .sectionHeading{margin-bottom:32px}
+.templateMajlis .services{display:block;border-top:0}
+.templateMajlis .service{display:grid;align-items:center;gap:8px 22px;
+  grid-template-columns:44px minmax(0,1fr) auto auto;
+  background:transparent;border:0;border-bottom:1px solid var(--tpl-line);
+  border-radius:0;padding:26px 6px}
+.templateMajlis .serviceImage{display:none}
+.templateMajlis .serviceIndex{color:var(--majlis-copper);font-size:.9375rem}
+.templateMajlis .serviceInfo h3{font-weight:600;font-size:1.375rem}
+.templateMajlis .serviceInfo p{max-width:560px}
+.templateMajlis .serviceInfo>span{color:var(--majlis-copper);font-weight:700}
+.templateMajlis .price{font-family:var(--tpl-heading);font-size:1.375rem;font-weight:600;
+  color:var(--tpl-ink);white-space:nowrap}
+.templateMajlis .serviceAction{border:1px solid #B9A888;color:var(--tpl-ink);border-radius:2px;
+  background:transparent;padding:10px 20px}
+.templateMajlis .serviceAction:hover{background:#24382E;border-color:#24382E;color:#F3EEE6}
+.templateMajlis .featuredBadge{background:#24382E;color:#F3EEE6;border-radius:2px}
+.templateMajlis .groomPackage{background:#24382E;color:#F3EEE6;border:1px solid #24382E;
+  border-radius:2px;box-shadow:18px 18px 0 rgba(169,124,80,.18)}
+.templateMajlis .groomCopy h3{color:#F3EEE6;font-weight:600}
+.templateMajlis .groomCopy .eyebrow{color:var(--majlis-copper-on-dark)}
+.templateMajlis .groomCopy>p:not(.eyebrow){color:#D9D2BF}
+.templateMajlis .groomMeta{color:#E8DFC9}
+.templateMajlis .groomPackage .serviceAction{border-color:rgba(243,238,230,.55);color:#F3EEE6}
+.templateMajlis .groomPackage .serviceAction:hover{background:#F3EEE6;color:#24382E}
+/* Graceful sparse content: empty states read as intention, not breakage. */
+.templateMajlis .empty{background:transparent;border:1px dashed #B9A888;border-radius:2px;
+  color:var(--tpl-muted);font-family:var(--tpl-heading);font-size:1.0625rem;padding:44px 24px}
+/* Booking: ivory document panel, palm slots, honest error surface. */
+.templateMajlis .bookingSection{border-top:1px solid var(--tpl-line)}
+.templateMajlis .bookingForm{background:var(--tpl-surface);border:1px solid var(--tpl-line);
+  border-radius:2px;box-shadow:0 24px 60px rgba(28,26,23,.08)}
+.templateMajlis .bookingFields input,.templateMajlis .bookingFields select,
+.templateMajlis .bookingFields textarea{background:#fff;border-color:#B9A888;color:var(--tpl-ink);
+  border-radius:2px;color-scheme:light}
+.templateMajlis .bookingFields input:focus,.templateMajlis .bookingFields select:focus,
+.templateMajlis .bookingFields textarea:focus{outline-color:var(--majlis-copper);
+  border-color:var(--majlis-copper)}
+.templateMajlis .slotButton{border-color:#B9A888;color:var(--tpl-ink);border-radius:2px;background:#fff}
+.templateMajlis .slotButton:hover{border-color:var(--majlis-copper)}
+.templateMajlis .slotSelected{background:#24382E;border-color:#24382E;color:#F3EEE6}
+.templateMajlis .bookingSubmit{background:#24382E;border-color:#24382E;color:#F3EEE6;border-radius:2px}
+.templateMajlis .bookingSubmit:hover{background:#1B2C23}
+.templateMajlis .bookingError{background:#FBE9E4;color:#9C3427;border-inline-start-color:#9C3427}
+.templateMajlis .bookingSuccess{background:var(--tpl-surface);border-color:#B9A888;border-radius:2px}
+.templateMajlis .successMark{color:#24382E;border-color:var(--majlis-copper)}
+.templateMajlis .bookingSuccess small{color:var(--majlis-copper)}
+.templateMajlis .alternativeButton{border-color:var(--majlis-copper);color:var(--majlis-copper)}
+.templateMajlis .alternativeButton:hover{background:#24382E;border-color:#24382E;color:#F3EEE6}
+.templateMajlis .selectionPrice{color:#24382E}
+/* Team as named artisans: tall portraits, hairline captions. */
+.templateMajlis .teamSection{border-top:1px solid var(--tpl-line)}
+.templateMajlis .personImage{border:1px solid var(--tpl-line);border-radius:2px;
+  background:linear-gradient(165deg,#EAE2D2,#DCD0B8);aspect-ratio:3/4}
+.templateMajlis .personImage span{color:var(--majlis-copper)}
+.templateMajlis .person h3{font-weight:600;font-size:1.25rem}
+/* Gallery tiles stretch to the row; the fixed-height img left a blank
+   band above the caption on phones. Flex-fill the image instead. */
+.templateMajlis .workItem{background:var(--tpl-surface);border:1px solid var(--tpl-line);border-radius:2px;
+  display:flex;flex-direction:column}
+.templateMajlis .workItem img{flex:1 1 auto;min-height:180px;height:auto}
+.templateMajlis .workItem figcaption span:last-child{color:var(--majlis-copper)}
+/* Visit section: deep palm panel, ivory hours document. */
+.templateMajlis .infoSection{background:#24382E;color:#F3EEE6}
+.templateMajlis .infoIntro h2{color:#F3EEE6}
+.templateMajlis .infoIntro .eyebrow{color:var(--majlis-copper-on-dark)}
+.templateMajlis .infoIntro>p:not(.eyebrow){color:#D9D2BF}
+.templateMajlis .infoSection .primaryButton{background:#F3EEE6;border-color:#F3EEE6;color:#24382E}
+.templateMajlis .infoSection .primaryButton:hover{background:#E8DFC9;color:#24382E}
+.templateMajlis .hoursCard{background:#FBF8F1;color:#1C1A17;border:1px solid #B9A888;border-radius:2px}
+.templateMajlis .hoursCard h3{color:#1C1A17;font-weight:600}
+.templateMajlis .hoursRow{color:#1C1A17;border-bottom-color:#E3D9C4}
+.templateMajlis .hoursCard .empty{color:#57534A;border-color:#B9A888;background:#F3EEE6}
+.templateMajlis .location{color:#57534A}
+.templateMajlis .location a{color:#24382E}
+.templateMajlis .infoSection .socialLinks a{border-color:rgba(243,238,230,.5);color:#F3EEE6;border-radius:2px}
+.templateMajlis .infoSection .socialLinks a:hover{background:#F3EEE6;color:#24382E}
+.templateMajlis .hoursCard .socialLinks a{border-color:#B9A888;color:#24382E}
+.templateMajlis .hoursCard .socialLinks a:hover{background:#24382E;color:#F3EEE6}
+.templateMajlis .locationFeature{background:var(--tpl-bg);color:var(--tpl-ink)}
+.templateMajlis .locationFeatureCopy h2{color:var(--tpl-ink)}
+.templateMajlis .locationFeatureCopy .eyebrow{color:var(--majlis-copper)}
+.templateMajlis .locationFeatureCopy>p:not(.eyebrow){color:var(--tpl-muted)}
+.templateMajlis .locationFeatureCopy .secondaryButton{color:var(--tpl-ink);border-color:#B9A888}
+.templateMajlis .locationFeatureCopy .secondaryButton:hover{color:var(--majlis-copper);
+  border-color:var(--majlis-copper)}
+.templateMajlis .locationPhoto{border:1px solid #B9A888;border-radius:2px;overflow:hidden}
+.templateMajlis .footer{border-top:1px solid var(--tpl-line);color:var(--tpl-muted)}
+.templateMajlis .footerBrand{color:var(--tpl-ink);min-height:44px;display:inline-flex;align-items:center;gap:8px}
+.templateMajlis .footerBrand span{color:var(--majlis-copper)}
+.templateMajlis .footerSocials a{color:var(--tpl-muted);border-color:var(--tpl-line);border-radius:2px}
+.templateMajlis .footerSocials a:hover{color:var(--majlis-copper);border-color:var(--majlis-copper)}
+.templateMajlis .footer>a:last-child:hover{color:var(--majlis-copper)}
+/* Sticky booking bar (majlis-only JSX): replaces the generic fixed hero
+   actions on phones with a calmer name + book bar; hidden on desktop. */
+.majlisBar{display:none}
+@keyframes majlisRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(max-width:900px){
+  .templateMajlis .hero{grid-template-columns:1fr;align-items:start}
+  .majlisRitualGrid{grid-template-columns:1fr}
+  .majlisStep+.majlisStep{border-inline-start:0;border-top:1px solid var(--tpl-line)}
+}
+@media(max-width:640px){
+  /* Long-name masthead: majlis missed the Forge/Atelier phone fix, so a
+     long name shattered word-per-line beside the logo (5 lines at 390,
+     6 at 320). Stack name under the logo at full row width. */
+  .templateMajlis .brand{flex-direction:column;align-items:flex-start;gap:8px}
+  .templateMajlis .brand>span{max-width:100%}
+  .templateMajlis .brandLogo{max-width:100%}
+  /* Ritual steps were ~200px of mostly air per stage on phones. */
+  .majlisStep{padding:22px 6px 24px}
+  .majlisStep b{margin-bottom:10px}
+  .templateMajlis .hero{padding-top:44px}
+  .templateMajlis .hero h1{font-size:clamp(2.5rem,11.5vw,3.25rem)}
+  .templateMajlis .heroVisual{min-height:min(420px,112vw);aspect-ratio:auto;
+    box-shadow:12px 12px 0 rgba(36,56,46,.14)}
+  /* The majlis bar owns the bottom edge; hero actions return in-flow. */
+  .templateMajlis .hero .heroActions{position:static;inset-inline:auto;bottom:auto;
+    margin-top:30px;padding:0;background:transparent;border-top:0;box-shadow:none}
+  .templateMajlis .service{grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:22px 8px}
+  .templateMajlis .serviceIndex{grid-column:1;grid-row:1;padding:0}
+  .templateMajlis .serviceInfo{grid-column:1;grid-row:2}
+  .templateMajlis .price{grid-column:2;grid-row:1/3;align-self:center}
+  .templateMajlis .serviceActions{grid-column:1/-1;grid-row:3}
+  .templateMajlis .serviceAction{flex:1}
+  .templateMajlis{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* Hidden until the hero is scrolled past (IntersectionObserver in
+     majlis-bar.tsx adds .majlisBarVisible): over the hero it would
+     duplicate the hero's own booking buttons. Server-rendered hidden,
+     so no flash; visibility keeps it out of the tab order. */
+  .majlisBar{position:fixed;inset-inline:0;bottom:0;z-index:40;
+    display:flex;align-items:center;gap:14px;
+    transform:translateY(110%);opacity:0;visibility:hidden;pointer-events:none;
+    transition:transform .28s ease,opacity .28s ease,visibility 0s .28s;
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    background:rgba(36,56,46,.97);color:#F3EEE6;
+    border-top:1px solid rgba(200,155,106,.55);
+    box-shadow:0 -10px 32px rgba(20,32,26,.28)}
+  .majlisBarText{min-width:0;flex:1}
+  .majlisBarText strong{display:block;font-family:var(--tpl-heading);font-weight:600;
+    font-size:1rem;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .majlisBarText small{display:block;color:#D9D2BF;font-size:.8125rem;line-height:1.6;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .majlisBar a{display:inline-flex;align-items:center;justify-content:center;min-height:52px;
+    padding:12px 24px;background:#F3EEE6;color:#24382E;border-radius:2px;
+    font-size:1rem;font-weight:800;white-space:nowrap}
+  .majlisBarVisible{transform:none;opacity:1;visibility:visible;pointer-events:auto;
+    transition:transform .28s ease,opacity .28s ease}
+}
+@media(max-width:360px){
+  .templateMajlis .hero h1{font-size:2.375rem}
+  .majlisBarText small{display:none}
+  .majlisBar a{padding-inline:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .templateMajlis .heroCopy,.templateMajlis .heroVisual{animation:none}
+  .majlisBar,.majlisBarVisible{transition:none}
 }

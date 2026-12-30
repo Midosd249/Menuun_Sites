@@ -18,6 +18,7 @@ export interface Plan {
   max_active_services: number;
   services_unlimited: boolean;
   max_salons: number;
+  premium_templates: boolean;
   features: PlanFeature[];
 }
 
@@ -38,6 +39,9 @@ export declare const PLAN_KEYS: PlanKey[];
 export declare const PLANS_BY_KEY: Record<PlanKey, Plan>;
 export declare function isPlanKey(key: unknown): key is PlanKey;
 export declare function getPlan(key: unknown): Plan | null;
+export declare const PREMIUM_TEMPLATE_PLAN_KEY: PlanKey;
+export declare const PREMIUM_TEMPLATE_FEATURE: PlanFeature;
+export declare function planIncludesPremiumTemplates(key: unknown): boolean;
 
 export declare const MANAGED_SETUP: {
   label_ar: string;

@@ -37,6 +37,10 @@ const TEMPLATES = [
   { id: "rose", name: "Forge Men", ar: "فورج للرجال — فحمي وزيتوني ونحاسي", en: "Forge Men — charcoal, olive, copper" },
   { id: "oasis", name: "Oasis", ar: "واحة — عاجي وأخضر هادئ", en: "Oasis — calm ivory and green" },
   { id: "atelier", name: "Atelier", ar: "أتيليه — تحريري داكن بلمسات ليمونية", en: "Atelier — dark editorial, lime accents" },
+  // Premium, Growth-plan only: a new salon starts on the small-plan
+  // trial, so Majlis is shown locked here (preview + save live in the
+  // studio appearance settings after upgrading).
+  { id: "majlis", name: "The Majlis Edit", ar: "المجلس — بريميوم لباقة نمو، يُعاين ويُحفظ من الاستوديو بعد الترقية", en: "The Majlis Edit — premium, Growth plan; preview and save it in the studio after upgrading", locked: true },
 ];
 const WEEKDAYS = {
   ar: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
@@ -138,8 +142,8 @@ export default function ActivationWizard({ db, lang, onCreated, initialDraft }: 
       if (!draft.opens || !draft.closes || draft.closes <= draft.opens)
         return ar ? "وقت الإغلاق يجب أن يكون بعد وقت الفتح." : "Closing time must be after opening time.";
     }
-    if (step === 4 && !TEMPLATES.some((t) => t.id === draft.template))
-      return ar ? "اختر قالباً لصفحتك." : "Choose a template for your page.";
+    if (step === 4 && !TEMPLATES.some((t) => t.id === draft.template && !("locked" in t && t.locked)))
+      return ar ? "اختر قالباً لصفحتك. قالب «المجلس» البريميوم يُحفظ بعد الترقية لباقة نمو." : "Choose a template for your page. The Majlis Edit premium template saves after upgrading to Growth.";
     if (step === 4 && draft.publish) {
       if (draft.specialist.trim().length < 2)
         return ar ? "للنشر الفوري أضف اسم أول مختص/مختصة (يمكن أن يكون اسمك)، أو ألغِ النشر الآن وانشر لاحقاً من الاستوديو."
@@ -376,8 +380,9 @@ export default function ActivationWizard({ db, lang, onCreated, initialDraft }: 
           <div className={styles.wrap}>
             <div className={styles.choiceGrid} role="group" aria-label={ar ? "القالب" : "Template"}>
               {TEMPLATES.map((t) => (
-                <button key={t.id} type="button" className={styles.choice} aria-pressed={draft.template === t.id} onClick={() => set({ template: t.id })}>
+                <button key={t.id} type="button" className={styles.choice} aria-pressed={draft.template === t.id} disabled={"locked" in t && t.locked} onClick={() => set({ template: t.id })}>
                   <strong>{t.name}</strong><small>{ar ? t.ar : t.en}</small>
+                  {"locked" in t && t.locked && <span className={styles.badge}>{ar ? "بريميوم — باقة نمو" : "Premium — Growth"}</span>}
                   {draft.template === t.id && <span className={styles.badge}><Check size={13} aria-hidden="true" /> {ar ? "محدد" : "Selected"}</span>}
                 </button>
               ))}

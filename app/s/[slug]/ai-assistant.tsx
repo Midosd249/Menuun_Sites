@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MessageCircle, Send, X, Sparkles, LoaderCircle } from "lucide-react";
 import styles from "./ai-assistant.module.css";
+import { fmtPublicNum } from "@/lib/public-numbers.mjs";
 
 type Message = { role: "user" | "assistant"; content: string };
 
@@ -20,7 +21,7 @@ export default function SalonAiAssistant({ slug, language }: { slug: string; lan
     send: english ? "Send message" : "إرسال الرسالة",
     busy: english ? "Thinking…" : "جارٍ تجهيز الرد…",
     unavailable: english ? "I couldn't reply right now. Please try again or contact the salon directly." : "لم أتمكن من الرد الآن. حاول مجددًا أو تواصل مع الصالون مباشرة.",
-    limit: english ? "Please keep each message under 700 characters." : "اجعل الرسالة أقصر من 700 حرف.",
+    limit: english ? `Please keep each message under ${fmtPublicNum(700, language)} characters.` : `اجعل الرسالة أقصر من ${fmtPublicNum(700, language)} حرف.`,
   };
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, busy, open]);
