@@ -121,6 +121,13 @@ test("owner-tabs: forbidden tab for the role collapses to overview", () => {
   assert.equal(parseOwnerTab("?tab=services", "specialist").tab, "overview");
   assert.equal(parseOwnerTab("?tab=services", "receptionist").tab, "services");
   assert.equal(parseOwnerTab("?tab=team&section=members", "specialist").section, "members");
+  // Batch 3 sections: specialist schedule (team) and client record
+  // (appointments) are deep-linkable for every role that sees the tab.
+  assert.equal(parseOwnerTab("?tab=team&section=schedule", "specialist").section, "schedule");
+  assert.equal(parseOwnerTab("?tab=appointments&section=clients", "specialist").section, "clients");
+  assert.equal(parseOwnerTab("?tab=appointments&section=clients", "receptionist").section, "clients");
+  assert.equal(parseOwnerTab("?tab=team&section=clients", "owner").section, null);
+  assert.equal(parseOwnerTab("?tab=appointments&section=schedule", "owner").section, null);
   // Section/filter of a forbidden tab do not leak into overview.
   const collapsed = parseOwnerTab("?tab=services&section=featured", "specialist");
   assert.equal(collapsed.section, null);

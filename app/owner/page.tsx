@@ -41,6 +41,9 @@ import NotificationsStats from "./notifications-stats";
 import TeamAccess from "./team-access";
 import FeaturedServicesBar, { useFeaturedServices } from "./featured-services";
 import { useOwnerLocale } from "./locale-context";
+import AppointmentsWorkspace from "./appointments";
+import SpecialistSchedule from "./specialist-schedule";
+import ClientRecord from "./client-record";
 
 type Lang = "ar" | "en";
 type Tab = "overview" | "appointments" | "services" | "team" | "settings";
@@ -59,9 +62,9 @@ type SalonExtras = {
   description_ar: string | null; description_en: string | null;
   address_en: string | null;
 };
-type Service = { id: string; image_url?: string | null; name_ar: string; name_en: string | null; description_ar: string | null; description_en: string | null; price_sar: number; duration_minutes: number; is_active: boolean; sort_order: number };
+type Service = { id: string; image_url?: string | null; name_ar: string; name_en: string | null; description_ar: string | null; description_en: string | null; price_sar: number; duration_minutes: number; buffer_minutes?: number | null; is_active: boolean; sort_order: number };
 type Barber = { id: string; image_url?: string | null; display_name: string; display_name_en: string | null; title_ar: string | null; title_en: string | null; bio_ar: string | null; bio_en: string | null; specialties_ar: string | null; specialties_en: string | null; availability_ar: string | null; availability_en: string | null; booking_url: string | null; is_active: boolean; sort_order: number };
-type Appointment = { id: string; customer_name: string; customer_phone: string; starts_at: string; created_at?: string; status: string; service_name_ar_snapshot: string | null; service_name_en_snapshot: string | null; price_sar_snapshot: number | null; barber_id: string | null };
+type Appointment = { id: string; customer_name: string; customer_phone?: string; starts_at: string; created_at?: string; status: string; service_name_ar_snapshot: string | null; service_name_en_snapshot: string | null; price_sar_snapshot: number | null; barber_id: string | null };
 type Payment = { isPaid: boolean; amount: number | null; method: string | null; paidAt: string | null };
 type BusinessHour = { weekday: number; opens_at: string | null; closes_at: string | null; is_closed: boolean };
 type RouteState = { tab: Tab; section: string | null; filter: string | null; edit: string | null; focus: string | null };
@@ -73,7 +76,6 @@ type DialogState =
 
 const TABS: Tab[] = ["overview", "appointments", "services", "team", "settings"];
 const SETTINGS_SECTIONS: SettingsSection[] = ["profile", "hours", "media", "links", "slug"];
-const FILTERS = ["all", "today", "pending", "confirmed", "completed", "cancelled", "no_show", "expired"] as const;
 
 // A pending request expires after 24h or once its start passes (mirrors the
 // database lazy expiry); show it as expired instead of awaiting action.
@@ -135,7 +137,8 @@ const copy = {
     memberSpecAr: "التخصصات بالعربية", memberSpecEn: "التخصصات بالإنجليزية",
     memberAvailAr: "التوفر بالعربية", memberAvailEn: "التوفر بالإنجليزية",
     bookingUrl: "رابط الحجز (HTTPS)",
-    profiles: "ملفات الفريق", members: "الأعضاء والأدوار", invitations: "الدعوات",
+    profiles: "ملفات الفريق", schedule: "جدولة المختصين", members: "الأعضاء والأدوار", invitations: "الدعوات",
+    apptList: "المواعيد", clients: "سجل العملاء",
     accessDenied: "إدارة الأدوار والدعوات للمالك فقط.",
     sections: { profile: "الهوية والتواصل", hours: "ساعات العمل", media: "المظهر والصور", links: "روابط التواصل", slug: "الرابط والنشر" } as Record<string, string>,
     taglineAr: "الشعار النصي بالعربية", taglineEn: "الشعار النصي بالإنجليزية",
@@ -202,7 +205,8 @@ const copy = {
     memberSpecAr: "Specialties (Arabic)", memberSpecEn: "Specialties (English)",
     memberAvailAr: "Availability (Arabic)", memberAvailEn: "Availability (English)",
     bookingUrl: "Booking URL (HTTPS)",
-    profiles: "Team profiles", members: "Members & roles", invitations: "Invitations",
+    profiles: "Team profiles", schedule: "Specialist schedules", members: "Members & roles", invitations: "Invitations",
+    apptList: "Appointments", clients: "Client records",
     accessDenied: "Role and invitation management is owner-only.",
     sections: { profile: "Identity & contact", hours: "Opening hours", media: "Appearance & photos", links: "Social links", slug: "Slug & publish" } as Record<string, string>,
     taglineAr: "Tagline (Arabic)", taglineEn: "Tagline (English)",
@@ -315,7 +319,6 @@ export default function OwnerPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
   const t = copy[lang] as unknown as Copy;
   const errorTextRef = useRef(t.error);
@@ -475,19 +478,34 @@ export default function OwnerPage() {
     try { if (active) sessionStorage.setItem("menuun-owner-selected-salon", active.id); } catch { /* ignore */ }
     setSalon(active);
     if (!active) return;
-    const [sv, b, a, h] = await Promise.all([
-      client.from("services").select("id,image_url,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
+    const serviceColumns = "id,image_url,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,is_active,sort_order";
+    const [svRaw, b, a, h] = await Promise.all([
+      // buffer_minutes lands with the batch-3 migration; before it the
+      // select fails on the missing column and we retry without it, so
+      // the studio keeps working and buffer editing stays honestly off.
+      client.from("services").select(serviceColumns + ",buffer_minutes").eq("salon_id",active.id).order("sort_order"),
       client.from("barbers").select("id,image_url,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
       // Windowed load: from 90 days ago, soonest first, so upcoming
       // appointments can never be crowded out by old history hitting the cap.
       client.from("appointments").select("id,customer_name,customer_phone,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id").eq("salon_id",active.id).gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString()).order("starts_at", { ascending: true }).limit(500),
       client.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("salon_id",active.id).order("weekday"),
     ]);
-    const fail = [sv, b, a, h].find((x) => x.error);
+    let sv: { data: unknown; error: { code?: string; message?: string } | null } = svRaw;
+    if (sv.error && isMissingBackend(sv.error)) {
+      sv = await client.from("services").select(serviceColumns).eq("salon_id",active.id).order("sort_order");
+    }
+    let appts: { data: unknown; error: { code?: string; message?: string } | null } = a;
+    if (appts.error && (appts.error.code === "42501" || /permission denied/i.test(appts.error.message || ""))) {
+      // customer_phone is served only by role-checked RPCs after the
+      // batch-3 migration (specialist masking); overview cards then
+      // simply omit the contact row.
+      appts = await client.from("appointments").select("id,customer_name,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id").eq("salon_id",active.id).gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString()).order("starts_at", { ascending: true }).limit(500);
+    }
+    const fail = [sv, b, appts, h].find((x) => x.error);
     if (fail?.error) throw fail.error;
-    setServices((sv.data || []) as Service[]);
+    setServices(((sv.data as Service[] | null) || []));
     setBarbers((b.data || []) as Barber[]);
-    const appointmentRows = (a.data || []) as Appointment[];
+    const appointmentRows = ((appts.data as Appointment[] | null) || []);
     setAppointments(appointmentRows);
     setBusinessHours((h.data || []) as BusinessHour[]);
     // Non-fatal, separate loads: new columns and payments degrade honestly.
@@ -542,21 +560,6 @@ export default function OwnerPage() {
     return todayRows.find((a) => new Date(a.starts_at).getTime() >= now && a.status !== "completed")?.id || null;
   }, [todayRows]);
 
-  const filter = route.filter && (FILTERS as readonly string[]).includes(route.filter)
-    ? route.filter
-    : route.focus === "today" ? "today" : "all";
-  const visibleAppointments = appointments.filter((a) => {
-    const matchesFilter =
-      filter === "all" ? true :
-      filter === "today" ? dayKey(a.starts_at) === todayKey && !["cancelled", "no_show"].includes(a.status) :
-      displayStatus(a) === filter;
-    return matchesFilter &&
-      (!search || [a.customer_name, a.customer_phone].some((v) => (v || "").toLowerCase().includes(search.toLowerCase())));
-  });
-  const filterCount = (f: string) =>
-    f === "all" ? appointments.length :
-    f === "today" ? todayRows.length :
-    appointments.filter((a) => displayStatus(a) === f).length;
 
   const barberName = useCallback((id: string | null) => {
     const barber = barbers.find((b) => b.id === id);
@@ -699,13 +702,21 @@ export default function OwnerPage() {
     });
   }
 
-  async function updateStatus(a: Appointment, status: string) {
+  async function updateStatus(a: Appointment, status: string, reason?: string) {
     if (!db || !salon) return;
     await run(async () => {
-      const { data, error } = await db!.from("appointments").update({ status })
-        .eq("id", a.id).eq("salon_id", salon!.id).select("id").maybeSingle();
-      if (error) throw error;
-      if (!data) throw Error(t.permission);
+      const rpc = await db!.rpc("set_appointment_status", {
+        p_salon_id: salon!.id, p_appointment_id: a.id,
+        p_status: status, p_reason: reason?.trim() || null,
+      });
+      if (rpc.error) {
+        if (!isMissingBackend(rpc.error)) throw rpc.error;
+        // Pre-migration fallback only: direct update (old guard).
+        const { data, error } = await db!.from("appointments").update({ status })
+          .eq("id", a.id).eq("salon_id", salon!.id).select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw Error(t.permission);
+      }
       setDialog(null);
       await load(db!, salon);
     });
@@ -734,10 +745,17 @@ export default function OwnerPage() {
   async function completeWithPayment(a: Appointment, method: "cash" | "card" | "transfer", amount: number) {
     if (!db || !salon) return;
     await run(async () => {
-      const { data, error } = await db!.from("appointments").update({ status: "completed" })
-        .eq("id", a.id).eq("salon_id", salon!.id).select("id").maybeSingle();
-      if (error) throw error;
-      if (!data) throw Error(t.permission);
+      const rpc = await db!.rpc("set_appointment_status", {
+        p_salon_id: salon!.id, p_appointment_id: a.id,
+        p_status: "completed", p_reason: null,
+      });
+      if (rpc.error) {
+        if (!isMissingBackend(rpc.error)) throw rpc.error;
+        const { data, error } = await db!.from("appointments").update({ status: "completed" })
+          .eq("id", a.id).eq("salon_id", salon!.id).select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw Error(t.permission);
+      }
       const { error: paymentError } = await db!.rpc("record_appointment_payment", {
         p_salon_id: salon!.id, p_appointment_id: a.id, p_is_paid: true,
         p_paid_amount_sar: amount, p_payment_method: method,
@@ -799,8 +817,9 @@ export default function OwnerPage() {
   const settingsSection: SettingsSection =
     route.section && SETTINGS_SECTIONS.includes(route.section as SettingsSection)
       ? (route.section as SettingsSection) : "profile";
-  const teamSection = route.section === "members" || route.section === "invitations"
+  const teamSection = route.section === "members" || route.section === "invitations" || route.section === "schedule"
     ? route.section : "profiles";
+  const apptSection = route.section === "clients" ? "clients" : "list";
   const readiness = salon
     ? evaluatePublishReadiness({ salon, services, team: barbers, hours: businessHours })
     : null;
@@ -990,29 +1009,47 @@ export default function OwnerPage() {
               </div>
             )}
 
-            {route.tab === "appointments" && (
+            {route.tab === "appointments" && db && (
+              <>
+                <div className="owner-chip-row" role="group" aria-label={t.appointments}>
+                  <button type="button" className={apptSection === "list" ? "owner-chip is-active" : "owner-chip"} aria-pressed={apptSection === "list"}
+                    onClick={() => navigate({ section: "list", edit: null, focus: null })}>
+                    {t.apptList}
+                  </button>
+                  <button type="button" className={apptSection === "clients" ? "owner-chip is-active" : "owner-chip"} aria-pressed={apptSection === "clients"}
+                    onClick={() => navigate({ section: "clients", edit: null, focus: null, filter: null })}>
+                    {t.clients}
+                  </button>
+                </div>
+                {apptSection === "clients" ? (
+                  <section className="owner-panel">
+                    <h2>{t.clients}</h2>
+                    <ClientRecord db={db} salonId={salon.id} lang={lang} role={role || ""} specialists={barbers} />
+                  </section>
+                ) : (
               <section className="owner-panel">
                 <h2>{t.appointments}</h2>
-                <div className="owner-filters">
-                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.search} aria-label={t.search} />
-                </div>
-                <div className="owner-chip-row" role="group" aria-label={t.appointments}>
-                  {FILTERS.map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      className={filter === f ? "owner-chip is-active" : "owner-chip"}
-                      aria-pressed={filter === f}
-                      onClick={() => navigate(f === "today"
-                        ? { filter: null, focus: "today", edit: null }
-                        : { filter: f === "all" ? null : f, focus: null, edit: null })}
-                    >
-                      {t.filters[f]} <span className="owner-chip-count">{filterCount(f)}</span>
-                    </button>
-                  ))}
-                </div>
-                <AppointmentList rows={visibleAppointments} emptyText={t.appointmentsEmpty} grouped dayKey={dayKey} todayKey={todayKey} {...appointmentListProps} />
+                {/* Batch 3 workspace: day/week lanes, detail sheet, manual
+                    creation, alerts. Data via appointments-data adapter. */}
+                <AppointmentsWorkspace
+                  db={db}
+                  salonId={salon.id}
+                  lang={lang}
+                  tz={tz}
+                  role={role || ""}
+                  services={services}
+                  specialists={barbers}
+                  businessHours={businessHours}
+                  canPay={canPay}
+                  paymentsAvailable={paymentsAvailable}
+                  payments={payments}
+                  initialFilter={route.filter}
+                  focusToday={route.focus === "today"}
+                  onChanged={() => { if (db && salon) void load(db, salon); }}
+                />
               </section>
+                )}
+              </>
             )}
 
             {route.tab === "services" && (
@@ -1089,6 +1126,10 @@ export default function OwnerPage() {
                     onClick={() => navigate({ section: "profiles", edit: null, focus: null })}>
                     {t.profiles}
                   </button>
+                  <button type="button" className={teamSection === "schedule" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "schedule"}
+                    onClick={() => navigate({ section: "schedule", edit: null, focus: null })}>
+                    {t.schedule}
+                  </button>
                   <button type="button" className={teamSection === "members" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "members"}
                     disabled={!canTeam} title={!canTeam ? t.accessDenied : undefined}
                     onClick={() => navigate({ section: "members", edit: null, focus: "members" })}>
@@ -1100,7 +1141,16 @@ export default function OwnerPage() {
                     {t.invitations}
                   </button>
                 </div>
-                {teamSection !== "profiles" ? (
+                {teamSection === "schedule" ? (
+                  db ? (
+                    <section className="owner-panel">
+                      <h2>{t.schedule}</h2>
+                      <SpecialistSchedule db={db} salonId={salon.id} lang={lang} canEdit={canEdit} specialists={barbers} services={services} salonHours={businessHours} />
+                    </section>
+                  ) : (
+                    <section className="owner-panel"><p className="owner-readonly-reason" role="status">{t.accessDenied}</p></section>
+                  )
+                ) : teamSection !== "profiles" ? (
                   canTeam && db ? (
                     <TeamAccess db={db} salonId={salon.id} lang={lang} myRole={role || ""} myEmail={email} profiles={barbers} />
                   ) : (
@@ -1281,7 +1331,7 @@ export default function OwnerPage() {
           canPay={canPay}
           paymentsAvailable={paymentsAvailable}
           onClose={() => setDialog(null)}
-          onCancelAppointment={(a) => void updateStatus(a, "cancelled")}
+          onCancelAppointment={(a, reason) => void updateStatus(a, "cancelled", reason)}
           onCompleteOnly={(a) => void updateStatus(a, "completed")}
           onCompleteAndPay={(a, method, amount) => void completeWithPayment(a, method, amount)}
           onRecordPayment={(a, method, amount) => void recordPayment(a, method, amount)}
@@ -1358,13 +1408,14 @@ function PaymentFields({ lang, t, amount, setAmount, method, setMethod }: {
 function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, onClose, onCancelAppointment, onCompleteOnly, onCompleteAndPay, onRecordPayment }: {
   dialog: NonNullable<DialogState>; lang: Lang; t: Copy; busy: boolean; canPay: boolean; paymentsAvailable: boolean;
   onClose: () => void;
-  onCancelAppointment: (a: Appointment) => void;
+  onCancelAppointment: (a: Appointment, reason: string) => void;
   onCompleteOnly: (a: Appointment) => void;
   onCompleteAndPay: (a: Appointment, method: "cash" | "card" | "transfer", amount: number) => void;
   onRecordPayment: (a: Appointment, method: "cash" | "card" | "transfer", amount: number) => void;
 }) {
   const a = dialog.appointment;
   const [amount, setAmount] = useState(String(Number(a.price_sar_snapshot || 0)));
+  const [cancelReason, setCancelReason] = useState("");
   const [method, setMethod] = useState<"cash" | "card" | "transfer">("cash");
   const amountValue = Number(amount);
   const amountValid = Number.isFinite(amountValue) && amountValue >= 0;
@@ -1381,9 +1432,16 @@ function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, o
       <Dialog title={t.cancelTitle} onClose={onClose} closeLabel={t.close}>
         {summary}
         <p>{t.cancelBody}</p>
+        <label className="appt-field">
+          {lang === "ar" ? "سبب الإلغاء (إلزامي)" : "Cancellation reason (required)"}
+          <textarea rows={3} maxLength={500} value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)} />
+        </label>
         <div className="owner-dialog-actions">
           <button type="button" className="owner-small-primary" onClick={onClose} disabled={busy}>{t.keepAppointment}</button>
-          <button type="button" className="owner-small-danger" onClick={() => onCancelAppointment(a)} disabled={busy}>{t.cancelConfirm}</button>
+          <button type="button" className="owner-small-danger"
+            onClick={() => onCancelAppointment(a, cancelReason.trim())}
+            disabled={busy || !cancelReason.trim()}>{t.cancelConfirm}</button>
         </div>
       </Dialog>
     );
