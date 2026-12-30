@@ -1,85 +1,90 @@
-# Menuun — Appointment Business Platform
+# Menuun Salons — منصة الصالونات
 
-Menuun is an Arabic-first, bilingual SaaS platform for salons, barbershops and other appointment-led service businesses. The product direction is a coherent public marketing site, tenant-branded public business websites, an authenticated business workspace and a separately authorized platform operations surface.
+Menuun Salons is an Arabic-first, bilingual (RTL/LTR) SaaS for barbershops
+first, with women's salons fully supported. Each salon gets a public page
+(services, team, gallery, hours, booking requests, QR share) and an owner
+studio to manage everything and publish/unpublish the page themselves.
 
-## Active stack
+- Public origin: **https://salon.menuun.com** (decided 2026-12-30; not yet
+  attached in Vercel/DNS). **Launch order — do not reorder:** (1) apply the batch-1 migration, (2) attach `salon.menuun.com` in Vercel + DNS, (3) deploy the batch-1 code. Do not deploy the code before the domain is attached: canonical, Open Graph, sitemap and QR URLs all point at `salon.menuun.com`, so they are dead links until the domain is attached. Every public URL — canonical, Open Graph,
+  sitemap, robots, JSON-LD, salon links and QR codes — derives from one
+  server variable, `MENUUN_PUBLIC_ORIGIN`, defaulting to
+  `https://salon.menuun.com`. (`site.menuun.com` was an earlier name and is
+  superseded; do not use it.)
+- Database/Auth/Storage: Supabase project ref `kphypflbkbcvgcaupxxm`
+  (salons only). The restaurants project `ublxptcqefujkbeepylc` (Menu_V3)
+  must never be connected, queried or migrated from this repo.
+- Stack: Next.js App Router, React, TypeScript, Supabase (Postgres + RLS),
+  Vercel hosting.
 
-- Next.js App Router
-- React + TypeScript
-- Vercel hosting
-- Existing Supabase project is a candidate for persistence/auth after the migration history and security model are reconciled
-- Arabic RTL by default; English LTR is a first-class path
+## What exists today
 
-## Current milestone
-
-**Phase 1 — Next.js public-platform foundation.** The existing marketing experience is carried into the App Router. `/login` and `/signup` remain honest staged screens; this commit does not implement authentication or create accounts. The owner workspace and Atelier 09 HTML template are preserved as static assets and copied into Next.js `public/` at build time.
+- Marketing homepage (men's barbershops first, women's salons included;
+  previews labelled as examples).
+- Auth (signup/login/password reset), owner studio, salon creation
+  (reserved slugs blocked, max 3 active owned salons per account).
+- Self-service publish/unpublish with a readiness checklist (name, slug,
+  at least one active service, one active team member, one open day) and
+  explicit photo/video consent.
+- Public salon pages in 3 templates (Forge Men, Atelier, Oasis) showing
+  **only the salon's own data** — no demo/stock content; empty sections
+  render as honest empty states or are omitted.
+- Public booking requests with database-enforced flood limits
+  (per phone/salon/IP) and automatic expiry of unconfirmed requests
+  after 24 hours.
+- Media buckets are private; public pages and studio previews use
+  short-lived signed URLs, so unpublishing stops new media access
+  (already-issued signed URLs expire within one hour).
+- QR codes generated locally in the browser (`uqr`, MIT, zero
+  dependencies) — salon URLs never go to a third-party QR service.
+- Public AI assistant with a deterministic guard (invented prices,
+  durations, discounts, phone numbers or availability claims are
+  rejected), a per-salon usage cap (60/hour, 300/day) and usage
+  measurement without message content. Without the cap RPC or provider
+  keys it serves only the grounded deterministic fallback.
+- Security headers (CSP, HSTS, frame denial, referrer/permissions
+  policy), Arabic/English branded 404, sitemap including published
+  salons, robots excluding private routes.
+- No pricing page and no electronic payments yet (deferred by decision;
+  no budget allocated).
 
 ## Local commands
 
 - `npm install`
 - `npm run dev`
-- `npm test`
+- `npm test` (offline; the live public-copy check is opt-in via
+  `MENUUN_PUBLIC_COPY_URL`)
 - `npm run typecheck`
+- `npm run check:contrast` (WCAG contrast pairs, must be zero failures)
 - `npm run build`
 - `npm start`
 
+## Migrations
+
+SQL migrations live in `supabase/migrations/`. They are applied manually
+by the project owner in the Supabase dashboard of project
+`kphypflbkbcvgcaupxxm` only — never from this repo automatically, and
+never against the restaurants project. Apply a migration **before**
+deploying the code that depends on it.
+
+Batch 1 (2026-12-30, `20261230090000_batch1_trust_fixes.sql`) is written
+and committed locally but **not yet applied to the live database and not
+deployed**; see `PROJECT_STATE.md`.
+
 ## Engineering boundaries
 
-- Use Next.js server rendering/metadata where it improves SEO and public routing; keep client components only for actual interaction.
-- Use Menu V3 as a read-only reference for auth, authorization, tenant isolation, test and release principles. Never copy its restaurant order/cart/payment domain into appointment scheduling.
-- Use AI Agent Foundation as a workflow/security contract, not a reason to add AI to deterministic business operations.
-- Do not enable account creation before the auth provider, durable persistence, RLS, tenant authorization, email delivery, rate limits and recovery paths are verified.
-- Never trust client-provided user, business, branch, role or entitlement identifiers.
-- Do not expose service-role credentials or provider secrets in client code.
-- Preserve legacy business data and the Atelier 09 template unless a reviewed migration and rollback plan says otherwise.
-- No feature, browser result or deployment is considered verified without evidence.
+- Never trust client-provided user, salon, role or entitlement ids;
+  authorization lives in RLS/RPCs.
+- Only the salon owner manages members; the owner row cannot be edited,
+  deleted or duplicated through the API.
+- Never expose service-role credentials or provider secrets in client code.
+- No feature, browser result or deployment is considered verified
+  without evidence.
 
-## Project continuity and architecture
+## Continuity
 
 - `AGENTS.md` — operating and engineering contract
 - `PROJECT_STATE.md` — current verified state and blockers
-- `PLAN.md` / `TASKS.md` — active milestone and acceptance criteria
-- `SESSION_PROTOCOL.md` / `docs/SESSION_HANDOFF.md` — how to resume in a new conversation
-- `docs/architecture/nextjs-platform-architecture.md` — route, tenant, auth, booking, template and AI boundary decisions
-- `docs/repository-audit.md` — review of the target and adjacent repositories
-- `docs/roadmap/public-platform-foundation.md` — phased delivery plan
-- `docs/design-research-log.md` — evidence and visual reference limitations
-- `docs/MASTER_PLAN_MENUUN_SITE.md` and `docs/SESSION_CONTINUITY.md` — legacy continuity notes; reconcile their branch/database statements against live evidence before any database operation
-
-## Release safety
-
-Vercel deployment API previously returned HTTP 402 for a daily deployment quota. Do not retry deployment attempts until the quota is rechecked. Do not merge the active draft PR, change the production domain, modify Vercel settings, or apply database migrations without explicit authorization and verified checks.
-
-
-## Supabase SSR authentication foundation — Phase 2 in progress
-
-This branch adds the SSR client/session foundation only. The login and signup screens remain staged; no account creation is enabled, and a valid identity is **not** yet proof of business membership or tenant authorization.
-
-### Local configuration
-
-1. Copy `.env.example` to `.env.local`.
-2. In the Supabase dashboard, open **Project Settings → API Keys** and copy the project URL and **publishable** key (or the legacy anon key only if the project has not moved to publishable keys).
-3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. Never use a secret/service-role key in either variable.
-4. Restart the local Next.js server after editing environment variables.
-5. Keep the real `.env.local` out of Git; only the empty example belongs in the repository.
-
-### Hosting and Supabase dashboard steps — manual, not performed by this change
-
-- Add the same two public values to the Vercel project's **Preview** environment first. Add them to Production only after the auth configuration and release review are approved.
-- In Supabase **Authentication → URL Configuration**, set the Site URL to the intended canonical origin and add exact local/preview callback URLs to Redirect URLs. Avoid broad wildcard patterns in production.
-- Before enabling public signup, separately verify email delivery, recovery templates, rate limits, redirect allowlists, leaked-password protection, and session revocation. The live project's leaked-password protection was reported disabled during the read-only audit.
-- Do not enable signup yet. The UI flow, email lifecycle, business membership checks, RLS validation, and production browser tests are not complete.
-
-### Current security behavior
-
-- Browser and request-scoped server clients use only the public URL and publishable key.
-- `middleware.ts` refreshes/validates Supabase claims and avoids shared caching of refreshed-session responses.
-- `/owner`, `/app`, and `/platform-admin` fail closed when identity cannot be verified; public marketing, login, and signup routes remain reachable.
-- `getVerifiedClaims()` validates identity with `auth.getClaims()`; it intentionally does not treat `getSession()` as proof of identity.
-- Auth callback and sign-out redirects are restricted to local same-origin paths.
-- **Not yet implemented:** login/signup form integration, verified business membership/role checks, tenant provisioning, RLS integration tests, real email delivery/recovery tests, browser E2E, and production enablement.
-
-
-## AI tools and workflow reference
-
-The Arabic catalog of connected tools, design/engineering workflows, practical Menuun examples, and verification boundaries is maintained in [`docs/AI_TOOLS_CATALOG_AR.md`](docs/AI_TOOLS_CATALOG_AR.md). Update that catalog when additional tools are documented; tool names alone do not prove a connector is available or has been executed.
+- `TASKS.md` — open work
+- `docs/SESSION_HANDOFF.md` — latest handoff
+- `docs/AI_TOOLS_CATALOG_AR.md` — AI tools catalog (read before AI work)

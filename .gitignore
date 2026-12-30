@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+coverage/
+
+# Environment — never commit secrets (.env.example is the only exception)
+.env
+.env.*
+!.env.example
+
+# Generated static copies (scripts/copy-static.mjs)
+public/templates/
+public/assets/brand/
+
+# Test artifacts
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Local tooling
+.vercel/
+*.tsbuildinfo
+.DS_Store

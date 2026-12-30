@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const pageUrl = process.env.MENUUN_PUBLIC_COPY_URL || "https://menuun-sites.vercel.app/s/atelier-09";
+// Live check is opt-in: set MENUUN_PUBLIC_COPY_URL to run it. The
+// default suite must stay deterministic and offline.
+const pageUrl = process.env.MENUUN_PUBLIC_COPY_URL || "";
 const forbidden = /\bdemo\b|\blorem\b|\bplaceholder\b|تجريبي|تجريبية|نموذج|لوريم/i;
 const stripUrls = value => value.replace(/https?:[/][/][^\s"'<>]+/gi, " ");
 
-test("public page excludes demo copy from visible text, alt text, metadata, JSON-LD and comments", async () => {
+test("public page excludes demo copy from visible text, alt text, metadata, JSON-LD and comments", { skip: pageUrl ? false : "MENUUN_PUBLIC_COPY_URL not set (opt-in live check)" }, async () => {
   const response = await fetch(pageUrl, { signal: AbortSignal.timeout(15000) });
   assert.equal(response.status, 200, "public salon page should return HTTP 200");
   const html = await response.text();

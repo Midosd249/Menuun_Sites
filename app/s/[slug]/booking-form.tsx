@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./public-salon.module.css";
+import { emptyStateMessage } from "@/lib/public-salon-cta.mjs";
 
 type Service = { id: string; name_ar: string; name_en?: string; price_sar: number; duration_minutes: number };
 type Barber = { id: string; display_name: string };
 
 type Slot = { starts_at: string; barber_id: string; barber_name: string };
-type Props = { slug: string; services: Service[]; barbers: Barber[]; timezone: string; language?: "ar" | "en" };
+type Props = { slug: string; services: Service[]; barbers: Barber[]; timezone: string; language?: "ar" | "en"; hasContact?: boolean };
 
 function dateInZone(timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -29,11 +30,12 @@ function errorMessage(message: string, english: boolean) {
   if (/SLOT|EXCLUSION|duplicate key|no rows/i.test(message)) return english ? "That time is no longer available. Refresh and choose another." : "هذا الموعد لم يعد متاحًا. حدّث الأوقات واختر موعدًا آخر.";
   if (/SALON_NOT_AVAILABLE|SERVICE_NOT_AVAILABLE|BARBER_NOT_AVAILABLE/i.test(message)) return english ? "The salon or service is no longer available." : "تعذّر إتمام الطلب لأن الصالون أو الخدمة لم تعد متاحة.";
   if (/OUTSIDE_BUSINESS_HOURS|INVALID_APPOINTMENT_TIME|INVALID_AVAILABILITY_DATE/i.test(message)) return english ? "That time is unavailable. Choose another time." : "الوقت المختار غير متاح. اختر وقتًا آخر.";
+  if (/BOOKING_RATE_LIMITED/i.test(message)) return english ? "Too many requests right now. Please wait a while and try again, or contact the salon directly." : "وصلت طلبات كثيرة مؤخراً. انتظر قليلاً وحاول مرة أخرى، أو تواصل مع الصالون مباشرة.";
   if (/INVALID_CUSTOMER_PHONE/i.test(message)) return english ? "Check the phone number and try again." : "تحقق من رقم الجوال وأعد المحاولة.";
   return english ? "We could not send your request. Please try again." : "لم نتمكن من إرسال طلب الحجز الآن. يرجى المحاولة مرة أخرى.";
 }
 
-export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar" }: Props) {
+export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false }: Props) {
   const english = language === "en";
   const today = useMemo(() => dateInZone(timezone || "Asia/Riyadh"), [timezone]);
   const maxDate = useMemo(() => {
@@ -149,7 +151,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
   }
 
   if (!services.length) {
-    return <section className={styles.bookingSection} id="booking"><p className={styles.eyebrow}>{english ? "BOOKING" : "الحجز المباشر"}</p><h2>{english ? "Start by choosing a service." : "ابدأ باختيار خدمتك."}</h2><p className={styles.bookingHint}>{english ? "No services are available for online booking. Contact the salon for assistance." : "لا توجد خدمات متاحة للحجز حاليًا. تواصل مع الصالون للاستفسار."}</p></section>;
+    return <section className={styles.bookingSection} id="booking"><p className={styles.eyebrow}>{english ? "BOOKING" : "الحجز المباشر"}</p><h2>{english ? "Booking is not available yet." : "الحجز غير متاح حاليًا."}</h2><p className={styles.bookingHint}>{emptyStateMessage("booking", english, hasContact)}</p></section>;
   }
 
   return <section className={styles.bookingSection} id="booking">
@@ -179,7 +181,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       </div>
       {notice?.kind === "error" && <p className={styles.bookingError} role="alert">{notice.text}</p>}
       <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || !selectedSlot}>{submitting ? english ? "Sending request..." : "جارٍ إرسال الطلب..." : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
-      <p className={styles.bookingDisclaimer}>{english ? "Submitting a request does not automatically confirm the appointment. The salon must review and confirm it." : "إرسال الطلب لا يعني تأكيد الموعد تلقائيًا؛ سيظهر للصالون بانتظار المراجعة والتأكيد."}</p>
+      <p className={styles.bookingDisclaimer}>{english ? "Submitting a request does not automatically confirm the appointment. The salon must review and confirm it; unconfirmed requests expire automatically after 24 hours." : "إرسال الطلب لا يعني تأكيد الموعد تلقائيًا؛ سيظهر للصالون بانتظار المراجعة والتأكيد، وينتهي الطلب غير المؤكد تلقائياً بعد 24 ساعة."}</p>
     </form>}
   </section>;
 }
