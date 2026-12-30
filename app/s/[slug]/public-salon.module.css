@@ -521,3 +521,309 @@
 .locationFeatureCopy .eyebrow{color:#4d6a38}
 .templateOasis .locationFeatureCopy .eyebrow{color:#526d4c}
 .templateRose .locationFeatureCopy .eyebrow{color:#d29a70}
+
+/* ==========================================================================
+   BATCH 2 TEMPLATE LAYER — approved identity spec (2026-12-30)
+   Token layer above the existing templates; template_key values unchanged:
+   templateRose = Forge Men, templateOasis = Oasis, templateAtelier = Atelier.
+   No functional text below 13px here, fields 16px, touch targets 44px+.
+   ========================================================================== */
+.site{
+  --tpl-bg:#211D19;--tpl-surface:#2A251F;--tpl-surface-2:#332C24;
+  --tpl-ink:#F2EDE0;--tpl-muted:#C9BFA9;--tpl-accent:#E0A878;
+  --tpl-accent-ink:#211D19;--tpl-line:#4A4034;
+  --tpl-info-bg:#F4EFE3;--tpl-info-ink:#2A2118;--tpl-info-muted:#5C5142;
+  --tpl-radius:4px 24px 4px 24px;--tpl-radius-sm:4px 14px 4px 14px;
+  --tpl-heading:var(--font-serif-ar),var(--font-serif-en),serif;
+  background:var(--tpl-bg);color:var(--tpl-ink);
+  font-family:var(--font-ui-ar),var(--font-ui-en),system-ui,sans-serif;
+  font-size:1rem;line-height:1.75;letter-spacing:0;
+}
+.site[dir="ltr"]{font-family:var(--font-ui-en),var(--font-ui-ar),system-ui,sans-serif}
+/* Forge Men — near-black green, ivory, signal lime, sharp corners, Cairo 800 */
+.templateRose{
+  --tpl-bg:#101613;--tpl-surface:#171E1A;--tpl-surface-2:#1E2822;
+  --tpl-ink:#F2EDE0;--tpl-muted:#B9C0B2;--tpl-accent:#D7F07A;
+  --tpl-accent-ink:#101613;--tpl-line:#2E3A33;
+  --tpl-info-bg:#F2EDE0;--tpl-info-ink:#17211B;--tpl-info-muted:#46523F;
+  --tpl-radius:6px;--tpl-radius-sm:4px;
+  --tpl-heading:var(--font-display-ar),var(--font-ui-en),sans-serif;
+  background:var(--tpl-bg);color:var(--tpl-ink);
+}
+/* Oasis — ivory, sage, clay, arches and soft cards */
+.templateOasis{
+  --tpl-bg:#F4EFE3;--tpl-surface:#FFFCF5;--tpl-surface-2:#EFE9DC;
+  --tpl-ink:#26332A;--tpl-muted:#4E5D50;--tpl-accent:#405C46;
+  --tpl-accent-ink:#FFFCF5;--tpl-line:#D8CFBB;
+  --tpl-info-bg:#EFE9DC;--tpl-info-ink:#26332A;--tpl-info-muted:#4E5D50;
+  --tpl-radius:20px;--tpl-radius-sm:14px;
+  --tpl-heading:var(--font-serif-ar),var(--font-serif-en),serif;
+  background:var(--tpl-bg);color:var(--tpl-ink);
+}
+/* Atelier — charcoal, copper, asymmetric editorial forms */
+.templateAtelier{
+  --tpl-bg:#211D19;--tpl-surface:#2A251F;--tpl-surface-2:#332C24;
+  --tpl-ink:#F2EDE0;--tpl-muted:#C9BFA9;--tpl-accent:#E0A878;
+  --tpl-accent-ink:#211D19;--tpl-line:#4A4034;
+  --tpl-info-bg:#F4EFE3;--tpl-info-ink:#2A2118;--tpl-info-muted:#5C5142;
+  --tpl-radius:4px 24px 4px 24px;--tpl-radius-sm:4px 14px 4px 14px;
+  --tpl-heading:var(--font-serif-ar),var(--font-serif-en),serif;
+  background:var(--tpl-bg);color:var(--tpl-ink);
+}
+.site :focus-visible{outline:3px solid var(--tpl-accent);outline-offset:3px}
+.templateOasis :focus-visible{outline-color:#405C46}
+.topline{font-size:.8125rem;color:var(--tpl-muted);border-bottom-color:var(--tpl-line);padding-block:12px}
+.header{border-bottom-color:var(--tpl-line)}
+.brand strong{font-family:var(--tpl-heading);font-size:1.125rem;color:var(--tpl-ink)}
+.brand small{font-family:var(--font-ui-en),sans-serif;font-size:.8125rem;letter-spacing:.08em;color:var(--tpl-muted)}
+.brandMark{border-color:var(--tpl-accent);color:var(--tpl-accent);border-radius:var(--tpl-radius-sm)}
+.header nav a{font-size:.9375rem;color:var(--tpl-muted);min-height:44px;display:inline-flex;align-items:center;
+  transition:color 140ms cubic-bezier(.22,.61,.21,1)}
+.header nav a:hover{color:var(--tpl-accent)}
+.templateOasis .header nav a:hover{color:#8A4F3A}
+.shareButton,.secondaryButton,.languageToggle{min-height:44px;padding:10px 18px;
+  border:1px solid var(--tpl-line);background:transparent;color:var(--tpl-ink);
+  border-radius:var(--tpl-radius-sm);font-size:.9375rem;font-weight:600}
+.shareButton:hover,.secondaryButton:hover,.languageToggle:hover{border-color:var(--tpl-accent);color:var(--tpl-accent)}
+.templateOasis .shareButton:hover,.templateOasis .secondaryButton:hover,
+.templateOasis .languageToggle:hover{color:#8A4F3A;border-color:#8A4F3A}
+.qrPanel{background:#FFFCF5;color:#17211B;border-radius:20px}
+.qrPanel strong{font-size:1rem}
+.qrPanel p{font-size:.875rem;color:#3E4A41}
+.qrPanel small{font-size:.8125rem;color:#556257}
+.qrDownload,.copyButton{min-height:48px;font-size:.9375rem;font-weight:700;border-radius:10px}
+.qrDownload{background:#173D30;color:#FFFCF5}
+.copyButton{color:#173D30;border-color:#8F8672}
+.hero h1{font-family:var(--tpl-heading);font-size:clamp(2.5rem,6vw,4.25rem);
+  line-height:1.35;letter-spacing:0;color:var(--tpl-ink)}
+.templateRose .hero h1{font-weight:800}
+.templateOasis .hero h1,.templateAtelier .hero h1{font-weight:600}
+.eyebrow{font-family:var(--font-ui-ar),var(--font-ui-en),sans-serif;font-size:.8125rem;
+  font-weight:700;letter-spacing:0;color:var(--tpl-accent)}
+.site[dir="ltr"] .eyebrow{letter-spacing:.1em;text-transform:uppercase}
+.templateOasis .eyebrow{color:#8A4F3A}
+.description{font-size:1.0625rem;line-height:1.95;color:var(--tpl-muted)}
+.primaryButton{min-height:52px;padding:14px 24px;background:var(--tpl-accent);color:var(--tpl-accent-ink);
+  border:1px solid var(--tpl-accent);border-radius:var(--tpl-radius-sm);
+  font-size:1rem;font-weight:800;
+  transition:transform 220ms cubic-bezier(.22,.61,.21,1),background 140ms cubic-bezier(.22,.61,.21,1)}
+.primaryButton:hover{transform:translateY(-2px)}
+.templateRose .primaryButton:hover{background:#E4F79B;color:#101613}
+.templateOasis .primaryButton:hover{background:#33493A;color:#FFFCF5}
+.templateAtelier .primaryButton:hover{background:#EBC09A;color:#211D19}
+.quickFacts{font-size:.9375rem;color:var(--tpl-muted)}
+.quickFacts a{min-height:44px;display:inline-flex;align-items:center}
+.quickFacts a:hover{color:var(--tpl-accent)}
+.templateOasis .quickFacts a:hover{color:#8A4F3A}
+.heroVisual{border:1px solid var(--tpl-line);border-radius:var(--tpl-radius);overflow:hidden;background:var(--tpl-surface)}
+.templateOasis .heroVisual{border-radius:220px 220px 20px 20px}
+.templateAtelier .heroVisual{border-radius:4px 120px 4px 24px;box-shadow:24px 24px 0 rgba(224,168,120,.12)}
+.templateRose .heroVisual{border-radius:6px;box-shadow:18px 18px 0 rgba(215,240,122,.1)}
+.artCard{background:linear-gradient(150deg,var(--tpl-surface-2),var(--tpl-bg));border:1px solid var(--tpl-line)}
+.templateOasis .artCard{border-radius:200px 200px 14px 14px}
+.templateAtelier .artCard{border-radius:4px 100px 4px 18px}
+.artNumber,.artCard small{font-family:var(--font-ui-ar),var(--font-ui-en),sans-serif;
+  font-size:.875rem;letter-spacing:0;color:var(--tpl-muted);line-height:1.8}
+.artGlyph{color:var(--tpl-accent);font-family:var(--tpl-heading)}
+.templateOasis .artGlyph{color:#8A4F3A}
+.artCard strong{font-family:var(--tpl-heading);color:var(--tpl-ink)}
+.visualCaption{font-size:.875rem;color:#F2EDE0}
+.templateOasis .visualCaption{color:#FFFCF5}
+.sectionHeading h2,.infoIntro h2,.locationFeatureCopy h2{font-family:var(--tpl-heading);
+  font-size:clamp(1.625rem,3.5vw,2.375rem);line-height:1.45;letter-spacing:0;color:var(--tpl-ink)}
+.templateRose .sectionHeading h2{font-weight:800}
+.sectionHeading>p{font-size:.9375rem;line-height:1.95;color:var(--tpl-muted)}
+
+/* services: clear price + duration, featured badge, designed empty state */
+.services{border-top-color:var(--tpl-line)}
+.service{border-bottom-color:var(--tpl-line);padding-block:24px}
+.templateOasis .service,.templateRose .service,.templateAtelier .service{
+  background:var(--tpl-surface);border:1px solid var(--tpl-line);border-radius:var(--tpl-radius)}
+.templateOasis .service{border-radius:20px;box-shadow:0 4px 14px rgba(38,51,42,.07)}
+.templateRose .service{border-radius:6px}
+.serviceImage{background:var(--tpl-surface-2);border-color:var(--tpl-line);border-radius:var(--tpl-radius-sm)}
+.serviceImage>span,.imagePlaceholderLabel{font-size:.8125rem;background:rgba(16,22,19,.88);color:#F2EDE0;
+  padding:6px 10px;border-radius:999px}
+.serviceIndex{font-family:var(--font-ui-en),sans-serif;font-size:.875rem;font-weight:700;color:var(--tpl-accent)}
+.templateOasis .serviceIndex{color:#8A4F3A}
+.serviceInfo h3{font-family:var(--tpl-heading);font-size:1.25rem;line-height:1.5;color:var(--tpl-ink);
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.templateRose .serviceInfo h3{font-weight:800}
+.featuredBadge{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 12px;
+  border-radius:999px;background:var(--tpl-accent);color:var(--tpl-accent-ink);
+  font-family:var(--font-ui-ar),var(--font-ui-en),sans-serif;font-size:.8125rem;font-weight:800;line-height:1.5}
+.templateOasis .featuredBadge{background:#8A4F3A;color:#FFFCF5}
+.serviceInfo p{font-size:.9375rem;line-height:1.95;color:var(--tpl-muted)}
+.serviceInfo>span{display:inline-flex;align-items:center;gap:6px;font-size:.875rem;font-weight:600;color:var(--tpl-muted)}
+.price{font-family:var(--font-display-ar),var(--font-ui-en),sans-serif;font-size:1.25rem;
+  font-weight:800;color:var(--tpl-ink);white-space:normal}
+.serviceAction{display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  padding:10px 16px;border:1px solid var(--tpl-accent);border-radius:var(--tpl-radius-sm);
+  font-size:.9375rem;font-weight:700;color:var(--tpl-accent)}
+.serviceAction:hover{background:var(--tpl-accent);color:var(--tpl-accent-ink);text-decoration:none}
+.templateOasis .serviceAction{border-color:#405C46;color:#405C46}
+.templateOasis .serviceAction:hover{background:#405C46;color:#FFFCF5}
+.empty{padding:40px 24px;text-align:center;border:1.5px dashed var(--tpl-line);
+  border-radius:var(--tpl-radius);background:var(--tpl-surface);color:var(--tpl-muted);
+  font-size:.9375rem;line-height:1.95}
+.teamSection{border-top-color:var(--tpl-line)}
+.personImage{background:var(--tpl-surface-2);border:1px solid var(--tpl-line);border-radius:var(--tpl-radius)}
+.templateOasis .personImage{border-radius:160px 160px 14px 14px}
+.templateAtelier .personImage{border-radius:4px 90px 4px 14px}
+.templateRose .personImage{border-radius:6px}
+.personImage span{font-family:var(--tpl-heading);font-size:1.5rem;color:var(--tpl-accent)}
+.templateOasis .personImage span{color:#8A4F3A}
+.person h3{font-family:var(--tpl-heading);font-size:1.125rem;color:var(--tpl-ink)}
+.person p{font-size:.9375rem;line-height:1.95;color:var(--tpl-muted)}
+.gallery img{border:1px solid var(--tpl-line);border-radius:var(--tpl-radius)}
+.templateOasis .gallery img{border-radius:20px}
+.templateRose .gallery img{border-radius:6px}
+.workItem{background:var(--tpl-surface);border:1px solid var(--tpl-line);border-radius:var(--tpl-radius)}
+.workItem figcaption{font-size:.875rem;color:var(--tpl-muted);padding:14px 16px}
+.workItem figcaption span:last-child{font-family:var(--font-ui-en),sans-serif;color:var(--tpl-accent)}
+.templateOasis .workItem figcaption span:last-child{color:#8A4F3A}
+.groomPackage{background:var(--tpl-surface);border:1px solid var(--tpl-line);border-radius:var(--tpl-radius);color:var(--tpl-ink)}
+.groomCopy h3{font-family:var(--tpl-heading);color:var(--tpl-ink)}
+.templateRose .groomCopy h3{font-weight:800}
+.groomCopy>p:not(.eyebrow){font-size:.9375rem;line-height:1.95;color:var(--tpl-muted)}
+.groomCopy ul{font-size:.9375rem;line-height:1.9;color:var(--tpl-ink)}
+.groomMeta{font-size:.9375rem;font-weight:700;color:var(--tpl-accent)}
+.templateOasis .groomMeta{color:#8A4F3A}
+/* info / hours / location */
+.infoSection{background:var(--tpl-info-bg);color:var(--tpl-info-ink)}
+.infoIntro h2{color:var(--tpl-info-ink)}
+.infoIntro .eyebrow{color:#405C46}
+.templateRose .infoIntro .eyebrow{color:#1E4D3B}
+.templateOasis .infoIntro .eyebrow{color:#8A4F3A}
+.templateAtelier .infoIntro .eyebrow{color:#8A5A2B}
+.infoIntro>p:not(.eyebrow){font-size:.9375rem;line-height:1.95;color:var(--tpl-info-muted)}
+.phoneLink{font-family:var(--font-ui-en),sans-serif;font-size:1rem;font-weight:700;color:#1E4D3B;
+  min-height:44px;display:inline-flex;align-items:center}
+.atelierPhone{font-family:var(--font-ui-en),sans-serif;font-size:1rem;color:var(--tpl-accent)}
+.templateOasis .atelierPhone{color:#405C46}
+.hoursCard{background:#FFFCF5;color:#26332A;border:1px solid var(--tpl-line);border-radius:var(--tpl-radius);padding:28px}
+.hoursCard h3{font-family:var(--tpl-heading);font-size:1.25rem;color:#26332A}
+.hoursRow{font-size:.9375rem;border-bottom-color:#DCD5C6;color:#26332A;padding-block:13px}
+.hoursCard .empty{color:#4E5D50;border-color:#8F8672;background:#EFE9DC}
+.location{font-size:.9375rem;line-height:1.95;color:var(--tpl-info-muted)}
+.socialLinks a,.footerSocials a{min-height:44px;padding:10px 16px;border:1px solid var(--tpl-line);
+  border-radius:var(--tpl-radius-sm);font-size:.875rem;font-weight:600;color:var(--tpl-ink)}
+.infoSection .socialLinks a{border-color:#8F8672;color:#26332A}
+.infoSection .socialLinks a:hover{background:#173D30;color:#FFFCF5}
+.footerSocials a{color:var(--tpl-muted)}
+.footerSocials a:hover{color:var(--tpl-accent);border-color:var(--tpl-accent)}
+.locationFeature{background:var(--tpl-info-bg);color:var(--tpl-info-ink)}
+.locationFeatureCopy h2{color:var(--tpl-info-ink)}
+.locationFeatureCopy>p:not(.eyebrow){font-size:.9375rem;line-height:1.95;color:var(--tpl-info-muted)}
+.locationFeatureCopy .eyebrow{color:#405C46}
+.templateOasis .locationFeatureCopy .eyebrow{color:#8A4F3A}
+.templateAtelier .locationFeatureCopy .eyebrow{color:#8A5A2B}
+.locationFeatureCopy .secondaryButton{color:#26332A;border-color:#7C8578}
+.locationFeatureCopy .secondaryButton:hover{color:#1E4D3B;border-color:#1E4D3B}
+.footer{font-size:.875rem;color:var(--tpl-muted);border-top:1px solid var(--tpl-line)}
+.footerBrand{font-family:var(--tpl-heading);font-size:1rem;color:var(--tpl-ink)}
+.footerBrand span{color:var(--tpl-accent)}
+.footer>a:last-child{min-height:44px;display:inline-flex;align-items:center}
+.footer>a:last-child:hover{color:var(--tpl-accent)}
+.templateOasis .footer>a:last-child:hover{color:#8A4F3A}
+/* booking */
+.bookingSection{border-top-color:var(--tpl-line)}
+.bookingForm{border:1px solid var(--tpl-line);background:var(--tpl-surface);border-radius:var(--tpl-radius)}
+.bookingFields label{font-size:.9375rem;font-weight:600;color:var(--tpl-ink)}
+.bookingFields input,.bookingFields select,.bookingFields textarea{
+  border:1px solid var(--tpl-line);background:var(--tpl-bg);color:var(--tpl-ink);
+  border-radius:var(--tpl-radius-sm);padding:13px 14px;font-size:16px;min-height:52px;line-height:1.6}
+.templateOasis .bookingFields input,.templateOasis .bookingFields select,
+.templateOasis .bookingFields textarea{background:#FFFCF5;border-color:#7C8578;color:#26332A;color-scheme:light}
+.bookingFields input:focus,.bookingFields select:focus,.bookingFields textarea:focus{
+  outline:3px solid var(--tpl-accent);outline-offset:2px;border-color:var(--tpl-accent)}
+.templateOasis .bookingFields input:focus,.templateOasis .bookingFields select:focus,
+.templateOasis .bookingFields textarea:focus{outline-color:#405C46;border-color:#405C46}
+.slotBlock{border-block-color:var(--tpl-line)}
+.slotHeading h3{font-family:var(--tpl-heading);font-size:1.125rem;color:var(--tpl-ink)}
+.slotHeading span{font-size:.875rem;color:var(--tpl-muted)}
+.slotButton,.slotSelected{min-height:56px;border:1px solid var(--tpl-line);background:transparent;
+  color:var(--tpl-ink);border-radius:var(--tpl-radius-sm);padding:12px 10px}
+.slotButton:hover{border-color:var(--tpl-accent)}
+.slotSelected{background:var(--tpl-accent);border-color:var(--tpl-accent);color:var(--tpl-accent-ink)}
+.slotButton strong,.slotSelected strong{font-size:1rem}
+.slotButton small,.slotSelected small{font-size:.8125rem;opacity:1;color:inherit}
+.bookingSubmit{min-height:52px;padding:14px 26px;background:var(--tpl-accent);color:var(--tpl-accent-ink);
+  border:1px solid var(--tpl-accent);border-radius:var(--tpl-radius-sm);font-size:1rem;font-weight:800}
+.bookingSubmit:disabled{background:#E8E3D6;border-color:#E8E3D6;color:#5B665C;opacity:1;cursor:not-allowed}
+.bookingHint,.bookingDisclaimer{font-size:.9375rem;line-height:1.95;color:var(--tpl-muted)}
+.bookingError{border-inline-start:4px solid #E8A08D;background:rgba(156,52,39,.18);color:#F6D9D1;
+  font-size:.9375rem;line-height:1.9;border-radius:var(--tpl-radius-sm)}
+.templateOasis .bookingError{background:#FBE9E4;color:#9C3427;border-inline-start-color:#9C3427}
+.bookingSuccess{border:1px solid var(--tpl-accent);background:var(--tpl-surface);border-radius:var(--tpl-radius)}
+.successMark{border-color:var(--tpl-accent);color:var(--tpl-accent)}
+.templateOasis .successMark{color:#405C46;border-color:#405C46}
+.bookingSuccess h3{font-family:var(--tpl-heading);font-size:1.375rem;color:var(--tpl-ink)}
+.bookingSuccess p{font-size:.9375rem;line-height:1.95;color:var(--tpl-muted)}
+.bookingSuccess small{font-family:var(--font-ui-en),sans-serif;font-size:.875rem;color:var(--tpl-accent)}
+.templateOasis .bookingSuccess small{color:#405C46}
+@media(max-width:640px){
+  .topline{font-size:.8125rem}
+  .brand strong{font-size:1rem}
+  .brand small{font-size:.8125rem}
+  .shareButton{padding:10px 14px;font-size:.875rem}
+  .languageToggle{font-size:.875rem;padding:10px 14px}
+  .hero h1{font-size:clamp(2.5rem,11vw,3.25rem)}
+  .description{font-size:1rem}
+  .primaryButton,.secondaryButton{font-size:.9375rem}
+  .quickFacts{font-size:.875rem}
+  .serviceInfo h3{font-size:1.125rem}
+  .serviceInfo p{font-size:.875rem}
+  .price{font-size:1.125rem}
+  .workItem figcaption{font-size:.8125rem}
+  .footer{font-size:.8125rem}
+  /* sticky booking bar reuses the existing hero actions structure */
+  .site{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .heroActions{position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;
+    display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    background:var(--tpl-surface);border-top:1px solid var(--tpl-line);
+    box-shadow:0 -8px 28px rgba(16,22,19,.18)}
+  .heroActions .primaryButton{flex:1}
+  .heroActions .secondaryButton{flex:0 1 auto}
+}
+@media(max-width:360px){
+  .shareButton{font-size:.8125rem;padding:10px 12px}
+  .heroActions .secondaryButton{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .site *, .site *::before, .site *::after{
+    animation-duration:0ms!important;transition-duration:0ms!important;scroll-behavior:auto!important}
+  .primaryButton:hover{transform:none}
+}
+
+/* Batch 2 visual QA fixes (2026-12-30, independent review).
+   1) Atelier service rows became bordered cards in the batch-2 layer but
+      kept zero inline padding, so titles/descriptions/prices sat flush on
+      the card edge and Arabic glyphs were clipped by the border.
+   2) The mobile sticky booking bar targeted every .heroActions, including
+      the location section's, so two fixed bars stacked over the page (and
+      over the booking form). Scope it to the hero only.
+   3) Forge service index overlapped the service title on phones (index and
+      info shared a grid row); give the card one column with explicit rows. */
+.templateAtelier .service{padding-inline:18px;overflow:hidden}
+@media(max-width:640px){
+  .heroActions{position:static;inset-inline:auto;bottom:auto;z-index:auto;margin-top:30px;
+    display:flex;gap:12px;padding:0;background:transparent;border-top:0;box-shadow:none}
+  .hero .heroActions{position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;
+    display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    background:var(--tpl-surface);border-top:1px solid var(--tpl-line);
+    box-shadow:0 -8px 28px rgba(16,22,19,.18)}
+  .hero .heroActions .primaryButton{flex:1}
+  .hero .heroActions .secondaryButton{flex:0 1 auto}
+  .templateRose .service{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto}
+  .templateRose .serviceIndex{grid-column:1;grid-row:1;padding:16px 18px 0}
+  .templateRose .serviceInfo{grid-column:1;grid-row:2}
+  .templateRose .price{grid-column:1;grid-row:3}
+  .templateRose .serviceImage{grid-column:1;grid-row:4}
+  .templateRose .serviceActions{grid-column:1;grid-row:5}
+}
+@media(max-width:640px){
+  /* Sticky bar keeps Book + WhatsApp on one row; "Explore services" is
+     reachable by scrolling and made the bar wrap to two rows. */
+  .hero .heroActions:has(.primaryButton) .secondaryButton:last-of-type{display:none}
+}
