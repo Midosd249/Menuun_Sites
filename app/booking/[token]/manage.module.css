@@ -271,3 +271,6 @@
 }
 .contactRow { display: flex; flex-wrap: wrap; gap: 10px; }
 .contactRow > * { flex: 1 1 150px; }
+
+.terminalDetail{margin:18px auto 4px;max-width:520px;text-align:start;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.25);border-radius:14px;padding:16px 18px;line-height:1.9}
+.terminalDetail p{margin:0 0 8px}.terminalDetail p:last-child{margin-bottom:0}

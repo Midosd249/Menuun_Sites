@@ -195,7 +195,7 @@ test("assistant route enforces guard, per-salon cap and usage recording", () => 
 });
 
 test("salon page emits JSON-LD and canonical on public origin", () => {
-  const page = read("app/s/[slug]/page.tsx");
+  const page = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
   assert.match(page, /application\/ld\+json/);
   assert.match(page, /LocalBusiness/);
   assert.match(page, /getMenuunPublicOrigin/);

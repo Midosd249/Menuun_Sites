@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const brandingSource = read("../app/s/[slug]/salon-branding.ts");
 const compiled = ts.transpile(brandingSource, { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 });
 const branding = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
-const page = read("../app/s/[slug]/page.tsx");
+const page = (read("../app/s/[slug]/page.tsx") + read("../app/s/[slug]/public-salon-view.tsx"));
 const css = read("../app/s/[slug]/public-salon.module.css");
 const owner = read("../app/owner/page.tsx");
 const stats = read("../app/owner/notifications-stats.tsx");

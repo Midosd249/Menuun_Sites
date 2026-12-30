@@ -113,7 +113,7 @@ test("public booking confirmation shows the manage link with copy/WhatsApp/save"
   assert.ok(form.includes("Cancellation policy"));
   // The public page reads the dedicated policy RPC (never phantom
   // salons columns), degrading pre-migration.
-  const salonPage = read("app/s/[slug]/page.tsx");
+  const salonPage = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
   assert.ok(salonPage.includes("get_public_salon_policy"));
   assert.ok(!salonPage.includes('.select("cancel_notice_hours'));
   assert.ok(salonPage.includes("cancelNoticeHours={policy.cancel_notice_hours}"));

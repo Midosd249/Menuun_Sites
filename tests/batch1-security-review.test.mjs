@@ -141,7 +141,7 @@ test("OG and JSON-LD carry no raw or expiring signed media image", () => {
   // Salon media lives in private buckets: a raw stored URL is dead and a
   // signed URL expires, so metadata honestly omits the image (the platform
   // wordmark must not be injected into salon templates either).
-  const page = read("app/s/[slug]/page.tsx");
+  const page = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
   assert.doesNotMatch(page, /images:result\.salon\.logo_url/);
   assert.doesNotMatch(page, /image: logoUrl/);
   assert.doesNotMatch(page, /openGraph:\{[^}]*images:/);

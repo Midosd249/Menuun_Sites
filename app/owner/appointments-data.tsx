@@ -68,6 +68,7 @@ export type AppointmentRow = {
   phone_masked?: boolean;
   internal_note?: string | null;
   cancellation_reason?: string | null;
+  cancellation_reason_client?: string | null;
   archived_at?: string | null;
   // Guarded manual deposit (readiness close).
   deposit_status?: string | null;
@@ -119,7 +120,8 @@ export type DegradedCode =
   | "manual-create-unavailable" // insert is revoked; needs the RPC
   | "availability-local"   // conflict check ran on loaded rows only
   | "payment-unavailable" // record_appointment_payment not live yet
-  | "archive-unavailable"; // archive_finished_appointments not live yet
+  | "archive-unavailable" // archive_finished_appointments not live yet
+  | "client-reason-not-saved"; // terminal-link migration not live yet
 
 export type AdapterResult<T> = { data: T; degraded?: DegradedCode };
 
@@ -497,13 +499,27 @@ export function createAppointmentsAdapter(db: SupabaseClient, salonId: string, r
   }
 
   async function transition(
-    id: string, toStatus: ApptStatus, reason?: string,
+    id: string, toStatus: ApptStatus, reason?: string, clientReason?: string | null,
   ): Promise<AdapterResult<AppointmentRow | null>> {
     const rpc = await db.rpc("set_appointment_status", {
       p_salon_id: salonId, p_appointment_id: id,
       p_status: toStatus, p_reason: reason?.trim() || null,
+      p_client_reason: clientReason?.trim() || null,
     });
     if (!rpc.error) return { data: (rpc.data as AppointmentRow) || null };
+    // Pre-migration backend has no p_client_reason: retry the old
+    // signature so cancellation still works, and say honestly that
+    // the client-visible wording was not saved yet.
+    if (isMissingBackend(rpc.error)) {
+      const legacy = await db.rpc("set_appointment_status", {
+        p_salon_id: salonId, p_appointment_id: id,
+        p_status: toStatus, p_reason: reason?.trim() || null,
+      });
+      if (!legacy.error) {
+        return { data: (legacy.data as AppointmentRow) || null, degraded: clientReason?.trim() ? "client-reason-not-saved" : undefined };
+      }
+      if (!isMissingBackend(legacy.error)) throw legacy.error;
+    }
     if (!isMissingBackend(rpc.error)) throw rpc.error;
     const { data, error } = await db.from("appointments").update({ status: toStatus })
       .eq("id", id).eq("salon_id", salonId).select("id,status").maybeSingle();

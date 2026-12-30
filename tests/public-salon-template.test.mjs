@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-const page = readFileSync(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8");
+const page = (readFileSync(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8") + readFileSync(new URL("../app/s/[slug]/public-salon-view.tsx", import.meta.url), "utf8"))
+  + readFileSync(new URL("../app/s/[slug]/public-salon-view.tsx", import.meta.url), "utf8");
 const salonImage = readFileSync(new URL("../app/s/[slug]/salon-image.tsx", import.meta.url), "utf8");
 const qr = readFileSync(new URL("../app/s/[slug]/qr-share.tsx", import.meta.url), "utf8");
 const booking = readFileSync(new URL("../app/s/[slug]/booking-form.tsx", import.meta.url), "utf8");
@@ -197,8 +198,11 @@ test("public page renders no placeholders and no invented prices", () => {
 });
 
 test("booking query parameter preselects an existing service and keeps the database booking flow", () => {
-  assert.ok(booking.includes('new URLSearchParams(window.location.search).get("service")'));
-  assert.ok(booking.includes('services.some((service) => service.id === requestedService)'));
+  // Service preselection is server-passed + controlled in place now:
+  // no reload, no duplicate slot fetch for the first service.
+  assert.ok(page.includes("initialServiceId"));
+  assert.ok(page.includes("chooseService"));
+  assert.ok(booking.includes("selectedServiceId"));
   assert.ok(booking.includes('rpc("request_salon_appointment"'));
   assert.ok(page.includes("bookingHref(service.id)"));
 });

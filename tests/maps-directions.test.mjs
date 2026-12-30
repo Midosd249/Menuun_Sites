@@ -81,8 +81,7 @@ test("buildDirections: official dir format, origin omitted (device location)", (
 });
 
 test("directions buttons are wired on the public salon and my-appointment pages", () => {
-  const publicPage = readFileSync(
-    new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8");
+  const publicPage = (readFileSync(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8") + readFileSync(new URL("../app/s/[slug]/public-salon-view.tsx", import.meta.url), "utf8"));
   assert.match(publicPage, /buildDirections/);
   assert.match(publicPage, /الاتجاهات/);
   assert.match(publicPage, /latitude/);

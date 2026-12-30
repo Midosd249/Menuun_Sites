@@ -51,7 +51,7 @@ test("legal/support links wired into footer, signup, booking, manage, studio", (
   assert.ok(manage.includes("LEGAL_LINKS") && manage.includes("SUPPORT_WHATSAPP_DISPLAY"));
   const owner = read("app/owner/page.tsx");
   assert.ok(owner.includes("supportWhatsAppUrl") && owner.includes("DepositSettings"));
-  const salon = read("app/s/[slug]/page.tsx");
+  const salon = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
   assert.ok(salon.includes("LEGAL_LINKS") && salon.includes("get_public_salon_deposit"));
 });
 

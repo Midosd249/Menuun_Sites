@@ -21,7 +21,7 @@ test("M5: studio errors are Arabic, specific, never raw DB text", () => {
 });
 
 test("H1: salon page caches getSalon and parallelizes RPCs; middleware skips public auth", () => {
-  const page = read("app/s/[slug]/page.tsx");
+  const page = (read("app/s/[slug]/page.tsx") + read("app/s/[slug]/public-salon-view.tsx"));
   assert.match(page, /const getSalon = cache\(/);
   assert.match(page, /Promise\.allSettled/);
   assert.match(page, /get_public_salon_reviews/);

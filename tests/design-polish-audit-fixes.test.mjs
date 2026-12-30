@@ -7,7 +7,7 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const globals = read("../app/globals.css");
 const auditLayer = globals.slice(globals.indexOf("AUDIT FIXES (2026-12-30"));
 const salonCss = read("../app/s/[slug]/public-salon.module.css");
-const salonPage = read("../app/s/[slug]/page.tsx");
+const salonPage = (read("../app/s/[slug]/page.tsx") + read("../app/s/[slug]/public-salon-view.tsx"));
 const reviews = read("../app/owner/batch8/reviews.tsx");
 const shared = read("../app/owner/batch8/shared.tsx");
 const format = read("../app/owner/batch8/format.mjs");

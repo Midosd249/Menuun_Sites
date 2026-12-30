@@ -92,6 +92,18 @@ const copy = {
     noShowBody: "سجّل الصالون عدم الحضور لهذا الموعد. إن كان ذلك خطأً، تواصل مع الصالون مباشرة.",
     cancelledStateTitle: "هذا الموعد ملغي",
     cancelledStateBody: "هذا الموعد ملغي ولا يحتاج أي إجراء. يمكنك حجز موعد جديد متى شئت.",
+    cancelledBySalon: "ألغى الصالون هذا الموعد.",
+    cancelledByClient: "أُلغي هذا الموعد من رابط الإدارة.",
+    cancelledBySystem: "أُلغي هذا الموعد تلقائياً.",
+    cancellationReasonLabel: "سبب الإلغاء",
+    cancelledAtLabel: "وقت الإلغاء",
+    cancellationCodes: {
+      expired_unconfirmed: "انتهت مهلة تأكيد الصالون لهذا الطلب، فأُلغي تلقائياً.",
+      deposit_hold_expired: "انتهت مهلة العربون، فأُلغي الحجز وتحرر الوقت.",
+      deposit_rejected: "لم يؤكد الصالون استلام العربون، فأُلغي الحجز.",
+      rejected_by_salon: "اعتذر الصالون عن قبول هذا الموعد.",
+      client_deletion_request: "أُلغي هذا الموعد بناءً على طلب حذف البيانات.",
+    } as Record<string, string>,
     // token states (no data revealed)
     invalidTitle: "الرابط غير صالح أو منتهٍ",
     invalidBody: "هذا الرابط غير صالح أو انتهت صلاحيته أو استُبدل برابط أحدث. تأكد من استخدام أحدث رابط وصلك، أو تواصل مع الصالون للحصول على رابط جديد.",
@@ -175,6 +187,18 @@ const copy = {
     noShowBody: "The salon recorded a no-show for this appointment. If that is a mistake, contact the salon directly.",
     cancelledStateTitle: "This appointment is cancelled",
     cancelledStateBody: "This appointment is cancelled and needs no action. Book a new one whenever you like.",
+    cancelledBySalon: "The salon cancelled this appointment.",
+    cancelledByClient: "This appointment was cancelled from the manage link.",
+    cancelledBySystem: "This appointment was cancelled automatically.",
+    cancellationReasonLabel: "Cancellation reason",
+    cancelledAtLabel: "Cancelled at",
+    cancellationCodes: {
+      expired_unconfirmed: "The salon confirmation window ended, so this request was cancelled automatically.",
+      deposit_hold_expired: "The deposit deadline passed, so the hold was cancelled and the time released.",
+      deposit_rejected: "The salon did not confirm the deposit, so the booking was cancelled.",
+      rejected_by_salon: "The salon could not accept this appointment.",
+      client_deletion_request: "This appointment was cancelled following a data-deletion request.",
+    } as Record<string, string>,
     invalidTitle: "This link is invalid or expired",
     invalidBody: "This link is invalid, has expired, or was replaced by a newer one. Make sure you use the newest link you received, or contact the salon for a new link.",
     rateLimitedTitle: "Too many attempts right now",
@@ -363,7 +387,7 @@ export default function ManageBooking({ token, initialLang }: {
         {appt && state && (
           <>
             <Ticket appt={appt} t={t} lang={lang} salonName={salonName} state={state} />
-            {appt.depositStatus === "awaiting" && (
+            {state === "active" && appt.depositStatus === "awaiting" && (
               <p className={styles.footerNote} role="note">
                 {lang === "en"
                   ? `Deposit awaiting: transfer ${appt.depositAmountSar ?? ""} SAR directly to the salon${appt.depositDeadline ? ` before ${new Date(appt.depositDeadline).toLocaleString("en-GB", { timeZone: appt.timezone || "Asia/Riyadh" })}` : ""} and send them the notice. Your appointment confirms once the salon confirms receipt; if the deadline passes, the hold cancels automatically.`
@@ -371,7 +395,7 @@ export default function ManageBooking({ token, initialLang }: {
                 {appt.depositInstructions ? <>{" "}{appt.depositInstructions}</> : null}
               </p>
             )}
-            {appt.depositStatus === "confirmed" && (
+            {state === "active" && appt.depositStatus === "confirmed" && (
               <p className={styles.footerNote} role="note">
                 {lang === "en" ? "Deposit confirmed by the salon ✓" : "أكّد الصالون استلام العربون ✓"}
               </p>
@@ -415,6 +439,26 @@ export default function ManageBooking({ token, initialLang }: {
                   : state === "no_show" ? t.noShowBody
                   : t.expiredBody
                 }</p>
+                {(state === "cancelled" || state === "expired") && (
+                  <div className={styles.terminalDetail}>
+                    <p>{
+                      appt.cancellationCode && t.cancellationCodes[appt.cancellationCode]
+                        ? t.cancellationCodes[appt.cancellationCode]
+                        : appt.cancellationActor === "salon" ? t.cancelledBySalon
+                        : appt.cancellationActor === "system" ? t.cancelledBySystem
+                        : t.cancelledByClient
+                    }</p>
+                    {appt.cancellationReason && (
+                      <p><strong>{t.cancellationReasonLabel}:</strong> {appt.cancellationReason}</p>
+                    )}
+                    {appt.cancelledAt && (
+                      <p><strong>{t.cancelledAtLabel}:</strong>{" "}
+                        {dayLabelFromKey(dayKeyInTz(appt.cancelledAt, appt.timezone), lang, appt.timezone)}
+                        {" · "}{timeLabel(appt.cancelledAt, lang, appt.timezone)}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {(salonPageHref || waHref) && (
                   <div className={styles.stateActions}>
                     {salonPageHref && (
@@ -577,7 +621,12 @@ function Ticket({ appt, t, lang, salonName, state }: {
         <p className={styles.eyebrow}>{t.eyebrow}</p>
         <h1 className={styles.salonName}>{salonName || t.brand}</h1>
         <p className={styles.greeting}>
-          {appt.customerName ? t.greeting(appt.customerName) : t.greetingPlain}
+          {state === "active"
+            ? (appt.customerName ? t.greeting(appt.customerName) : t.greetingPlain)
+            : state === "cancelled" ? t.cancelledStateBody
+            : state === "completed" ? t.completedBody
+            : state === "no_show" ? t.noShowBody
+            : t.expiredBody}
         </p>
         <div className={styles.statusRow}>
           <span className={`${styles.statusPill} ${statusClass}`}>
