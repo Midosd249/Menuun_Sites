@@ -92,7 +92,7 @@ async function loadPublicSalonContext(slug: string) {
   if (error || !salon) return null;
 
   const [servicesResult, hoursResult, barbersResult] = await Promise.all([
-    db.from("services").select("name_ar,name_en,description_ar,description_en,price_sar,duration_minutes").eq("salon_id", salon.id).eq("is_active", true).order("sort_order").limit(30),
+    db.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes").eq("salon_id", salon.id).eq("is_active", true).order("sort_order").limit(30),
     db.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("salon_id", salon.id).order("weekday").limit(7),
     db.from("barbers").select("display_name,display_name_en,title_ar,title_en,specialties_ar,specialties_en").eq("salon_id", salon.id).eq("is_active", true).order("sort_order").limit(20),
   ]);
@@ -109,6 +109,7 @@ async function loadPublicSalonContext(slug: string) {
     phone: salon.phone,
     whatsapp: salon.whatsapp,
     services: (servicesResult.data || []).map((item) => ({
+      id: item.id,
       name_ar: item.name_ar, name_en: item.name_en, description_ar: item.description_ar,
       description_en: item.description_en, price_sar: item.price_sar, duration_minutes: item.duration_minutes,
     })),
@@ -221,6 +222,90 @@ function groundedSalonFallback(
   return (intro + summary + booking).slice(0, 1_200);
 }
 
+
+// Batch 7: real availability from the SAME RPC the booking form uses.
+// Deterministic answer (no provider) so a slot claim can never be
+// invented; the provider path also receives these verified slots and
+// the guard only allows availability sentences naming them exactly.
+// Narrow: an availability term AND a time/appointment context, and never
+// a payment/policy question (those go to the guarded provider/fallback).
+const AVAILABILITY_QUESTION =
+  /(متاح|متوفر|شاغر|فاضي|خالي|available|free slot|open slot)/i;
+const AVAILABILITY_CONTEXT =
+  /(موعد|مواعيد|وقت|أوقات|اوقات|حجز|اليوم|غداً|غدا|بكرة|appointment|slot|time|today|tomorrow|earliest|أقرب|اقرب)/i;
+const PAYMENT_QUESTION =
+  /(دفع|عربون|بطاقة|كاش|نقد|سعر|بكم|يكلف|payment|deposit|card|cash|price|cost)/i;
+function isAvailabilityQuestion(question: string) {
+  return AVAILABILITY_QUESTION.test(question)
+    && AVAILABILITY_CONTEXT.test(question)
+    && !PAYMENT_QUESTION.test(question);
+}
+
+async function loadVerifiedSlots(
+  slug: string,
+  salon: NonNullable<Awaited<ReturnType<typeof loadPublicSalonContext>>>,
+  question: string,
+) {
+  const service = salon.services.find((item) =>
+    (item.name_ar && question.includes(item.name_ar))
+    || (item.name_en && question.toLowerCase().includes(item.name_en.toLowerCase())))
+    ?? salon.services[0];
+  if (!service?.id) return { service: null, slots: [] as Array<{ starts_at: string; barber_name: string }>, failed: false };
+  const timeZone = salon.timezone || "Asia/Riyadh";
+  const todayKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const wantsTomorrow = /غداً|غدا|بكرة|بكره|tomorrow/i.test(question);
+  const base = new Date(`${todayKey}T12:00:00Z`);
+  const dates = [0, 1].map((offset) => {
+    const date = new Date(base);
+    date.setUTCDate(date.getUTCDate() + offset + (wantsTomorrow ? 1 : 0));
+    return date.toISOString().slice(0, 10);
+  });
+  const db = await createSupabaseServerClient();
+  const slots: Array<{ starts_at: string; barber_name: string }> = [];
+  let failed = false;
+  for (const date of dates) {
+    const { data, error } = await db.rpc("get_public_booking_slots", {
+      p_salon_slug: slug, p_service_id: service.id, p_date: date, p_barber_id: null,
+    });
+    if (error) failed = true;
+    if (!error && Array.isArray(data)) {
+      for (const row of data as Array<{ starts_at: string; barber_name: string }>) {
+        if (!slots.some((slot) => slot.starts_at === row.starts_at)) slots.push(row);
+      }
+    }
+    if (slots.length >= 6) break;
+  }
+  return { service, slots: slots.slice(0, 6), failed };
+}
+
+function availabilityAnswer(
+  service: { name_ar?: string | null; name_en?: string | null } | null,
+  slots: Array<{ starts_at: string; barber_name: string }>,
+  salon: NonNullable<Awaited<ReturnType<typeof loadPublicSalonContext>>>,
+  language: "ar" | "en",
+) {
+  const name = language === "en"
+    ? (service?.name_en || service?.name_ar || "the service")
+    : (service?.name_ar || service?.name_en || "الخدمة");
+  if (!slots.length) {
+    return language === "en"
+      ? `No open times for ${name} in the next two days in the booking system. Try another day in the booking form on this page, or contact the salon directly.`
+      : `لا توجد أوقات متاحة لخدمة ${name} خلال اليومين القادمين في نظام الحجز. جرّب يوماً آخر من نموذج الحجز في الصفحة، أو تواصل مع الصالون مباشرة.`;
+  }
+  const format = new Intl.DateTimeFormat(language === "en" ? "en-GB" : "ar-SA", {
+    timeZone: salon.timezone || "Asia/Riyadh",
+    weekday: "short", day: "numeric", month: "short",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const list = slots.map((slot) =>
+    `${format.format(new Date(slot.starts_at))}${slot.barber_name ? ` (${slot.barber_name})` : ""}`);
+  return language === "en"
+    ? `Real open times for ${name} from the booking system: ${list.join("; ")}. Book from the form on this page — a time is only held once your request is sent.`
+    : `أوقات متاحة فعلاً لخدمة ${name} من نظام الحجز: ${list.join("؛ ")}. احجز من النموذج في الصفحة — لا يُحجز الوقت إلا بعد إرسال طلبك.`;
+}
+
 export async function POST(request: NextRequest) {
   if (isRateLimited(clientKey(request))) {
     return jsonError("تم تجاوز عدد الرسائل المسموح مؤقتًا. حاول بعد دقيقة.", 429);
@@ -267,17 +352,21 @@ export async function POST(request: NextRequest) {
   }
   if (!salon) return jsonError("صفحة الصالون غير متاحة أو لم تُنشر بعد.", 404);
 
-  const providers = configuredProviders();
-  // Per-salon usage cap + measurement live in the database (batch-1
-  // migration). If the claim RPC is unavailable (migration not applied) or
-  // the cap is reached, serve only the grounded deterministic fallback —
-  // the assistant is never left running uncapped on provider keys.
+  const lastQuestion = messages[messages.length - 1].content;
+  const serverSecret = process.env.MENUUN_SERVER_SECRET?.trim() || null;
+
+  // Usage claim FIRST (per-salon/per-plan caps + measurement), including
+  // the deterministic availability path — it must not bypass quota.
+  // The claim RPC is server-secret gated; without the secret or when
+  // capped, only the grounded deterministic fallback runs.
   let usageId: string | null = null;
   let recordToken: string | null = null;
-  if (providers.length) {
+  if (serverSecret) {
     try {
       const db = await createSupabaseServerClient();
-      const { data, error } = await db.rpc("claim_ai_usage", { p_salon_slug: slug });
+      const { data, error } = await db.rpc("claim_ai_usage", {
+        p_salon_slug: slug, p_server_secret: serverSecret,
+      });
       const claim = !error && data && typeof data === "object"
         ? data as { usage_id?: unknown; record_token?: unknown }
         : null;
@@ -289,21 +378,13 @@ export async function POST(request: NextRequest) {
       usageId = null;
       recordToken = null;
     }
-    if (!usageId) {
-      return NextResponse.json({
-        answer: groundedSalonFallback(messages[messages.length - 1].content, salon, language),
-        fallback: true,
-      }, { headers: { "Cache-Control": "no-store" } });
-    }
   }
-  // Exactly one final outcome is recorded, after every provider attempt,
-  // bound to this claim by its one-time record token.
   const recordUsage = async (
     provider: string,
     outcome: "answered" | "rejected" | "fallback",
     attempts: number,
   ) => {
-    if (!usageId || !recordToken) return;
+    if (!usageId || !recordToken || !serverSecret) return;
     try {
       const db = await createSupabaseServerClient();
       await db.rpc("record_ai_usage", {
@@ -312,11 +393,60 @@ export async function POST(request: NextRequest) {
         p_provider: provider,
         p_outcome: outcome,
         p_attempts: attempts,
+        p_server_secret: serverSecret,
       });
     } catch {
       // Measurement must never break the visitor's answer.
     }
   };
+
+  let verifiedSlots: Array<{ starts_at: string; barber_name: string; service_name: string }> = [];
+  if (isAvailabilityQuestion(lastQuestion)) {
+    if (!usageId) {
+      return NextResponse.json({
+        answer: groundedSalonFallback(lastQuestion, salon, language),
+        fallback: true,
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+    try {
+      const { service, slots, failed } = await loadVerifiedSlots(slug, salon, lastQuestion);
+      if (failed && !slots.length) {
+        // Honest failure — never claim "no times" on an RPC error.
+        await recordUsage("deterministic", "fallback", 0);
+        return NextResponse.json({
+          answer: language === "en"
+            ? "I could not check live availability right now. Please use the booking form on this page to see real open times."
+            : "تعذّر التحقق من التوفر الحي الآن. استخدم نموذج الحجز في الصفحة لرؤية الأوقات المتاحة فعلاً.",
+          fallback: true,
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
+      verifiedSlots = slots.map((slot) => ({
+        ...slot,
+        service_name: service?.name_ar || service?.name_en || "",
+      }));
+      await recordUsage("deterministic", "answered", 0);
+      return NextResponse.json({
+        answer: availabilityAnswer(service, slots, salon, language),
+        fallback: false, grounded: "live_slots",
+      }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      await recordUsage("deterministic", "fallback", 0);
+      return NextResponse.json({
+        answer: language === "en"
+          ? "I could not check live availability right now. Please use the booking form on this page to see real open times."
+          : "تعذّر التحقق من التوفر الحي الآن. استخدم نموذج الحجز في الصفحة لرؤية الأوقات المتاحة فعلاً.",
+        fallback: true,
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
+  const providers = configuredProviders();
+  if (providers.length && !usageId) {
+    return NextResponse.json({
+      answer: groundedSalonFallback(messages[messages.length - 1].content, salon, language),
+      fallback: true,
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (!providers.length) {
     return NextResponse.json({
       answer: groundedSalonFallback(messages[messages.length - 1].content, salon, language),
@@ -345,7 +475,7 @@ export async function POST(request: NextRequest) {
       const answer = await askProvider(provider, providerMessages, Math.min(4_500, remainingMs));
       // Deterministic guard: invented prices/durations/discounts/phones or
       // availability claims never reach the visitor.
-      const verdict = validateAssistantAnswer(answer, salon);
+      const verdict = validateAssistantAnswer(answer, salon, { verifiedSlots });
       if (!verdict.ok) {
         guardRejections += 1;
         continue;

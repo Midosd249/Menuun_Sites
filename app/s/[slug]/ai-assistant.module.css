@@ -23,3 +23,4 @@
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.launcher,.spinner{animation:none;transition:none}}
 @media(max-width:420px){.root{inset-inline-end:12px;bottom:12px}.launcher{height:52px;min-width:52px}.panel{width:calc(100vw - 24px);height:min(500px,calc(100dvh - 100px))}}
+@media(max-width:640px){.root{bottom:96px;inset-inline-end:14px}}

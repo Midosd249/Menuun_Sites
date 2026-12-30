@@ -869,3 +869,19 @@
 .manageActions>*{flex:1 1 150px;min-height:48px;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;text-align:center}
 @media(max-width:480px){.manageActions>*{flex:1 1 100%}}
+
+/* Batch 7: nearby alternatives after a taken slot */
+.alternatives{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px;font-size:12px;color:#d5d2c8}
+.alternativeButton{border:1px solid var(--salon-accent);background:transparent;color:var(--salon-accent);border-radius:999px;padding:10px 16px;font:inherit;font-size:12px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+.alternativeButton:hover{background:var(--salon-accent);color:#171815}
+
+/* Batch 7 visual review: hero card must never exceed the viewport.
+   aspect-ratio + min-height was forcing a fixed 384px width at 320/390. */
+.heroVisual{max-width:100%;width:100%;box-sizing:border-box}
+@media(max-width:640px){
+  .templateAtelier .heroVisual{min-height:min(420px,110vw);aspect-ratio:auto}
+  .templateOasis .heroVisual,.templateRose .heroVisual{min-height:min(400px,105vw);aspect-ratio:auto}
+  .heroVisual{min-height:min(340px,95vw)}
+  /* AI floating button: keep page bottom clear of it */
+  .site{padding-bottom:96px}
+}

@@ -1,0 +1,20 @@
+.panel{display:grid;gap:12px;border:1px solid var(--line,#e1e3d9);border-radius:14px;background:var(--surface,#fff);padding:clamp(16px,2.5vw,24px);min-width:0;margin-bottom:20px}
+.title{display:flex;align-items:center;gap:9px;margin:0;font-size:17px}
+.intro{margin:0;font-size:13px;line-height:1.9;color:var(--muted,#5f6459);overflow-wrap:anywhere}
+.warn{margin:0;background:#fff7e4;border:1px solid #f0e2bd;color:#7d6229;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.9;overflow-wrap:anywhere}
+.ok{margin:0;background:#eef6e9;border:1px solid #cfe3c2;color:#2e5b34;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.9}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.primary{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 18px;background:#17382d;color:#fff;border:1px solid #17382d;border-radius:9px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;max-width:100%}
+.secondary{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;background:#fff;color:#345c3b;border:1px solid #c9d8bf;border-radius:9px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;max-width:100%}
+.primary:disabled,.secondary:disabled{opacity:.55;cursor:not-allowed}
+.notice{margin:0;font-size:13px;line-height:1.9;color:#345c3b}
+.devices h4{margin:4px 0 10px;font-size:14px}
+.devices ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.device{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #edf0e9;border-radius:10px;padding:12px;min-width:0}
+.deviceMain{display:grid;gap:3px;flex:1 1 180px;min-width:0}
+.deviceMain strong{font-size:12px;overflow-wrap:anywhere}
+.deviceMain small{font-size:11px;color:#8a9187;overflow-wrap:anywhere}
+.small{min-height:40px;padding:0 14px;background:#f1f6eb;color:#345c3b;border:1px solid #dfe9d8;border-radius:8px;font:inherit;font-size:12px;cursor:pointer}
+.smallDanger{min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center;background:#fff5f2;color:#a24c3b;border:1px solid #f1e2dd;border-radius:8px;cursor:pointer}
+@media(max-width:480px){.primary,.secondary{flex:1 1 100%;justify-content:center}}
+.primary:disabled{background:#e7e2d5;border-color:#d8d2c2;color:#8a8574;opacity:1;cursor:not-allowed;box-shadow:none}

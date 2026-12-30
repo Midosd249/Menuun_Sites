@@ -250,6 +250,14 @@ export default function ManageBooking({ token, initialLang }: {
     try {
       await adapter.cancel(reason);
       setPanel("cancelled");
+      // Batch 7: ping Push dispatch so the salon hears about the freed
+      // slot even while the studio is closed. Fire-and-forget.
+      if (appt?.salonSlug) {
+        fetch("/api/push/dispatch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug: appt.salonSlug }), keepalive: true,
+        }).catch(() => {});
+      }
       // Refresh quietly so the ticket reflects the server state.
       adapter.get().then((fresh) => setPhase({ kind: "ready", appt: fresh })).catch(() => {});
     } catch (e) {

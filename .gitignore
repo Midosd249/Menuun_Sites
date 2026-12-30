@@ -22,3 +22,5 @@ playwright/.cache/
 .vercel/
 *.tsbuildinfo
 .DS_Store
+# Generated at build from scripts/generate-icons.mjs
+public/icons/*.png

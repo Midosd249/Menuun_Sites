@@ -38,6 +38,7 @@ import TemplatePicker from "./template-picker";
 import SalonMediaEditor from "./media-editor";
 import HeroVideoEditor from "./hero-video-editor";
 import NotificationsStats from "./notifications-stats";
+import PushPanel from "./push-panel";
 import TeamAccess from "./team-access";
 import FeaturedServicesBar, { useFeaturedServices } from "./featured-services";
 import { useOwnerLocale } from "./locale-context";
@@ -989,6 +990,7 @@ export default function OwnerPage() {
                   </section>
                 )}
 
+                <PushPanel salonId={salon.id} slug={salon.slug} ar={lang === "ar"} />
                 <NotificationsStats salonId={salon.id} lang={lang} showRevenue={canRevenue} defaultOpenPerformance={route.section === "revenue"} />
               </div>
             )}
