@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const page = readFileSync(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8");
 const salonImage = readFileSync(new URL("../app/s/[slug]/salon-image.tsx", import.meta.url), "utf8");
@@ -28,13 +28,14 @@ test("public page displays service, team, hours, contact and public media data",
 });
 
 test("salon QR controls provide stable page URL, copy and download actions", () => {
-  assert.match(qr, /publicOrigin\.replace/);
-  assert.doesNotMatch(qr, /window\.location\.origin/);
+  assert.match(qr, /publicOrigin/);
+  assert.doesNotMatch(qr, /window\.location\.origin|qrserver/);
   assert.match(ownerQr, /usePublicOrigin/);
+  assert.doesNotMatch(ownerQr, /qrserver/);
   assert.match(page, /احجز عبر واتساب/);
   assert.match(page, /waHref\(/);
   assert.match(page, /Book this service/);
-  assert.match(qr, /create-qr-code/);
+  assert.match(qr, /qrSvgDataUrl/);
   assert.doesNotMatch(ownerQr, /templateName|TEMPLATE_NAMES|Vercel|القالب\s+المحفوظ|saved\s+template|preview\s+address/i);
   assert.match(ownerQr, /navigator\.share/);
   assert.match(page, /templateName=\{english \? "Salon website" : "موقع الصالون"\}/);
@@ -109,10 +110,9 @@ test("public salon uses the saved template unless an authenticated salon member 
   assert.match(picker, /name: "Forge Men"/);
 });
 
-test("public salon always shows real service imagery and barber portraits with useful fallbacks", () => {
+test("public salon shows only owner-uploaded service imagery and barber portraits", () => {
   assert.match(page, /service\.image_url/);
-  assert.match(page, /SERVICE_IMAGE_FALLBACKS/);
-  assert.match(page, /BARBER_IMAGE_FALLBACKS/);
+  assert.doesNotMatch(page, /SERVICE_IMAGE_FALLBACKS|BARBER_IMAGE_FALLBACKS/);
   assert.match(page, /className=\{styles\.serviceImage\}/);
   assert.match(page, /className=\{styles\.personImage\}/);
   assert.match(css, /\.serviceImage img/);
@@ -146,7 +146,7 @@ test("the three salon templates have distinct, accessible art direction", () => 
   assert.match(css, /\.templateRose \.services\{display:grid/);
   assert.match(css, /prefers-reduced-motion:reduce/);
   assert.doesNotMatch(css, /align-items:end/);
-  assert.match(page, /HERO_IMAGE_FALLBACK/);
+  assert.match(page, /styles\.artCard/);
   assert.match(page, /<SalonImage/);
   assert.match(salonImage, /use client/);
   assert.match(salonImage, /onError/);
@@ -174,28 +174,21 @@ test("contact phone number stays in hero quick facts and a call action is availa
   assert.match(page, /english\?"Call the salon":"اتصل بالصالون"/);
 });
 
-test("all three themes include a portfolio, premium groom package and final location feature", () => {
-  const content = readFileSync(new URL("../app/s/[slug]/salon-demo-content.ts", import.meta.url), "utf8");
+test("portfolio, packages and location render only from the salon's own data", () => {
   assert.ok(page.includes('id="work"'));
-  assert.ok(page.includes("GROOM_PACKAGE"));
   assert.ok(page.includes("locationFeature"));
-  assert.ok(page.includes("DEMO_CONTACT.phone"));
-  assert.ok(page.includes("DEMO_CONTACT.map_url"));
-  assert.ok(content.includes("OUR_WORK_IMAGES"));
-  assert.ok(content.includes("alt_ar"));
-  assert.ok(content.includes("alt_en"));
-  assert.ok(content.includes('name_ar: "باقة العريس"'));
+  assert.doesNotMatch(page, /GROOM_PACKAGE|DEMO_CONTACT|OUR_WORK_IMAGES|salon-demo-content/);
+  assert.match(page, /portfolio\.length>0/);
+  assert.match(page, /packageServices = services\.filter/);
   assert.ok(page.includes("Open in Google Maps"));
 });
 
-test("demo content removes public placeholders and avoids zero-priced fallback services", () => {
-  const content = readFileSync(new URL("../app/s/[slug]/salon-demo-content.ts", import.meta.url), "utf8");
+test("public page renders no placeholders and no invented prices", () => {
   for (const placeholder of ["صورة استرشادية", "نموذج استرشادي", "يرجى استبدالها", "أضف السعر", "ملف تجريبي", "بيانات تجريبية"]) {
     assert.doesNotMatch(page, new RegExp(">[\\s\\S]{0,80}" + placeholder + "[\\s\\S]{0,80}<"), "page must not render " + placeholder + " as visible JSX text");
   }
-  for (const amount of ["price_sar: 60", "price_sar: 95", "price_sar: 50", "price_sar: 75", "price_sar: 40", "price_sar: 450"]) {
-    assert.ok(content.includes(amount), "demo content must include " + amount);
-  }
+  assert.doesNotMatch(page, /price_sar:\s*\d+/);
+  assert.match(page, /تواصل لمعرفة السعر/);
 });
 
 test("booking query parameter preselects an existing service and keeps the database booking flow", () => {
@@ -205,15 +198,11 @@ test("booking query parameter preselects an existing service and keeps the datab
   assert.ok(page.includes("bookingHref(service.id)"));
 });
 
-test("location and hero media use centralized per-theme image configuration", () => {
-  const content = readFileSync(new URL("../app/s/[slug]/salon-demo-content.ts", import.meta.url), "utf8");
-  assert.ok(content.includes("export const LOCATION_IMAGES"));
-  assert.ok(content.includes("atelier:"));
-  assert.ok(content.includes("oasis:"));
-  assert.ok(content.includes("rose:"));
-  assert.ok(content.includes("HERO_IMAGE_FALLBACK"));
-  assert.ok(content.includes("SERVICE_IMAGE_FALLBACKS"));
-  assert.ok(page.includes("locationImageConfig.objectPosition"));
+test("hero and location media come only from owner uploads, with no stock fallback", () => {
+  assert.doesNotMatch(page, /LOCATION_IMAGES|HERO_IMAGE_FALLBACK|SERVICE_IMAGE_FALLBACKS|unsplash/i);
+  assert.match(page, /kind==="location_image"/);
+  assert.match(page, /kind==="hero_poster"/);
+  assert.match(page, /styles\.artCard/);
   assert.ok(salonImage.includes("style={style}"));
 });
 
@@ -228,26 +217,20 @@ test("Oasis mobile cards fill the section and keep image and content in separate
   assert.match(css, /@media\(max-width:319px\)/);
 });
 
-test("Forge Men uses a centralized name and a charcoal, olive and bronze palette", () => {
-  const content = readFileSync(new URL("../app/s/[slug]/salon-demo-content.ts", import.meta.url), "utf8");
+test("Forge Men keeps its name and charcoal, olive and bronze palette", () => {
   const picker = readFileSync(new URL("../app/owner/template-picker.tsx", import.meta.url), "utf8");
-  assert.match(content, /rose:\s*\{\s*nameAr:\s*"فورج للرجال",\s*nameEn:\s*"Forge Men"/);
   assert.match(picker, /name: "Forge Men", label: "فورج للرجال"/);
   assert.match(css, /\.templateRose\{background:#202421;color:#f2eee4;--salon-ink:#202421;--salon-accent:#b77a52\}/);
   assert.match(css, /\.templateRose \.service\{background:#292e2a;border-color:#4a5248\}/);
-  assert.match(page, /THEME_IDENTITIES/);
   assert.doesNotMatch(picker, /Rose Studio|درجات وردية/);
 });
 
 test("services, work gallery, and team render from growing collections without a fixed six-item cap", () => {
-  const content = readFileSync(new URL("../app/s/[slug]/salon-demo-content.ts", import.meta.url), "utf8");
-  const workBlock = content.split("export const OUR_WORK_IMAGES")[1].split("export const LOCATION_IMAGES")[0];
-  assert.ok((workBlock.match(/src:/g) || []).length > 6, "fallback work gallery should contain more than six items");
   assert.match(page, /displayServices\.map\(/);
   assert.match(page, /displayBarbers\.map\(/);
   assert.match(page, /portfolio\.map\(/);
   assert.doesNotMatch(page, /\.slice\(0,6\)/);
-  assert.match(page, /services\.filter\(service => !demoBaseIds\.has\(service\.id\)/);
+  assert.doesNotMatch(page, /demoBaseIds/);
 });
 
 test("owner media library can replace hero/location images and edit bilingual gallery alt text", () => {
@@ -260,7 +243,7 @@ test("owner media library can replace hero/location images and edit bilingual ga
   assert.match(editor, /removeImage/);
 });
 
-test("demo contact actions and location media are available in the public page", () => {
+test("contact actions use only the salon's stored phone and location media", () => {
   assert.match(page, /href=\{"tel:"\+displayPhone\}/);
   assert.match(page, /https:\/\/wa\.me\//);
   assert.match(page, /Open in Google Maps/);
@@ -272,7 +255,6 @@ test("demo contact actions and location media are available in the public page",
 test("featured packages and optional barber profile fields are data-driven", () => {
   assert.match(page, /packageServices = services\.filter/);
   assert.match(page, /displayPackages\.map\(/);
-  assert.match(page, /services\.some\(service=>service\.id===groomPackage\.id\)/);
   assert.match(page, /specialties_ar/);
   assert.match(page, /availability_en/);
   assert.match(page, /booking_url/);
@@ -311,12 +293,10 @@ test("opening hours are editable by the owner and rendered from the shared salon
   assert.match(page, /h\.is_closed/);
 });
 
-test("retained Atelier template loads public Supabase config from environment-backed route", () => {
+test("legacy Atelier template redirects to the live salon page with no dead config route", () => {
   const template = readFileSync(new URL("../templates/atelier-09/index.html", import.meta.url), "utf8");
-  const route = readFileSync(new URL("../app/api/supabase-config/route.ts", import.meta.url), "utf8");
-  assert.match(template, /\/api\/supabase-config/);
-  assert.doesNotMatch(template, /\/owner\/config\.js/);
-  assert.match(route, /NEXT_PUBLIC_SUPABASE_URL/);
-  assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
-  assert.doesNotMatch(route, /sb_publishable_/);
+  assert.match(template, /url=\/s\/atelier-09/);
+  assert.match(template, /rel="canonical" href="\/s\/atelier-09"/);
+  assert.doesNotMatch(template, /supabase-config|unsplash/i);
+  assert.equal(existsSync(new URL("../app/api/supabase-config/route.ts", import.meta.url)), false);
 });

@@ -32,10 +32,16 @@ try {
     }
   }
 
-  const localAssets = [
-    ["templates/atelier-09/index.html", "/assets/images/branding/84247619_1791778020070999.jpg", "public/assets/images/branding/84247619_1791778020070999.jpg"],
-    ["templates/atelier-09/index.html", "/api/supabase-config", "app/api/supabase-config/route.ts"]
-  ];
+  // Batch 1: the legacy template is now a redirect stub to the live salon
+  // page; it must not reference dead assets or the removed config route.
+  const legacy = readFileSync(resolve("templates/atelier-09/index.html"), "utf8");
+  if (!legacy.includes("url=/s/atelier-09") || /supabase-config|unsplash/i.test(legacy)) {
+    failures++;
+    process.stderr.write("[legacy template] must redirect to /s/atelier-09 with no dead references\n");
+  } else {
+    process.stdout.write("[asset ok] templates/atelier-09/index.html redirects to /s/atelier-09\n");
+  }
+  const localAssets = [];
   for (const [source, reference, target] of localAssets) {
     if (!existsSync(resolve(target))) {
       failures++;

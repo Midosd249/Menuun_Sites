@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { cookies } from "next/headers";
 import { Cairo } from "next/font/google";
+import { getMenuunPublicOrigin } from "@/lib/public-origin";
 
 const cairo = Cairo({ subsets: ["arabic", "latin"], display: "swap", preload: true, variable: "--font-cairo" });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.menuun.com";
+const siteUrl = getMenuunPublicOrigin();
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await cookies()).get("menuun-locale")?.value === "en" ? "en" : "ar";

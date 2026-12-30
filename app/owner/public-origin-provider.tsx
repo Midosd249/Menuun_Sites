@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-const PublicOriginContext = createContext("https://menuun-sites.vercel.app");
+const PublicOriginContext = createContext("https://salon.menuun.com");
 
 export function PublicOriginProvider({ origin, children }: { origin: string; children: ReactNode }) {
   return <PublicOriginContext.Provider value={origin}>{children}</PublicOriginContext.Provider>;

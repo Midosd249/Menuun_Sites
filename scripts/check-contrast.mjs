@@ -1,0 +1,79 @@
+// Automated WCAG contrast gate for the text/background pairs that actually
+// ship on the marketing page, the three salon templates and the studio.
+// Run: node scripts/check-contrast.mjs  (exit 1 on any failure)
+// The pairs mirror the audit of 2026-12-30, including the 1.07:1 hours
+// heading that was invisible on the live Forge template.
+
+export const CONTRAST_PAIRS = [
+  // Marketing (app/globals.css)
+  { label: "marketing body", fg: "#20231d", bg: "#f7f6f1", min: 4.5 },
+  { label: "marketing nav link", fg: "#60645b", bg: "#f7f6f1", min: 4.5 },
+  { label: "marketing eyebrow", fg: "#52715f", bg: "#f7f6f1", min: 4.5 },
+  { label: "marketing hero description", fg: "#6b7066", bg: "#f7f6f1", min: 4.5 },
+  { label: "marketing muted", fg: "#5f6459", bg: "#f7f6f1", min: 4.5 },
+  { label: "marketing muted on white", fg: "#5f6459", bg: "#ffffff", min: 4.5 },
+  { label: "marketing muted on faq", fg: "#5f6459", bg: "#f0efe7", min: 4.5 },
+  { label: "marketing primary button", fg: "#ffffff", bg: "#183d31", min: 4.5 },
+  { label: "marketing oasis template label", fg: "#425c3d", bg: "#e6e9dc", min: 4.5 },
+  // Atelier template (dark)
+  { label: "atelier body", fg: "#ece9df", bg: "#171815", min: 4.5 },
+  { label: "atelier accent", fg: "#d3f36b", bg: "#171815", min: 4.5 },
+  { label: "atelier muted", fg: "#a9a69c", bg: "#171815", min: 4.5 },
+  { label: "atelier faint", fg: "#8e9086", bg: "#171815", min: 4.5 },
+  { label: "atelier info heading", fg: "#171815", bg: "#e9e5dc", min: 4.5 },
+  { label: "atelier info text", fg: "#5d6258", bg: "#e9e5dc", min: 4.5 },
+  { label: "atelier info eyebrow", fg: "#4d6a38", bg: "#e9e5dc", min: 4.5 },
+  // Oasis template (light)
+  { label: "oasis body", fg: "#252c25", bg: "#f3f0e6", min: 4.5 },
+  { label: "oasis accent text", fg: "#526d4c", bg: "#f3f0e6", min: 4.5 },
+  { label: "oasis primary button", fg: "#fffdf7", bg: "#526d4c", min: 4.5 },
+  // Forge Men template (charcoal/copper)
+  { label: "forge body", fg: "#f2eee4", bg: "#202421", min: 4.5 },
+  { label: "forge muted", fg: "#b8b8aa", bg: "#202421", min: 4.5 },
+  { label: "forge secondary text", fg: "#c0c0b4", bg: "#202421", min: 4.5 },
+  { label: "forge eyebrow copper", fg: "#c58b63", bg: "#202421", min: 4.5 },
+  { label: "forge action copper", fg: "#d29a70", bg: "#202421", min: 4.5 },
+  { label: "forge primary button", fg: "#202421", bg: "#c58b63", min: 4.5 },
+  { label: "forge hours heading (was 1.07:1)", fg: "#252823", bg: "#ebe6dc", min: 4.5 },
+  { label: "forge info text", fg: "#5d6258", bg: "#ebe6dc", min: 4.5 },
+  { label: "forge info eyebrow", fg: "#526b4a", bg: "#ebe6dc", min: 4.5 },
+  // Batch-1 visual QA: empty-hours text on the light hours card,
+  // location eyebrow ("موقعنا"), identity-card caption (was dimmed by overlay)
+  { label: "atelier hours empty state", fg: "#5d6258", bg: "#f1eee5", min: 4.5 },
+  { label: "forge hours empty state (was 1.63:1)", fg: "#5d6258", bg: "#f5f1e8", min: 4.5 },
+  { label: "oasis hours empty state", fg: "#5d6258", bg: "#f5f5ed", min: 4.5 },
+  { label: "atelier location eyebrow (was 1.01:1)", fg: "#4d6a38", bg: "#e9e5dc", min: 4.5 },
+  { label: "oasis location eyebrow", fg: "#526d4c", bg: "#f3f0e6", min: 4.5 },
+  { label: "forge location eyebrow", fg: "#d29a70", bg: "#252a26", min: 4.5 },
+  { label: "atelier identity caption", fg: "#c9c6bc", bg: "#292a22", min: 4.5 },
+  { label: "forge identity caption", fg: "#ddd3bf", bg: "#343a33", min: 4.5 },
+  { label: "oasis identity caption", fg: "#43543f", bg: "#c9d0c0", min: 4.5 },
+  // QR panel
+  { label: "qr panel text", fg: "#20221b", bg: "#f0ede5", min: 4.5 },
+  { label: "qr panel muted", fg: "#64665d", bg: "#f0ede5", min: 4.5 },
+];
+
+function luminance(hex) {
+  const value = hex.replace("#", "");
+  const channels = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+export function contrastRatio(fg, bg) {
+  const a = luminance(fg);
+  const b = luminance(bg);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  let failures = 0;
+  for (const pair of CONTRAST_PAIRS) {
+    const ratio = contrastRatio(pair.fg, pair.bg);
+    const ok = ratio >= pair.min;
+    if (!ok) failures += 1;
+    console.log(`${ok ? "PASS" : "FAIL"} ${pair.label}: ${pair.fg} on ${pair.bg} = ${ratio.toFixed(2)}:1 (min ${pair.min})`);
+  }
+  console.log(failures ? `${failures} contrast failure(s)` : `All ${CONTRAST_PAIRS.length} contrast pairs pass`);
+  process.exit(failures ? 1 : 0);
+}

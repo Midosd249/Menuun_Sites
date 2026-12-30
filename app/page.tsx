@@ -276,13 +276,13 @@ function AppContent() {
 
   const content = isArabic ? {
     nav: [["المنتج", "#product"], ["كيف يعمل", "#how-it-works"], ["القوالب", "#templates"], ["الأسئلة الشائعة", "#faq"]],
-    badge: "منصة لإدارة الصالونات والحلاقة",
+    badge: "لصالونات الحلاقة الرجالية والصالونات النسائية",
     titleA: "أدر صالونك",
     titleB: "وامنحه حضورًا يليق به.",
     lead: "من الخدمات والفريق والمواعيد إلى صفحة رقمية تحمل هويتك؛ Menuun يجمع إدارة الصالون وتجربة العميل في مساحة واحدة.",
     login: "دخول المالك",
-    sample: "استكشف صفحة صالون",
-    preview: "معاينة توضيحية ببيانات نموذجية",
+    sample: "مثال: صفحة صالون رجالي",
+    preview: "مثال توضيحي ببيانات نموذجية",
     workspace: "مساحة المالك",
     workspaceSub: "تحكم في تفاصيل عملك",
     overview: "نظرة عامة",
@@ -325,9 +325,9 @@ function AppContent() {
     templatesLabel: "ثلاث هويات تصميم فعلية",
     templatesTitle: "اختر الأسلوب الذي يشبه صالونك.",
     templatesLead: "القوالب المتاحة في مساحة المالك، وكل قالب يقدم اتجاهًا بصريًا مختلفًا دون تغيير خدماتك أو مواعيدك.",
-    template1: "تحريري داكن بلمسات ليمونية",
-    template2: "عاجي هادئ ولمسات خضراء",
-    template3: "فحمي وزيتوني ولمسات نحاسية",
+    template1: "تحريري داكن بلمسات ليمونية — للرجالي والنسائي",
+    template2: "عاجي هادئ ولمسات خضراء — مناسب للصالونات النسائية",
+    template3: "فحمي وزيتوني ولمسات نحاسية — مصمم للحلاقة الرجالية",
     howLabel: "من الإعداد إلى النشر",
     howTitle: "خطوات واضحة لإطلاق صفحة صالونك.",
     steps: [
@@ -339,7 +339,7 @@ function AppContent() {
     faqLabel: "إجابات واضحة قبل البدء",
     faqTitle: "أسئلة يطرحها أصحاب الصالونات.",
     faqs: [
-      ["ما هي Menuun؟", "منصة تساعد أصحاب الصالونات ومحلات الحلاقة على إدارة تفاصيل العمل وإنشاء صفحة عامة تحمل هوية الصالون."],
+      ["ما هي Menuun؟", "منصة تساعد أصحاب صالونات الحلاقة الرجالية والصالونات النسائية على إدارة تفاصيل العمل وإنشاء صفحة عامة تحمل هوية الصالون."],
       ["ما الذي يمكنني إدارته؟", "يمكنك إدارة بيانات الصالون، الخدمات والأسعار والمدد، الفريق، ساعات العمل، الوسائط، القالب، المواعيد والإشعارات والتحليلات المتاحة."],
       ["ماذا يرى العميل في الصفحة العامة؟", "يرى المعلومات التي نشرتها: الهوية والخدمات والفريق والصور وساعات العمل والموقع ووسائل التواصل، ويمكنه استخدام مسار طلب الموعد المتاح."],
       ["هل تدعم Menuun العربية والإنجليزية؟", "نعم، تتوفر تجربة عربية باتجاه RTL وتجربة إنجليزية باتجاه LTR في الواجهات العامة المدعومة."],
@@ -350,16 +350,16 @@ function AppContent() {
     ctaText: "ابدأ من مساحة المالك، وشاهد كيف يمكن أن تبدو صفحة صالونك.",
     ctaButton: "الدخول إلى مساحة المالك",
     footer: "إدارة الصالون وصفحته الرقمية، في تجربة واحدة.",
-    note: "المعاينات المرئية توضيحية وليست بيانات تشغيلية حقيقية."
+    note: "مثال: المعاينات المرئية توضيحية وليست بيانات تشغيلية حقيقية."
   } : {
     nav: [["The product", "#product"], ["How it works", "#how-it-works"], ["Templates", "#templates"], ["FAQs", "#faq"]],
-    badge: "Salon and barbershop management",
+    badge: "For barbershops and women's salons",
     titleA: "Run your salon.",
     titleB: "Give it a presence worth remembering.",
     lead: "From services, team and appointments to a branded digital page, Menuun brings salon management and the customer experience together.",
     login: "Owner sign in",
-    sample: "Explore a salon page",
-    preview: "Illustrative preview with sample content",
+    sample: "Example: a barbershop page",
+    preview: "Example preview with sample content",
     workspace: "Owner workspace",
     workspaceSub: "Manage the details of your business",
     overview: "Overview",
@@ -473,7 +473,7 @@ function AppContent() {
             <article className="homepage-product-window owner-workspace" aria-label={content.workspace}>
               <div className="homepage-window-bar"><span className="homepage-window-brand">menuun <i>●</i></span><span className="homepage-window-dots">•••</span></div>
               <div className="homepage-owner-layout">
-                <aside className="homepage-owner-nav" aria-hidden="true"><b>m.</b><span className="selected">▦</span><span>◷</span><span>◇</span><span>⚙</span></aside>
+                <aside className="homepage-owner-nav" aria-hidden="true"><b dir="ltr">m.</b><span className="selected">▦</span><span>◷</span><span>◇</span><span>⚙</span></aside>
                 <div className="homepage-owner-content">
                   <div className="homepage-owner-heading"><div><small>{content.workspace}</small><strong>{content.workspaceSub}</strong></div><span className="homepage-owner-avatar">A</span></div>
                   <div className="homepage-owner-tabs"><span>{content.overview}</span><span>{content.appointments}</span><span>{content.services}</span></div>
@@ -486,7 +486,7 @@ function AppContent() {
             </article>
 
             <article className="homepage-product-window public-salon-preview" aria-label={content.publicSite}>
-              <div className="homepage-public-top"><span className="homepage-public-monogram">A.</span><span>{content.publicName}</span><span>☰</span></div>
+              <div className="homepage-public-top"><span className="homepage-public-monogram" dir="ltr">A.</span><span>{content.publicName}</span><span>☰</span></div>
               <div className="homepage-public-hero"><small>EST. / ATELIER</small><h2>{content.publicTitle}</h2><p>{content.publicText}</p><span className="homepage-public-cta">{content.publicCta}</span></div>
               <div className="homepage-public-details" data-capability="opening-hours"><small>{content.publicSite}</small><strong>{content.serviceName}</strong><div><span>{content.serviceOne}</span><i>↗</i></div><div><span>{content.serviceTwo}</span><i>↗</i></div><div className="homepage-public-gallery"><i /><i /><i /></div></div>
               <span className="homepage-window-caption">{content.publicSite}</span>
@@ -522,9 +522,10 @@ function AppContent() {
       <section className="homepage-templates section-wrap" id="templates">
         <div className="homepage-section-heading"><p className="homepage-product-eyebrow">{content.templatesLabel}</p><h2>{content.templatesTitle}</h2><p>{content.templatesLead}</p></div>
         <div className="homepage-template-grid">
+          <article className="homepage-template-card forge"><div className="homepage-template-art"><span>FORGE MEN</span><b>BUILT ON<br />PRECISION</b><i /></div><h3>Forge Men</h3><p>{content.template3}</p></article>
           <article className="homepage-template-card atelier"><div className="homepage-template-art"><span>ATELIER</span><b>CRAFT<br />& DETAIL</b><i /></div><h3>Atelier</h3><p>{content.template1}</p></article>
           <article className="homepage-template-card oasis"><div className="homepage-template-art"><span>OASIS</span><b>YOUR<br />RITUAL</b><i /></div><h3>Oasis</h3><p>{content.template2}</p></article>
-          <article className="homepage-template-card forge"><div className="homepage-template-art"><span>FORGE MEN</span><b>BUILT ON<br />PRECISION</b><i /></div><h3>Forge Men</h3><p>{content.template3}</p></article>
+          
         </div>
       </section>
 

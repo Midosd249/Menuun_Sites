@@ -20,8 +20,8 @@ test("homepage presents only the three live salon templates", () => {
 
 test("homepage has Arabic and English product copy and accessible responsive navigation", () => {
   assert.match(app, /dir = lang === "ar" \? "rtl" : "ltr"/);
-  assert.match(app, /معاينة توضيحية/);
-  assert.match(app, /Illustrative preview/);
+  assert.match(app, /مثال توضيحي/);
+  assert.match(app, /Example preview/);
   assert.match(app, /aria-expanded=\{menuOpen\}/);
   assert.match(app, /aria-controls="homepage-navigation"/);
   assert.match(app, /aria-controls=\{"homepage-faq-answer-" \+ index\}/);

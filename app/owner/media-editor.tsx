@@ -2,6 +2,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Facebook, Globe, ImagePlus, Instagram, MapPin, Trash2, Upload } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { resolveMediaUrls } from "@/lib/media-url.mjs";
 
 const BUCKET = "salon-public-media";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -45,6 +46,25 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   const [socialLinksAvailable, setSocialLinksAvailable] = useState(true);
   const [serviceImagesAvailable, setServiceImagesAvailable] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Explicit consent before any photo is uploaded for public display.
+  const [mediaConsent, setMediaConsent] = useState(false);
+  const [signedUrls, setSignedUrls] = useState<Map<string, string>>(new Map());
+  const displayUrl = (url: string | null) => (url ? signedUrls.get(url) || url : url);
+  useEffect(() => {
+    const urls = [logoUrl, heroMedia?.public_url, locationMedia?.public_url,
+      ...media.map(item => item.public_url), ...services.map(item => item.image_url),
+      ...barbers.map(item => item.image_url)].filter((url): url is string => Boolean(url));
+    if (!urls.length) return;
+    let live = true;
+    // Buckets are private since batch 1; previews use signed URLs (member
+    // select policy). Falls back to stored URLs before the migration.
+    resolveMediaUrls(urls, async (bucket, paths) => {
+      const { data, error } = await db.storage.from(bucket).createSignedUrls(paths, 3600);
+      if (error || !data) return null;
+      return new Map(data.filter(item => item.signedUrl && !item.error).map(item => [item.path as string, item.signedUrl as string]));
+    }).then(resolved => { if (live) setSignedUrls(resolved); }).catch(() => {});
+    return () => { live = false; };
+  }, [db, logoUrl, heroMedia, locationMedia, media, services, barbers]);
   const [notice, setNotice] = useState("");
 
   async function load() {
@@ -87,6 +107,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   async function uploadLogo(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget, file = input.files?.[0]; input.value = "";
     if (!file) return;
+    if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     let path = "";
     try {
@@ -135,6 +156,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   async function uploadGallery(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget, files = Array.from(input.files || []); input.value = "";
     if (!files.length) return;
+    if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     try {
       for (const file of files) validateImage(file);
@@ -173,6 +195,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   async function uploadSpecialImage(event: ChangeEvent<HTMLInputElement>, kind: "hero_poster" | "location_image", current: MediaAsset | null) {
     const input = event.currentTarget, file = input.files?.[0]; input.value = "";
     if (!file) return;
+    if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     let path = "";
     try {
@@ -216,6 +239,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   async function uploadServiceImage(event: ChangeEvent<HTMLInputElement>, service: ServiceAsset) {
     const input = event.currentTarget, file = input.files?.[0]; input.value = "";
     if (!file) return;
+    if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     try { await uploadTargetImage(file, "services", service.id, service.image_url); await load(); setNotice("تم تحديث صورة الخدمة: " + service.name_ar); }
     catch (e: any) { setNotice(e?.message || "تعذر رفع صورة الخدمة."); }
@@ -225,6 +249,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
   async function uploadBarberImage(event: ChangeEvent<HTMLInputElement>, barber: BarberAsset) {
     const input = event.currentTarget, file = input.files?.[0]; input.value = "";
     if (!file) return;
+    if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     try { await uploadTargetImage(file, "barbers", barber.id, barber.image_url); await load(); setNotice("تم تحديث صورة الحلاق: " + barber.display_name); }
     catch (e: any) { setNotice(e?.message || "تعذر رفع صورة الحلاق."); }
@@ -270,14 +295,18 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
 
   return <section className="owner-panel">
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}><ImagePlus size={19}/><h2 style={{margin:0}}>صور وهوية الصالون</h2></div>
-    <p style={{fontSize:12,color:"#697469",lineHeight:1.9,marginTop:0}}>أدر صور الهوية والخدمات والفريق ومعرض الأعمال وصورة الموقع من هنا. استخدم صورًا تملك حق استخدامها، ويمكنك استبدال أي صورة في أي وقت.</p>
-    <div className="menuun-media-logo">{logoUrl?<img src={logoUrl} alt="شعار الصالون الحالي"/>:<div className="menuun-media-placeholder">لا يوجد شعار بعد</div>}<div><strong>شعار الصالون</strong><small>JPG أو PNG أو WebP أو AVIF — حتى 10 ميجابايت</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{busy?"جارٍ العمل…":"رفع / استبدال الشعار"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy} onChange={uploadLogo}/></label>{logoUrl&&<button type="button" className="owner-small-danger" disabled={busy} onClick={removeLogo}><Trash2 size={14}/> إزالة الشعار</button>}</div></div>
+    <p style={{fontSize:12,color:"#5f6459",lineHeight:1.9,marginTop:0}}>أدر صور الهوية والخدمات والفريق ومعرض الأعمال وصورة الموقع من هنا. الصور لا تظهر للزوار إلا بعد نشر الصفحة، وعند إلغاء النشر تتوقف روابطها عن العمل.</p>
+    <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:13,lineHeight:1.9,margin:"0 0 18px"}}>
+      <input type="checkbox" checked={mediaConsent} onChange={e=>setMediaConsent(e.target.checked)} style={{marginTop:5}} />
+      <span>أؤكد أن لدي حق نشر الصور التي أرفعها، بما فيها موافقة الأشخاص الظاهرين فيها. لن تُفعَّل أزرار الرفع قبل هذا التأكيد.</span>
+    </label>
+    <div className="menuun-media-logo">{logoUrl?<img src={displayUrl(logoUrl) || undefined} alt="شعار الصالون الحالي"/>:<div className="menuun-media-placeholder">لا يوجد شعار بعد</div>}<div><strong>شعار الصالون</strong><small>JPG أو PNG أو WebP أو AVIF — حتى 10 ميجابايت</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{busy?"جارٍ العمل…":"رفع / استبدال الشعار"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={uploadLogo}/></label>{logoUrl&&<button type="button" className="owner-small-danger" disabled={busy} onClick={removeLogo}><Trash2 size={14}/> إزالة الشعار</button>}</div></div>
 
     <div className="menuun-owner-media-grid" style={{marginTop:20}}>
       {([{kind:"hero_poster",title:"الصورة الرئيسية",item:heroMedia},{kind:"location_image",title:"صورة الموقع",item:locationMedia}] as const).map(slot=><article className="menuun-owner-media-card" key={slot.kind}>
-        {slot.item?.public_url?<img src={slot.item.public_url} alt={slot.item.alt_ar||slot.title}/>:<div className="menuun-media-placeholder">{slot.title}</div>}
+        {slot.item?.public_url?<img src={displayUrl(slot.item.public_url) || undefined} alt={slot.item.alt_ar||slot.title}/>:<div className="menuun-media-placeholder">{slot.title}</div>}
         <div><strong>{slot.title}</strong><small>{slot.kind==="hero_poster"?"تظهر في واجهة الصالون الرئيسية.":"تظهر في نهاية الصفحة بجوار معلومات الموقع."}</small>
-          <label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{slot.item?"استبدال الصورة":"إضافة صورة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy} onChange={e=>uploadSpecialImage(e,slot.kind,slot.item)}/></label>
+          <label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{slot.item?"استبدال الصورة":"إضافة صورة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={e=>uploadSpecialImage(e,slot.kind,slot.item)}/></label>
           {slot.item&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeImage(slot.item!)}><Trash2 size={14}/> حذف الصورة</button>}
           {slot.item&&<><label>النص البديل بالعربية<input defaultValue={slot.item.alt_ar||""} maxLength={250} onBlur={e=>saveAltText(slot.item!,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={slot.item.alt_en||""} maxLength={250} onBlur={e=>saveAltText(slot.item!,"alt_en",e.currentTarget.value)}/></label></>}
         </div>
@@ -287,18 +316,18 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar" 
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الخدمات</h3>
       {!serviceImagesAvailable && <p role="status" className="owner-notice">تحديث قاعدة البيانات مطلوب لحفظ صور الخدمات. الصور الاسترشادية ستبقى ظاهرة إلى حين تطبيق التحديث.</p>}
-      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={service.image_url} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!serviceImagesAvailable} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={displayUrl(service.image_url) || undefined} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!serviceImagesAvailable} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
       {services.length===0 && <p className="empty">أضف الخدمات أولًا، ثم ارفع صورة لكل خدمة.</p>}
     </div>
 
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الحلاقين وفريق العمل</h3>
-      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={barber.image_url} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={displayUrl(barber.image_url) || undefined} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
       {barbers.length===0 && <p className="empty">أضف أعضاء الفريق من تبويب «فريق العمل» ثم ارفع صورهم من هنا.</p>}
     </div>
 
-    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginTop:28,marginBottom:12,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:15}}>معرض الصور ({media.length})</h3><label className="owner-primary menuun-upload-button"><ImagePlus size={15}/>إضافة صور<input type="file" multiple accept={ACCEPTED_IMAGES} disabled={busy} onChange={uploadGallery}/></label></div>
-    <div className="menuun-gallery-grid">{media.map(item=><article className="menuun-gallery-item" key={item.id}>{item.public_url&&<img src={item.public_url} alt={item.alt_ar||"صورة من الصالون"}/>}<span>{item.alt_ar||"صورة الصالون"}</span><label>النص البديل بالعربية<input defaultValue={item.alt_ar||""} maxLength={250} onBlur={e=>saveAltText(item,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={item.alt_en||""} maxLength={250} onBlur={e=>saveAltText(item,"alt_en",e.currentTarget.value)}/></label><button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeImage(item)} aria-label="حذف الصورة"><Trash2 size={14}/> حذف</button></article>)}</div>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginTop:28,marginBottom:12,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:15}}>معرض الصور ({media.length})</h3><label className="owner-primary menuun-upload-button"><ImagePlus size={15}/>إضافة صور<input type="file" multiple accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent} onChange={uploadGallery}/></label></div>
+    <div className="menuun-gallery-grid">{media.map(item=><article className="menuun-gallery-item" key={item.id}>{item.public_url&&<img src={displayUrl(item.public_url) || undefined} alt={item.alt_ar||"صورة من الصالون"}/>}<span>{item.alt_ar||"صورة الصالون"}</span><label>النص البديل بالعربية<input defaultValue={item.alt_ar||""} maxLength={250} onBlur={e=>saveAltText(item,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={item.alt_en||""} maxLength={250} onBlur={e=>saveAltText(item,"alt_en",e.currentTarget.value)}/></label><button type="button" className="owner-small-danger" disabled={busy} onClick={()=>removeImage(item)} aria-label="حذف الصورة"><Trash2 size={14}/> حذف</button></article>)}</div>
 
     <form onSubmit={saveSocialLinks} className="menuun-social-form">
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}><Globe size={18}/><h3 style={{margin:0,fontSize:15}}>{lang === "ar" ? "الموقع ووسائل التواصل الاجتماعي" : "Website & social media"}</h3></div>

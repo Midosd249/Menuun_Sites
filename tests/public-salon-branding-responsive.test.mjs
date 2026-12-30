@@ -19,7 +19,7 @@ test("owner-provided names remain exact even when they resemble legacy template 
     ["فورج للرجال", "Forge Men"],
     ["صالون الاختبار", "Test Salon"]
   ]) {
-    const result = branding.resolveSalonBrandNames({ name_ar, name_en }, true);
+    const result = branding.resolveSalonBrandNames({ name_ar, name_en });
     assert.equal(result.nameAr, name_ar);
     assert.equal(result.nameEn, name_en);
   }
@@ -33,7 +33,7 @@ test("empty active-language name falls back to the other language; generic only 
 
 test("brand is used for metadata and public template content without legacy-name filtering", () => {
   assert.match(page, /resolveSalonBrandNames\(result\.salon/);
-  assert.match(page, /resolveSalonBrandNames\(salon, isDemoSalon\)/);
+  assert.match(page, /resolveSalonBrandNames\(salon\)/);
   assert.match(page, /openGraph:/);
   assert.match(page, /displaySalonNameAr|displaySalonNameEn/);
   assert.doesNotMatch(brandingSource, /legacyDemoNames|legacy demo label/i);
