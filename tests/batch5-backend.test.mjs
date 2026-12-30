@@ -51,8 +51,15 @@ test("lib: features are honest — built only, no gateway/auto-WhatsApp", () => 
       assert.ok(!/تلقائياً|automatic/i.test(feature.ar + feature.en), feature.ar);
     }
   }
-  // All plans share the built feature set; they differ by limits.
-  assert.deepEqual(lib.PLANS[0].features, lib.PLANS[2].features);
+  // Core features are shared; Growth alone adds the Majlis premium
+  // template (the one plan-gated feature, DB-trigger enforced).
+  assert.deepEqual(lib.PLANS[0].features, lib.PLANS[1].features);
+  assert.deepEqual(lib.PLANS[2].features.slice(0, -1), lib.PLANS[0].features);
+  assert.match(lib.PLANS[2].features.at(-1).ar, /المجلس/);
+  assert.deepEqual(lib.PLANS.map((p) => p.premium_templates), [false, false, true]);
+  assert.equal(lib.planIncludesPremiumTemplates("growth"), true);
+  assert.equal(lib.planIncludesPremiumTemplates("small"), false);
+  assert.equal(lib.planIncludesPremiumTemplates(null), false);
   // Reminders are described as manual, as built in batch 4.
   assert.ok(
     lib.PLANS[0].features.some((f) => f.ar.includes("يدوياً")),
@@ -138,8 +145,12 @@ test("lib: effective status mirrors the SQL date rule", () => {
 });
 
 test("lib: every database error code has Arabic/English copy", () => {
+  const premiumSql = readFileSync(
+    new URL("../supabase/migrations/20270108090000_premium_majlis_template.sql", import.meta.url),
+    "utf8",
+  );
   const raised = new Set(
-    [...sql.matchAll(/raise exception '([A-Z_]+)'/g)].map((m) => m[1]),
+    [...(sql + premiumSql).matchAll(/raise exception '([A-Z_]+)'/g)].map((m) => m[1]),
   );
   // Codes owned by earlier batches / shared auth layer.
   const shared = new Set(["AUTH_REQUIRED", "SALON_ROLE_REQUIRED"]);

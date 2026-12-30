@@ -218,3 +218,43 @@
 /* Unselected stars were 2.4-2.8:1; darken to pass 4.5:1 on card/white. */
 .starOff { color: #6f7264; }
 .starBtn { color: #6b6e60; }
+
+/* Majlis variant of the public reviews panel (premium template 4):
+   the default panel's 20px/16px rounding and pine/brass palette read
+   as a foreign card inside the Majlis square, documentary system
+   (independent visual review 2026-12-30). Square corners, stone
+   ivory, hairline rules, copper stars — same content and honesty
+   copy, only the dress changes. Scoped to .majlisPanel so the three
+   live templates keep the exact panel they ship today. */
+.majlisPanel {
+  background: #fbf8f1; border: 1px solid #d8cdb8; border-radius: 2px;
+  box-shadow: none; color: #1c1a17;
+  max-width: 1080px; margin-inline: auto;
+}
+.majlisPanel .eyebrow { color: #7c4f28; letter-spacing: 0; }
+.majlisPanel[dir="ltr"] .eyebrow { letter-spacing: .04em; }
+.majlisPanel .head h2 { color: #1c1a17; font-weight: 600; }
+.majlisPanel .head p { color: #57534a; }
+.majlisPanel .big { color: #24382e; }
+.majlisPanel .stars { color: #7c4f28; }
+.majlisPanel .starOff { color: #6f7264; }
+.majlisPanel .reviewCard {
+  background: transparent; border: 0; border-top: 1px solid #d8cdb8;
+  border-radius: 0; box-shadow: none; padding: 20px 2px 4px; margin-bottom: 16px;
+}
+.majlisPanel .reviewCard p { color: #1c1a17; }
+.majlisPanel .muted { color: #57534a; }
+.majlisPanel .replyBox {
+  background: #f3eee6; border-inline-start: 2px solid #24382e;
+  border-radius: 0; color: #1c1a17;
+}
+/* Desktop: balanced two-column documentary ledger under a full-width
+   head, inside the same 1080px column as the service menu. */
+@media (min-width: 900px) {
+  .majlisPanel {
+    display: grid; grid-template-columns: 1fr 1fr;
+    column-gap: 44px; align-items: start;
+  }
+  .majlisPanel .head { grid-column: 1 / -1; }
+  .majlisPanel .reviewCard { margin-bottom: 8px; }
+}

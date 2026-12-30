@@ -278,7 +278,7 @@
 .managed .shell .btnLime { position: relative; z-index: 1; }
 
 /* Templates */
-.templateGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.templateGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
 .shell .templateCard {
   display: block; background: #fff; border: 1px solid #e4e3d5; border-radius: 20px;
   overflow: hidden; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
@@ -499,4 +499,14 @@
 
 @media (min-width: 1021px) {
   .featureGrid .feature:last-child { grid-column: span 2; }
+}
+
+/* Majlis premium template card (2026-12-30): stone ivory, palm, copper. */
+.artMajlis { background: linear-gradient(160deg, #F3EEE6, #EAE2D2 72%); color: #1C1A17; }
+.artMajlis small { color: #7C4F28; }
+.artMajlis::after {
+  content: ""; position: absolute; width: 190px; height: 190px; border-radius: 50%;
+  border: 1px solid rgba(124, 79, 40, .55);
+  box-shadow: 0 0 0 26px rgba(36, 56, 46, .10), 0 0 0 27px rgba(124, 79, 40, .30);
+  inset-inline-end: -60px; bottom: -80px;
 }

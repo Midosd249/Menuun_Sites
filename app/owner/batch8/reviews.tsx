@@ -9,7 +9,7 @@ import type { Lang } from "./types";
 
 type AnyRow = Record<string, any>;
 
-export function PublicReviews({ lang, data }: { lang: Lang; data: AnyRow | null }) {
+export function PublicReviews({ lang, data, variant }: { lang: Lang; data: AnyRow | null; variant?: "majlis" }) {
   const ar = lang === "ar";
   const summary = data?.summary || {};
   const reviews: AnyRow[] = data?.reviews || [];
@@ -19,7 +19,7 @@ export function PublicReviews({ lang, data }: { lang: Lang; data: AnyRow | null 
   const average = summary.average_rating == null ? null : Number(summary.average_rating);
   const threshold = Number(summary.average_threshold || 3);
   return (
-    <div className={`${styles.root} ${styles.publicPanel}`} dir={ar ? "rtl" : "ltr"} lang={lang}>
+    <div className={`${styles.root} ${styles.publicPanel}${variant === "majlis" ? ` ${styles.majlisPanel}` : ""}`} dir={ar ? "rtl" : "ltr"} lang={lang}>
       <div className={styles.head}>
         <p className={styles.eyebrow}>{ar ? "تقييمات موثقة" : "VERIFIED REVIEWS"}</p>
         <h2>{ar ? "ماذا قال عملاؤنا بعد زياراتهم؟" : "What clients said after their visits"}</h2>
@@ -30,10 +30,10 @@ export function PublicReviews({ lang, data }: { lang: Lang; data: AnyRow | null 
           </div>)}
         <p>{average != null
           ? (ar ? `المتوسط ${fmtDecimal(average, lang)} من ${fmtNum(5, lang)}، من ${fmtNum(total, lang)} تقييماً موثقاً من زيارات مكتملة (يشمل المخفية، فلا يرفع الإخفاء المتوسط).`
-                : `Average ${average.toFixed(1)} of 5, from ${fmtNum(total, lang)} verified reviews of completed visits (hidden reviews included, so hiding cannot raise the average).`)
+                : `Average ${fmtDecimal(average, lang)} of ${fmtNum(5, lang)}, from ${fmtNum(total, lang)} verified reviews of completed visits (hidden reviews included, so hiding cannot raise the average).`)
           : visible > 0
             ? (ar ? `${fmtNum(visible, lang)} تقييم موثق حتى الآن — لا يظهر متوسط قبل ${fmtNum(threshold, lang)} تقييمات، حتى لا يمثّل رأي واحد الصالون كله.`
-                  : `${fmtNum(visible, lang)} verified review(s) so far — no average is shown before ${threshold}, so one opinion never poses as the salon's rating.`)
+                  : `${fmtNum(visible, lang)} verified review(s) so far — no average is shown before ${fmtNum(threshold, lang)}, so one opinion never poses as the salon's rating.`)
             : (ar ? "لا تقييمات موثقة بعد. بعد زيارتك المكتملة قد يصلك رابط تقييم آمن من الصالون."
                   : "No verified reviews yet. After your completed visit the salon may send you a secure review link.")}
           {hidden > 0 && (ar

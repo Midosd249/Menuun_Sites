@@ -64,7 +64,7 @@ test("live example is honestly labelled a demo, not a paying customer", () => {
   const demoLinks = page.match(/href="\/s\/atelier-09"/g) ?? [];
   assert.ok(demoLinks.length >= 3, "hero, template cards and final CTA link to the live demo");
   assert.match(page, /templateCards\.map/);
-  for (const name of ["Forge Men", "Oasis", "Atelier"]) {
+  for (const name of ["Forge Men", "Oasis", "Atelier", "The Majlis Edit"]) {
     assert.ok(page.includes(name), `template card missing: ${name}`);
   }
 });

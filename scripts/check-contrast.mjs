@@ -1,5 +1,5 @@
 // Automated WCAG contrast gate for the text/background pairs that actually
-// ship on the marketing page, the three salon templates and the studio.
+// ship on the marketing page, the four salon templates and the studio.
 // Run: node scripts/check-contrast.mjs  (exit 1 on any failure)
 // The pairs mirror the audit of 2026-12-30, including the 1.07:1 hours
 // heading that was invisible on the live Forge template.
@@ -95,6 +95,28 @@ export const CONTRAST_PAIRS = [
   { label: "atelier accent on surface", fg: "#E0A878", bg: "#2A251F", min: 4.5 },
   { label: "studio slug on dark strip (was 2.38:1)", fg: "#C4C9BC", bg: "#102A22", min: 4.5 },
   { label: "subscription hint on white (was 3.2:1)", fg: "#5f6459", bg: "#ffffff", min: 4.5 },
+  // Majlis premium template (stone ivory / warm charcoal / palm / copper)
+  { label: "majlis body on bg", fg: "#1C1A17", bg: "#F3EEE6", min: 4.5 },
+  { label: "majlis body on surface", fg: "#1C1A17", bg: "#FBF8F1", min: 4.5 },
+  { label: "majlis muted on bg", fg: "#57534A", bg: "#F3EEE6", min: 4.5 },
+  { label: "majlis muted on surface", fg: "#57534A", bg: "#FBF8F1", min: 4.5 },
+  { label: "majlis muted on surface-2", fg: "#57534A", bg: "#EAE2D2", min: 4.5 },
+  { label: "majlis palm text on bg", fg: "#24382E", bg: "#F3EEE6", min: 4.5 },
+  { label: "majlis primary button", fg: "#F3EEE6", bg: "#24382E", min: 4.5 },
+  { label: "majlis copper eyebrow on bg", fg: "#7C4F28", bg: "#F3EEE6", min: 4.5 },
+  { label: "majlis copper on surface", fg: "#7C4F28", bg: "#FBF8F1", min: 4.5 },
+  { label: "majlis copper on surface-2", fg: "#7C4F28", bg: "#EAE2D2", min: 4.5 },
+  { label: "majlis info muted on palm", fg: "#D9D2BF", bg: "#24382E", min: 4.5 },
+  { label: "majlis topline on palm", fg: "#E8DFC9", bg: "#24382E", min: 4.5 },
+  { label: "majlis copper-on-dark eyebrow on palm", fg: "#C89B6A", bg: "#24382E", min: 4.5 },
+  { label: "majlis booking error", fg: "#9C3427", bg: "#FBE9E4", min: 4.5 },
+  { label: "majlis disabled submit", fg: "#5B665C", bg: "#E8E3D6", min: 4.5 },
+  // Majlis reviews variant (batch8 .majlisPanel on stone ivory)
+  { label: "majlis reviews body", fg: "#1C1A17", bg: "#FBF8F1", min: 4.5 },
+  { label: "majlis reviews muted", fg: "#57534A", bg: "#FBF8F1", min: 4.5 },
+  { label: "majlis reviews copper stars", fg: "#7C4F28", bg: "#FBF8F1", min: 4.5 },
+  { label: "majlis reviews star off", fg: "#6F7264", bg: "#FBF8F1", min: 4.5 },
+  { label: "majlis reviews reply", fg: "#1C1A17", bg: "#F3EEE6", min: 4.5 },
 ];
 
 function luminance(hex) {

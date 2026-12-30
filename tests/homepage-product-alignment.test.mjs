@@ -13,8 +13,8 @@ test("homepage explains the real owner-workspace to public-salon workflow", () =
   assert.match(app, /\/login\//);
 });
 
-test("homepage presents only the three live salon templates", () => {
-  for (const name of ["Atelier", "Oasis", "Forge Men"]) assert.ok(app.includes(name));
+test("homepage presents only the four live salon templates", () => {
+  for (const name of ["Atelier", "Oasis", "Forge Men", "The Majlis Edit"]) assert.ok(app.includes(name));
   assert.doesNotMatch(app, /Essential|Editorial/);
 });
 

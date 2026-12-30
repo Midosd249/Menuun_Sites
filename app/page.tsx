@@ -30,7 +30,7 @@ type Language = "ar" | "en";
 
 const copy = {
   ar: {
-    templateNames: ["Atelier", "Oasis", "Forge Men"],
+    templateNames: ["Atelier", "Oasis", "Forge Men", "The Majlis Edit"],
     nav: [
       ["المميزات", "#features"],
       ["القوالب", "#templates"],
@@ -97,20 +97,21 @@ const copy = {
     steps: [
       ["أنشئ حسابك", `ابدأ تجربتك المجانية لمدة ${TRIAL_DAYS} يوماً بلا بطاقة، وأضف بيانات صالونك الأساسية.`],
       ["جهّز خدماتك وفريقك", "أدخل الخدمات والأسعار والمدد وجداول المختصين وساعات العمل."],
-      ["اختر قالبك وانشر", "اختر أحد القوالب الثلاثة، أضف صورك وشعارك، ثم انشر صفحتك وشارك رابطها ورمز QR."],
+      ["اختر قالبك وانشر", "اختر أحد القوالب الأربعة، أضف صورك وشعارك، ثم انشر صفحتك وشارك رابطها ورمز QR."],
       ["استقبل الحجوزات", "تابع الطلبات من تقويمك، وأرسل التذكيرات بضغطة، ودع عملاءك يديرون مواعيدهم برابطهم الخاص."],
     ],
     managedTitle: "الإعداد المُدار: صالونك جاهز خلال 48 ساعة",
     managedText:
       "أرسل لنا بيانات صالونك وخدماتك وصورك، ونبني لك الصفحة ونضبط الخدمات والفريق والقالب، لتكون جاهزة خلال 48 ساعة من اكتمال البيانات. خدمة اختيارية بسعر يُتفق عليه قبل البدء.",
-    templatesKicker: "ثلاث هويات تصميم فعلية",
+    templatesKicker: "أربع هويات تصميم فعلية",
     templatesTitle: "اختر الأسلوب الذي يشبه صالونك",
     templatesLead:
-      "القوالب الثلاثة متاحة في مساحة المالك، وتبديل القالب لا يغيّر خدماتك ولا مواعيدك. المثال الحي أدناه بقالب واحد حالياً — بدّل القالب في الاستوديو لترى الباقي على بياناتك.",
+      "القوالب الأربعة في مساحة المالك، وتبديل القالب لا يغيّر خدماتك ولا مواعيدك. ثلاثة منها متاحة لكل الخطط، وقالب «المجلس» البريميوم يُعاين مجاناً ويُحفظ لباقة «نمو». المثال الحي أدناه بقالب واحد حالياً — بدّل القالب في الاستوديو لترى الباقي على بياناتك.",
     templateCards: [
       ["Forge Men", "داكن وحاد بلمسة نحاسية — مصمم خصيصاً لصالونات الحلاقة الرجالية.", "قوة ودقة"],
       ["Oasis", "عاجي هادئ ومريمية وطين بأقواس ناعمة — أجواء مريحة تناسب الصالونات النسائية.", "هدوء وطقوس عناية"],
       ["Atelier", "فحمي تحريري بلمسة ليمونية — حضور جريء لمن يريد أن يتميّز.", "حرفة وتفاصيل"],
+      ["The Majlis Edit", "المجلس — ضيافة سعودية هادئة بعاجي حجري وأخضر نخلي ونحاسي مطفي، وقائمة خدمات وثائقية بسعر ومدة. بريميوم لباقة نمو، والمعاينة مفتوحة للجميع.", "ضيافة ووقت يُحترم"],
     ],
     liveExample: "مثال حي: أتيليه 09 — صالون تجريبي (ديمو) وليس عميلاً دافعاً",
     templateExampleBadge: "المثال الحي بقالب واحد — بدّله في الاستوديو",
@@ -119,7 +120,7 @@ const copy = {
     pricingKicker: "أسعار معلنة، بلا مفاجآت",
     pricingTitle: "خطة واحدة واضحة حسب حجم فريقك",
     pricingLead:
-      "كل الخطط تشمل المميزات كاملة؛ الفرق بينها حدود المختصين والخدمات والصالونات فقط. الأسعار شهرية وشاملة الضريبة.",
+      "كل الخطط تشمل المميزات الأساسية كاملة، والفرق بينها حدود المختصين والخدمات والصالونات — وباقة «نمو» وحدها تضيف قالب «المجلس» البريميوم. الأسعار شهرية وشاملة الضريبة.",
     trialBanner: `تجربة مجانية لمدة ${TRIAL_DAYS} يوماً على أي خطة — بلا بطاقة ائتمانية، وبلا التزام.`,
     planFor: {
       solo: "للحلاق أو المختصة التي تعمل وحدها وتريد صفحة حجز احترافية.",
@@ -135,7 +136,8 @@ const copy = {
       unlimited ? "خدمات نشطة غير محدودة" : `حتى ${limit} خدمة نشطة`,
     salonsLine: (limit: number) =>
       limit === 1 ? "صالون واحد للحساب" : `حتى ${limit} صالونات للحساب`,
-    sharedFeaturesTitle: "وكل الخطط تشمل المميزات كاملة:",
+    sharedFeaturesTitle: "وكل الخطط تشمل المميزات الأساسية كاملة:",
+    premiumTemplateLine: "قالب «المجلس» البريميوم (معاينة مفتوحة للجميع)",
     planCta: "ابدأ التجربة المجانية",
     activationTitle: "التفعيل ببساطة: تحويل بنكي، ونفعّل حسابك عبر واتساب",
     activationText:
@@ -180,7 +182,7 @@ const copy = {
     whatsappManagedMessage: "مرحباً Menuun، أرغب في طلب عرض للإعداد المُدار لصالوني.",
   },
   en: {
-    templateNames: ["Atelier", "Oasis", "Forge Men"],
+    templateNames: ["Atelier", "Oasis", "Forge Men", "The Majlis Edit"],
     nav: [
       ["Features", "#features"],
       ["Templates", "#templates"],
@@ -247,20 +249,21 @@ const copy = {
     steps: [
       ["Create your account", `Start your ${TRIAL_DAYS}-day free trial with no card, and add your salon's basic details.`],
       ["Set up services & team", "Enter services, prices, durations, specialist schedules and opening hours."],
-      ["Choose a template & publish", "Pick one of the three templates, add your photos and logo, then publish and share your link and QR code."],
+      ["Choose a template & publish", "Pick one of the four templates, add your photos and logo, then publish and share your link and QR code."],
       ["Receive bookings", "Follow requests in your calendar, send reminders in one tap, and let clients manage their appointments via their own link."],
     ],
     managedTitle: "Managed setup: your salon ready within 48 hours",
     managedText:
       "Send us your salon details, services and photos, and we build your page and configure services, team and template — ready within 48 hours of receiving complete data. An optional service, priced and agreed before we start.",
-    templatesKicker: "Three live design directions",
+    templatesKicker: "Four live design directions",
     templatesTitle: "Choose a look that feels like your salon",
     templatesLead:
-      "All three templates are available in the owner workspace, and switching never changes your services or appointments. The live example below uses one template for now — switch templates in the studio to see the rest on your own data.",
+      "All four templates live in the owner workspace, and switching never changes your services or appointments. Three are included on every plan; The Majlis Edit premium template is free to preview and saves on the Growth plan. The live example below uses one template for now — switch templates in the studio to see the rest on your own data.",
     templateCards: [
       ["Forge Men", "Sharp and dark with a copper accent — designed specifically for barbershops.", "Built on precision"],
       ["Oasis", "Calm ivory, sage and clay with soft arches — a relaxed feel that suits women's salons.", "Your ritual"],
       ["Atelier", "Charcoal editorial with a signal-lime accent — a bold presence for salons that stand out.", "Craft & detail"],
+      ["The Majlis Edit", "Quiet Saudi hospitality — stone ivory, deep palm green and matte copper, with a documentary service menu showing price and minutes. Premium on Growth; preview open to everyone.", "Hospitality, time respected"],
     ],
     liveExample: "Live example: Atelier 09 — a demo salon, not a paying customer",
     templateExampleBadge: "Live example in one template — switch it in the studio",
@@ -269,7 +272,7 @@ const copy = {
     pricingKicker: "Published pricing, no surprises",
     pricingTitle: "One clear plan, sized to your team",
     pricingLead:
-      "Every plan includes the full feature set; plans differ only in specialist, service and salon limits. Prices are monthly and include VAT.",
+      "Every plan includes the full core feature set; plans differ in specialist, service and salon limits — and Growth alone adds The Majlis Edit premium template. Prices are monthly and include VAT.",
     trialBanner: `A ${TRIAL_DAYS}-day free trial on any plan — no card required, no commitment.`,
     planFor: {
       solo: "For the barber or specialist working alone who wants a professional booking page.",
@@ -285,7 +288,8 @@ const copy = {
       unlimited ? "Unlimited active services" : `Up to ${limit} active services`,
     salonsLine: (limit: number) =>
       limit === 1 ? "1 salon per account" : `Up to ${limit} salons per account`,
-    sharedFeaturesTitle: "And every plan includes the full feature set:",
+    sharedFeaturesTitle: "And every plan includes the full core feature set:",
+    premiumTemplateLine: "The Majlis Edit premium template (preview open to all)",
     planCta: "Start the free trial",
     activationTitle: "Activation, simply: bank transfer, then we activate via WhatsApp",
     activationText:
@@ -333,7 +337,7 @@ const copy = {
 
 const featureIcons = [Scissors, CalendarDays, Users, ShieldCheck, Link2, BellRing, BadgeCheck, Sparkles, Star, BarChart3];
 const proofIcons = [Globe2, CalendarDays, QrCode, MessageCircle];
-const templateArtClasses = [styles.artForge, styles.artOasis, styles.artAtelier];
+const templateArtClasses = [styles.artForge, styles.artOasis, styles.artAtelier, styles.artMajlis];
 
 function Logo({ lang }: { lang: Language }) {
   const isArabic = lang === "ar";
@@ -750,6 +754,12 @@ function AppContent() {
                         <Globe2 size={18} aria-hidden="true" />
                         <span>{t.salonsLine(plan.max_salons)}</span>
                       </li>
+                      {plan.premium_templates && (
+                        <li>
+                          <Sparkles size={18} aria-hidden="true" />
+                          <span>{t.premiumTemplateLine}</span>
+                        </li>
+                      )}
                     </ul>
                     <a className={featured ? styles.btnPrimary : styles.btnGhost} href="/signup/">
                       {t.planCta}

@@ -6,6 +6,7 @@ import styles from "./public-salon.module.css";
 import { emptyStateMessage } from "@/lib/public-salon-cta.mjs";
 import { bookingErrorMessage, nearestAlternativeSlots } from "@/lib/booking-errors.mjs";
 import { latinDigits } from "@/lib/phone-digits.mjs";
+import { fmtPublicDate, fmtPublicNum } from "@/lib/public-numbers.mjs";
 import {
   buildAppointmentIcs, buildManageLink, isManageTokenShape,
 } from "@/lib/manage-link.mjs";
@@ -90,7 +91,7 @@ function dateInZone(timeZone: string) {
 }
 
 function localDateTime(value: string, timeZone: string, language: "ar" | "en") {
-  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "ar-SA", {
+  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "ar-SA-u-ca-gregory", {
     timeZone, weekday: "short", day: "numeric", month: "short",
     hour: "numeric", minute: "2-digit",
   }).format(new Date(value));
@@ -98,6 +99,7 @@ function localDateTime(value: string, timeZone: string, language: "ar" | "en") {
 
 export default function PublicBookingForm({ slug, services, barbers, timezone, language = "ar", hasContact = false, salonName = "", currency = "SAR", cancelNoticeHours = null, rescheduleNoticeHours = null }: Props) {
   const english = language === "en";
+  const num = (n: number) => fmtPublicNum(n, language);
   const today = useMemo(() => dateInZone(timezone || "Asia/Riyadh"), [timezone]);
   const maxDate = useMemo(() => {
     const date = new Date(today + "T12:00:00Z");
@@ -174,7 +176,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     const phone = latinDigits(String(form.get("customer_phone") ?? "").trim());
     const note = String(form.get("customer_note") ?? "").trim();
     if (name.length < 2 || name.length > 120) {
-      setNotice({ kind: "error", text: english ? "Enter a name between 2 and 120 characters." : "اكتب الاسم من حرفين إلى 120 حرفًا." });
+      setNotice({ kind: "error", text: english ? `Enter a name between ${num(2)} and ${num(120)} characters.` : `اكتب الاسم من حرفين إلى ${num(120)} حرفًا.` });
       return;
     }
     if (phone.replace(/[^0-9+]/g, "").length < 8 || phone.replace(/[^0-9+]/g, "").length > 16) {
@@ -182,7 +184,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       return;
     }
     if (note.length > 1000) {
-      setNotice({ kind: "error", text: english ? "Notes must be 1,000 characters or fewer." : "الملاحظات يجب ألا تتجاوز 1000 حرف." });
+      setNotice({ kind: "error", text: english ? `Notes must be ${num(1000)} characters or fewer.` : `الملاحظات يجب ألا تتجاوز ${num(1000)} حرف.` });
       return;
     }
 
@@ -265,7 +267,9 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
   const money = (value: number) => {
     try {
       return new Intl.NumberFormat(english ? "en-SA" : "ar-SA", {
-        style: "currency", currency, maximumFractionDigits: 2,
+        style: "currency", currency,
+        minimumFractionDigits: value % 1 ? 2 : 0,
+        maximumFractionDigits: value % 1 ? 2 : 0,
       }).format(value);
     } catch { return `${value} ${currency}`; }
   };
@@ -290,7 +294,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       {confirmation && <div className={styles.confirmSummary}>
         <strong>{confirmation.serviceName}</strong>
         <span>{localDateTime(confirmation.startsAt, timezone || "Asia/Riyadh", language)}{confirmation.specialistName ? ` · ${confirmation.specialistName}` : ""}</span>
-        <span>{confirmation.durationMinutes} {english ? "min" : "دقيقة"}{confirmation.priceSar > 0 ? ` · ${money(confirmation.priceSar)}` : ""}</span>
+        <span>{num(confirmation.durationMinutes)} {english ? "min" : "دقيقة"}{confirmation.priceSar > 0 ? ` · ${money(confirmation.priceSar)}` : ""}</span>
         {(confirmation.bookingCode || appointmentId) && <small>{english ? "Booking code: " : "رقم الحجز: "}{confirmation.bookingCode || appointmentId.slice(0, 8).toUpperCase()}</small>}
       </div>}
       {confirmManageUrl ? <div className={styles.manageLinkBox}>
@@ -334,19 +338,19 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       <button type="button" className={styles.secondaryButton} onClick={() => { setNotice(null); setAppointmentId(""); setConfirmation(null); }}>{english ? "Request another appointment" : "طلب موعد آخر"}</button>
     </div> : <form className={styles.bookingForm} onSubmit={submit}>
       <div className={styles.bookingFields}>
-        <label>{english ? "Service" : "الخدمة"}<select value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {service.duration_minutes} {english ? "min" : "دقيقة"}{Number(service.price_sar) > 0 ? ` · ${money(Number(service.price_sar))}` : ""}</option>)}</select></label>
+        <label>{english ? "Service" : "الخدمة"}<select value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {num(service.duration_minutes)} {english ? "min" : "دقيقة"}{Number(service.price_sar) > 0 ? ` · ${money(Number(service.price_sar))}` : ""}</option>)}</select></label>
         <label>{english ? "Barber" : "مقدم الخدمة"}<select value={barberId} onChange={(event) => setBarberId(event.target.value)}><option value="">{english ? "Any available barber" : "أقرب موعد متاح"}</option>{barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.display_name}</option>)}</select></label>
         <label>{english ? "Date" : "التاريخ"}<input type="date" value={date} min={today} max={maxDate} onChange={(event) => setDate(event.target.value)} required /></label>
       </div>
       {selectedService && <div className={styles.selectionSummary} role="status">
         <strong>{english ? (selectedService.name_en || selectedService.name_ar) : selectedService.name_ar}</strong>
-        <span>◷ {selectedService.duration_minutes} {english ? "min" : "دقيقة"}</span>
+        <span>◷ {num(selectedService.duration_minutes)} {english ? "min" : "دقيقة"}</span>
         <span className={styles.selectionPrice}>{Number(selectedService.price_sar) > 0
           ? money(Number(selectedService.price_sar))
           : (english ? "Ask the salon for the price" : "السعر عند الصالون")}</span>
         {selectedSlot && <span>{localDateTime(selectedSlot, timezone || "Asia/Riyadh", language)}</span>}
       </div>}
-      <div className={styles.slotBlock}><div className={styles.slotHeading}><h3>{english ? "Available times" : "الأوقات المتاحة"}</h3><span>{date}</span></div>
+      <div className={styles.slotBlock}><div className={styles.slotHeading}><h3>{english ? "Available times" : "الأوقات المتاحة"}</h3><span>{fmtPublicDate(date, language)}</span></div>
         {loadingSlots ? <p className={styles.bookingHint} role="status">{english ? "Loading available times..." : "جارٍ تحميل المواعيد..."}</p>
           : uniqueSlots.length ? <div className={styles.slotGrid}>{uniqueSlots.map((slot) => <button key={slot.starts_at} type="button" className={selectedSlot === slot.starts_at ? styles.slotSelected : styles.slotButton} onClick={() => setSelectedSlot(slot.starts_at)} aria-pressed={selectedSlot === slot.starts_at}><strong>{localDateTime(slot.starts_at, timezone || "Asia/Riyadh", language).split(english ? ", " : "، ").slice(-1)[0]}</strong><small>{slot.barber_name}</small></button>)}</div>
           : <p className={styles.bookingHint}>{english ? "No appointments available that day. Try another date." : "لا توجد مواعيد متاحة في هذا اليوم. جرّب تاريخًا آخر."}</p>}
@@ -375,11 +379,11 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       {(cancelNoticeHours != null || rescheduleNoticeHours != null) && (
         <p className={styles.policyLine} role="note">
           {english
-            ? `Cancellation policy: you can cancel${cancelNoticeHours != null ? ` up to ${cancelNoticeHours} hours` : ""} and reschedule${rescheduleNoticeHours != null ? ` up to ${rescheduleNoticeHours} hours` : ""} before your appointment from your private manage link, which you receive right after booking.`
-            : `سياسة الإلغاء والتغيير: يمكنك الإلغاء${cancelNoticeHours != null ? ` حتى ${cancelNoticeHours} ساعات` : ""} وإعادة الجدولة${rescheduleNoticeHours != null ? ` حتى ${rescheduleNoticeHours} ساعات` : ""} قبل موعدك، من رابط إدارتك الخاص الذي يصلك فور إتمام الحجز.`}
+            ? `Cancellation policy: you can cancel${cancelNoticeHours != null ? ` up to ${num(cancelNoticeHours)} hours` : ""} and reschedule${rescheduleNoticeHours != null ? ` up to ${num(rescheduleNoticeHours)} hours` : ""} before your appointment from your private manage link, which you receive right after booking.`
+            : `سياسة الإلغاء والتغيير: يمكنك الإلغاء${cancelNoticeHours != null ? ` حتى ${num(cancelNoticeHours)} ساعات` : ""} وإعادة الجدولة${rescheduleNoticeHours != null ? ` حتى ${num(rescheduleNoticeHours)} ساعات` : ""} قبل موعدك، من رابط إدارتك الخاص الذي يصلك فور إتمام الحجز.`}
         </p>
       )}
-      <p className={styles.bookingDisclaimer}>{english ? "Submitting a request does not automatically confirm the appointment. The salon must review and confirm it; unconfirmed requests expire automatically after 24 hours." : "إرسال الطلب لا يعني تأكيد الموعد تلقائيًا؛ سيظهر للصالون بانتظار المراجعة والتأكيد، وينتهي الطلب غير المؤكد تلقائياً بعد 24 ساعة."}</p>
+      <p className={styles.bookingDisclaimer}>{english ? `Submitting a request does not automatically confirm the appointment. The salon must review and confirm it; unconfirmed requests expire automatically after ${num(24)} hours.` : `إرسال الطلب لا يعني تأكيد الموعد تلقائيًا؛ سيظهر للصالون بانتظار المراجعة والتأكيد، وينتهي الطلب غير المؤكد تلقائياً بعد ${num(24)} ساعة.`}</p>
     </form>}
   </section>;
 }
