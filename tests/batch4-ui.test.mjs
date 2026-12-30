@@ -150,8 +150,8 @@ test("studio: due reminders queue is manual-only, rotate-then-send, with sent lo
   }
   assert.ok(ui.includes("لا تُرسل التذكيرات تلقائياً أبداً"));
   assert.ok(ui.includes("never sent automatically"));
-  // Rotation-before-send is explained (old link stops working).
-  assert.ok(ui.includes("يتوقف رابطه السابق"));
+  // H6 (batch 8): reminder link is separate; original keeps working.
+  assert.ok(ui.includes("رابط العميل الأصلي يبقى يعمل"));
   // Mounted in the overview action queues.
   const page = read("app/owner/page.tsx");
   assert.match(page, /<DueRemindersPanel/);
@@ -252,12 +252,12 @@ test("batch 4 security review UI: headers, token shape, role gate, B3 flow", () 
   // mark-sent locked until WhatsApp opened or override confirmed.
   const ui = read(REMINDERS);
   for (const label of [
-    "سيتوقف رابط العميل الحالي عن العمل فوراً",
-    "نعم، جهّز وأوقف الرابط الحالي",
+    "رابط العميل الأصلي يبقى يعمل كما هو",
+    "نعم، جهّز الرسالة",
     "رابط العميل الجديد (جاهز للنسخ)",
     "يُفعَّل «تعليم كأُرسل» بعد فتح واتساب",
     "تعليم كأُرسل دون فتح واتساب",
-    "the client's current link stops working immediately",
+    "the client's original link keeps working",
     "Mark as sent without opening WhatsApp",
   ]) assert.ok(ui.includes(label), `B3 UI missing ${label}`);
   assert.match(ui, /disabled=\{marking === keyOf\(r\) \|\| !isOpened\}/);

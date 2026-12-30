@@ -482,8 +482,10 @@ test("batch4 behaviour on PostgreSQL (PGlite): full manage-link lifecycle", asyn
       language sql immutable as $$ select string_to_array($1,'/') $$;
     create publication supabase_realtime;
   `);
+  // Cap at batch 4: later migrations legitimately change shapes this
+  // test re-applies batch 4 against (e.g. batch-8 token kinds).
   const migrations = readdirSync(join(root, "supabase/migrations"))
-    .filter((f) => f.endsWith(".sql"))
+    .filter((f) => f.endsWith(".sql") && f <= "20270102090000_batch4_client_self_service.sql")
     .sort();
   for (const file of migrations) {
     await db.exec(readFileSync(join(root, "supabase/migrations", file), "utf8"));

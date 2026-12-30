@@ -18,7 +18,7 @@ import {
 import {
   ArrowUpLeft, BadgeCheck, BellRing, CalendarDays, Check, ChevronDown,
   CirclePlay, Globe2, Link2, Menu, MessageCircle, QrCode, Scissors,
-  ShieldCheck, Sparkles, Users, Wallet, X,
+  BarChart3, ShieldCheck, Sparkles, Star, Users, Wallet, X,
 } from "lucide-react";
 import styles from "./marketing.module.css";
 
@@ -87,6 +87,9 @@ const copy = {
       ["رابط إدارة للعميل", "يصل عميلك رابط آمن خاص بموعدِه يلغي منه أو يعيد الجدولة بنفسه، ضمن سياسة الإلغاء التي تحددها أنت."],
       ["تذكيرات واتساب بضغطة", "عند استحقاق التذكير تجد رسالة جاهزة بصياغة مهذبة؛ تضغط مرة واحدة فتُفتح في واتساب وترسلها من رقمك."],
       ["أدوار فريق ودعوات", "ادعُ فريقك بأدوار واضحة: مالك ومدير واستقبال ومختص، ولكل دور ما يناسبه من الصلاحيات."],
+      ["ولاء يكافئ العودة", "نقاط لكل زيارة مكتملة أو لكل ريال، بمكافأة تحددها سلفاً واستبدال لا يتم إلا بقرارك — النقاط مجاملة وليست مالاً، ولا يتغيّر أي سعر تلقائياً."],
+      ["تقييمات موثقة من زيارات حقيقية", "بعد كل موعد مكتمل يصل عميلك رابط تقييم آمن مرة واحدة، ولا يظهر متوسط علني قبل 3 تقييمات موثقة. تردّ على عملائك من الاستوديو."],
+      ["تقارير وعمولات ونسخة احتياطية", "تقارير بفترات ومقارنة وتصدير CSV على المحصّل فعلياً، وعمولات لكل مختص يرى كشفه وحده، ونسخة احتياطية كاملة من بيانات صالونك بضغطة."],
     ],
     reminderHonest: "يدوية بضغطة — ليست تلقائية",
     howKicker: "من التسجيل إلى أول حجز",
@@ -234,6 +237,9 @@ const copy = {
       ["Client manage link", "Each client gets a secure link for their own appointment to cancel or reschedule themselves, within the policy you set."],
       ["One-tap WhatsApp reminders", "When a reminder is due you get a ready-written message; one tap opens it in WhatsApp and you send it from your own number."],
       ["Team roles & invitations", "Invite your team with clear roles — owner, manager, receptionist and specialist — each with fitting permissions."],
+      ["Loyalty that rewards returning", "Points per completed visit or per SAR, toward a reward you set in advance, redeemed only by your decision — points are a courtesy, not money, and no price changes automatically."],
+      ["Verified reviews from real visits", "After each completed appointment your client gets a one-time secure review link, and no public average appears before 3 verified reviews. You reply from the studio."],
+      ["Reports, commissions & full backup", "Period reports with comparison and CSV export on actual collections, per-specialist commissions each sees only their own, and a one-click full backup of your salon data."],
     ],
     reminderHonest: "Manual, one tap — not automatic",
     howKicker: "From sign-up to first booking",
@@ -325,7 +331,7 @@ const copy = {
   },
 } as const;
 
-const featureIcons = [Scissors, CalendarDays, Users, ShieldCheck, Link2, BellRing, BadgeCheck];
+const featureIcons = [Scissors, CalendarDays, Users, ShieldCheck, Link2, BellRing, BadgeCheck, Sparkles, Star, BarChart3];
 const proofIcons = [Globe2, CalendarDays, QrCode, MessageCircle];
 const templateArtClasses = [styles.artForge, styles.artOasis, styles.artAtelier];
 
@@ -606,7 +612,7 @@ function AppContent() {
         <section className={styles.proof} aria-label={isArabic ? "قدرات المنصة" : "Platform capabilities"}>
           <div className={`${styles.wrap} ${styles.proofInner}`}>
             {t.proof.map((item, index) => {
-              const Icon = proofIcons[index];
+              const Icon = proofIcons[index] ?? BadgeCheck;
               return <span key={item}><Icon size={19} aria-hidden="true" />{item}</span>;
             })}
           </div>
@@ -622,7 +628,7 @@ function AppContent() {
             </div>
             <div className={styles.featureGrid}>
               {t.features.map(([title, text], index) => {
-                const Icon = featureIcons[index];
+                const Icon = featureIcons[index] ?? BadgeCheck;
                 return (
                   <article className={styles.feature} key={title}>
                     <div className={styles.featureIcon}><Icon size={25} aria-hidden="true" /></div>

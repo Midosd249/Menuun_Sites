@@ -49,9 +49,11 @@ import { BookingPolicySettings, DueRemindersPanel } from "./reminders";
 import ActivationWizard from "./activation-wizard";
 import SubscriptionPanel, { SubscriptionBanner } from "./subscription-panel";
 import { limitErrorKind, limitErrorMessage } from "./batch5-contract.mjs";
+import Batch8Studio from "./batch8/studio";
+import { studioErrorMessage } from "@/lib/studio-errors.mjs";
 
 type Lang = "ar" | "en";
-type Tab = "overview" | "appointments" | "services" | "team" | "settings";
+type Tab = "overview" | "appointments" | "services" | "team" | "growth" | "settings";
 // Section values come from lib/owner-tabs.mjs (OWNER_TAB_SECTIONS):
 // profile = identity + contact, media = appearance + photos,
 // links = social, slug = slug change + publish/QR.
@@ -79,7 +81,7 @@ type DialogState =
   | { type: "payment"; appointment: Appointment }
   | null;
 
-const TABS: Tab[] = ["overview", "appointments", "services", "team", "settings"];
+const TABS: Tab[] = ["overview", "appointments", "services", "team", "growth", "settings"];
 const SETTINGS_SECTIONS: SettingsSection[] = ["profile", "hours", "media", "links", "policies", "slug"];
 
 // A pending request expires after 24h or once its start passes (mirrors the
@@ -110,7 +112,7 @@ const roleLabels: Record<string, { ar: string; en: string }> = {
 const copy = {
   ar: {
     title: "مساحة المالك", overview: "نظرة عامة", appointments: "المواعيد", services: "الخدمات والأسعار",
-    team: "فريق العمل", settings: "صفحة الصالون", loading: "جارٍ تحميل مساحة العمل…",
+    team: "فريق العمل", growth: "النمو", settings: "صفحة الصالون", loading: "جارٍ تحميل مساحة العمل…",
     noSalon: "لا توجد منشأة مرتبطة بهذا الحساب.", newSalon: "إنشاء منشأة",
     nameAr: "اسم المنشأة بالعربية", nameEn: "اسم المنشأة بالإنجليزية", slug: "الرابط المختصر", create: "إنشاء",
     today: "مواعيد اليوم", pending: "بانتظار التأكيد", servicesCount: "الخدمات النشطة", teamCount: "أعضاء الفريق",
@@ -178,7 +180,7 @@ const copy = {
   },
   en: {
     title: "Owner workspace", overview: "Overview", appointments: "Appointments", services: "Services & pricing",
-    team: "Team", settings: "Salon page", loading: "Loading workspace…",
+    team: "Team", growth: "Growth", settings: "Salon page", loading: "Loading workspace…",
     noSalon: "No business is linked to this account.", newSalon: "Create a business",
     nameAr: "Business name (Arabic)", nameEn: "Business name (English)", slug: "Public slug", create: "Create",
     today: "Today's appointments", pending: "Pending", servicesCount: "Active services", teamCount: "Team members",
@@ -324,6 +326,7 @@ export default function OwnerPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [appointmentsTruncated, setAppointmentsTruncated] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [showSubscription, setShowSubscription] = useState(false);
   const t = copy[lang] as unknown as Copy;
@@ -495,21 +498,57 @@ export default function OwnerPage() {
       // the studio keeps working and buffer editing stays honestly off.
       client.from("services").select(serviceColumns + ",buffer_minutes").eq("salon_id",active.id).order("sort_order"),
       client.from("barbers").select("id,image_url,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
-      // Windowed load: from 90 days ago, soonest first, so upcoming
-      // appointments can never be crowded out by old history hitting the cap.
-      client.from("appointments").select("id,customer_name,customer_phone,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id").eq("salon_id",active.id).gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString()).order("starts_at", { ascending: true }).limit(500),
+      // H2: two targeted queries. Upcoming + pending load FIRST with
+      // their own generous cap, so a busy salon's history can never
+      // crowd out today/upcoming/pending (the old single -90d asc
+      // limit(500) silently hid them). Recent history is capped
+      // separately and truncation is surfaced, never silent.
+      (async () => {
+        const cols = "id,customer_name,customer_phone,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id";
+        const nowIso = new Date().toISOString();
+        const [upcoming, history] = await Promise.all([
+          client.from("appointments").select(cols).eq("salon_id",active.id)
+            .or(`starts_at.gte.${nowIso},status.eq.pending`)
+            .order("starts_at", { ascending: true }).limit(1000),
+          client.from("appointments").select(cols).eq("salon_id",active.id)
+            .lt("starts_at", nowIso)
+            .gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString())
+            .order("starts_at", { ascending: false }).limit(500),
+        ]);
+        const err = upcoming.error || history.error;
+        if (err) return { data: null, error: err, truncated: false };
+        const byId = new Map<string, any>();
+        for (const row of [...(history.data || []), ...(upcoming.data || [])] as any[]) byId.set(row.id, row);
+        const merged = [...byId.values()].sort((x, y) => x.starts_at.localeCompare(y.starts_at));
+        return { data: merged, error: null,
+          truncated: (upcoming.data || []).length >= 1000 || (history.data || []).length >= 500 };
+      })(),
       client.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("salon_id",active.id).order("weekday"),
     ]);
     let sv: { data: unknown; error: { code?: string; message?: string } | null } = svRaw;
     if (sv.error && isMissingBackend(sv.error)) {
       sv = await client.from("services").select(serviceColumns).eq("salon_id",active.id).order("sort_order");
     }
-    let appts: { data: unknown; error: { code?: string; message?: string } | null } = a;
+    let appts: { data: unknown; error: { code?: string; message?: string } | null; truncated?: boolean } = a as any;
     if (appts.error && (appts.error.code === "42501" || /permission denied/i.test(appts.error.message || ""))) {
       // customer_phone is served only by role-checked RPCs after the
       // batch-3 migration (specialist masking); overview cards then
       // simply omit the contact row.
-      appts = await client.from("appointments").select("id,customer_name,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id").eq("salon_id",active.id).gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString()).order("starts_at", { ascending: true }).limit(500);
+      const cols2 = "id,customer_name,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id";
+      const nowIso2 = new Date().toISOString();
+      const [up2, hist2] = await Promise.all([
+        client.from("appointments").select(cols2).eq("salon_id",active.id)
+          .or(`starts_at.gte.${nowIso2},status.eq.pending`).order("starts_at", { ascending: true }).limit(1000),
+        client.from("appointments").select(cols2).eq("salon_id",active.id)
+          .lt("starts_at", nowIso2)
+          .gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString())
+          .order("starts_at", { ascending: false }).limit(500),
+      ]);
+      const byId2 = new Map<string, any>();
+      for (const row of [...(hist2.data || []), ...(up2.data || [])] as any[]) byId2.set(row.id, row);
+      appts = { data: [...byId2.values()].sort((x, y) => x.starts_at.localeCompare(y.starts_at)),
+        error: up2.error || hist2.error,
+        truncated: (up2.data || []).length >= 1000 || (hist2.data || []).length >= 500 } as any;
     }
     const fail = [sv, b, appts, h].find((x) => x.error);
     if (fail?.error) throw fail.error;
@@ -517,6 +556,7 @@ export default function OwnerPage() {
     setBarbers((b.data || []) as Barber[]);
     const appointmentRows = ((appts.data as Appointment[] | null) || []);
     setAppointments(appointmentRows);
+    setAppointmentsTruncated(Boolean((appts as any).truncated));
     setBusinessHours((h.data || []) as BusinessHour[]);
     // Non-fatal, separate loads: new columns and payments degrade honestly.
     // Specialists never see payment data, so it is not fetched for them.
@@ -532,7 +572,7 @@ export default function OwnerPage() {
     if (!db) return;
     let live = true;
     setLoading(true);
-    load(db).catch((e) => live && setNotice(e?.message || errorTextRef.current)).finally(() => live && setLoading(false));
+    load(db).catch((e) => live && setNotice(studioErrorMessage(e, lang))).finally(() => live && setLoading(false));
     const { data: { subscription } } = db.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") router.replace("/login/?next=%2Fowner%2F");
     });
@@ -544,7 +584,7 @@ export default function OwnerPage() {
     setBusy(true);
     setNotice("");
     try { await fn(); }
-    catch (e: any) { setNotice(e?.message || t.error); }
+    catch (e: any) { setNotice(studioErrorMessage(e, lang)); }
     finally { setBusy(false); }
   };
 
@@ -777,6 +817,7 @@ export default function OwnerPage() {
     { id: "appointments", label: t.appointments, icon: Clock3, badge: pendingRows.length },
     { id: "services", label: t.services, icon: Scissors, badge: 0 },
     { id: "team", label: t.team, icon: Users, badge: 0 },
+    { id: "growth", label: t.growth, icon: Star, badge: 0 },
     { id: "settings", label: t.settings, icon: Settings2, badge: 0 },
   ] as { id: Tab; label: string; icon: any; badge: number }[])
     .filter((n) => !role || allowedTabs.includes(n.id));
@@ -884,6 +925,13 @@ export default function OwnerPage() {
           </div>
         </header>
 
+        {appointmentsTruncated && (
+          <div className="owner-notice" role="status">
+            {lang === "ar"
+              ? "تنبيه: صالونك نشط جداً — تُعرض المواعيد القادمة وبانتظار التأكيد كاملة، لكن سجل آخر 90 يوماً مقتطع عند أحدث 500 موعد. الأرقام التاريخية في النظرة العامة تقريبية؛ استخدم التقارير للأرقام الدقيقة."
+              : "Note: your salon is very busy — upcoming and pending appointments are shown in full, but the last-90-days history is capped at the latest 500. Historical overview numbers are approximate; use Reports for exact figures."}
+          </div>
+        )}
         {notice && (
           <div className="owner-notice" role="status">
             {notice}
@@ -1206,6 +1254,9 @@ export default function OwnerPage() {
               </>
             )}
 
+            {route.tab === "growth" && (
+              <Batch8Studio lang={lang} role={role || ""} initialSection={route.section} db={db} salonId={salon?.id || ""} barbers={barbers} services={services} appointments={appointments} />
+            )}
             {route.tab === "settings" && db && (
               <>
                 <h2 className="owner-page-title">{t.settings}</h2>

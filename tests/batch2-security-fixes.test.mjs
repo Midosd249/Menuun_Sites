@@ -98,7 +98,10 @@ test("IdentitySection reports saved state only after the write succeeds", () => 
 });
 
 test("appointments load is windowed so upcoming rows cannot be crowded out", () => {
-  assert.match(page, /\.gte\("starts_at", new Date\(Date\.now\(\) - 90 \* 24 \* 3600 \* 1000\)\.toISOString\(\)\)\.order\("starts_at", \{ ascending: true \}\)\.limit\(500\)/);
+  // H2 (batch 8): upcoming+pending load separately from capped
+  // history, with a visible truncation notice — never silent.
+  assert.match(page, /status\.eq\.pending/);
+  assert.match(page, /appointmentsTruncated/);
   assert.ok(!page.includes('.order("starts_at").limit(200)'), "old unbounded-history cap gone");
 });
 

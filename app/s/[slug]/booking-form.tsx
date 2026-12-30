@@ -5,6 +5,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./public-salon.module.css";
 import { emptyStateMessage } from "@/lib/public-salon-cta.mjs";
 import { bookingErrorMessage, nearestAlternativeSlots } from "@/lib/booking-errors.mjs";
+import { latinDigits } from "@/lib/phone-digits.mjs";
 import {
   buildAppointmentIcs, buildManageLink, isManageTokenShape,
 } from "@/lib/manage-link.mjs";
@@ -170,7 +171,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const name = String(form.get("customer_name") ?? "").trim();
-    const phone = String(form.get("customer_phone") ?? "").trim();
+    const phone = latinDigits(String(form.get("customer_phone") ?? "").trim());
     const note = String(form.get("customer_note") ?? "").trim();
     if (name.length < 2 || name.length > 120) {
       setNotice({ kind: "error", text: english ? "Enter a name between 2 and 120 characters." : "اكتب الاسم من حرفين إلى 120 حرفًا." });

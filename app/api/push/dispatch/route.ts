@@ -23,6 +23,25 @@ type ClaimedRow = {
   subscriptions?: ClaimedSubscription[];
 };
 
+// M2: best-effort per-instance rate limit (the DB claim is the real
+// gate; this stops anonymous flooding/enumeration cheaply) and a
+// unified {ok:true} response that reveals nothing about salon
+// activity (no configured/sent/rows counts).
+const hits = new Map<string, number[]>();
+function rateLimited(request: NextRequest, slug: string): boolean {
+  const ip = (request.headers.get("x-forwarded-for") || "").split(",").pop()?.trim()
+    || request.headers.get("x-real-ip") || "unknown";
+  const key = `${slug}:${ip}`;
+  const now = Date.now();
+  const recent = (hits.get(key) || []).filter((t) => now - t < 60_000);
+  recent.push(now);
+  hits.set(key, recent);
+  if (hits.size > 5000) hits.clear();
+  return recent.length > 30;
+}
+const ok = () => NextResponse.json({ ok: true },
+  { headers: { "Cache-Control": "no-store" } });
+
 function serverSecret() {
   return process.env.MENUUN_SERVER_SECRET?.trim() || null;
 }
@@ -33,15 +52,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     slug = typeof body?.slug === "string" ? body.slug.trim().toLowerCase() : "";
   } catch { slug = ""; }
-  if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(slug)) {
-    return NextResponse.json({ error: "invalid_slug" }, { status: 400 });
+  if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(slug) || rateLimited(request, slug)) {
+    return ok();
   }
   const secret = serverSecret();
   if (!secret || !pushConfigured()) {
-    return NextResponse.json(
-      { configured: false, sent: 0, queued: 0 },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return ok();
   }
 
   const db = await createSupabaseServerClient();
@@ -49,18 +65,12 @@ export async function POST(request: NextRequest) {
     p_salon_slug: slug, p_server_secret: secret,
   });
   if (error || !data || typeof data !== "object") {
-    return NextResponse.json(
-      { configured: true, sent: 0, unavailable: true },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return ok();
   }
   const claim = data as { claim_token?: string | null; rows?: ClaimedRow[] };
   const rows = Array.isArray(claim.rows) ? claim.rows : [];
   if (!claim.claim_token || !rows.length) {
-    return NextResponse.json(
-      { configured: true, sent: 0, queued: 0 },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return ok();
   }
 
   const results = [];
@@ -119,8 +129,5 @@ export async function POST(request: NextRequest) {
       break;
     }
   }
-  return NextResponse.json(
-    { configured: true, sent, rows: rows.length, completed },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return ok();
 }

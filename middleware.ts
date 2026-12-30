@@ -3,13 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
 // Protect all private Next.js surfaces, including /owner. Verify identity with Supabase SSR and fail closed when auth is unavailable; tenant membership is enforced separately by RLS and workspace queries.
-const PRIVATE_ROUTE_PREFIXES = ["/app", "/platform-admin", "/owner"];
+const PRIVATE_ROUTE_PREFIXES = ["/app", "/platform-admin", "/owner", "/admin"];
 
 // Private manage links (/booking/<token>): never cached, never
 // indexed, no Referer leak. Set here as well as in next.config
 // headers so the guarantee holds on the actual response.
 function applyBookingHeaders(response: NextResponse, pathname: string) {
-  if (pathname === "/booking" || pathname.startsWith("/booking/")) {
+  if (pathname === "/booking" || pathname.startsWith("/booking/")
+      || pathname.startsWith("/review/")) {
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     response.headers.set("Referrer-Policy", "no-referrer");
@@ -46,6 +47,19 @@ export async function middleware(request: NextRequest) {
     request.cookies.set("menuun-locale", requestedLocale);
   }
   const privateRoute = isPrivateRoute(request.nextUrl.pathname);
+  // H1: public pages (salon page, marketing) must not pay an auth
+  // round-trip. Only verify identity on private routes, or when a
+  // Supabase session cookie is actually present to refresh.
+  const hasSessionCookie = request.cookies.getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+  if (!privateRoute && !hasSessionCookie) {
+    const response = NextResponse.next({ request });
+    if (requestedLocale === "ar" || requestedLocale === "en") {
+      response.cookies.set("menuun-locale", requestedLocale,
+        { path: "/", maxAge: 31536000, sameSite: "lax" });
+    }
+    return applyBookingHeaders(response, request.nextUrl.pathname);
+  }
   const publicConfig = getSupabasePublicConfig();
 
   // Fail closed for private application surfaces. The static owner workspace

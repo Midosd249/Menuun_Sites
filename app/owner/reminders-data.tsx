@@ -261,6 +261,26 @@ export function createRemindersAdapter(db: SupabaseClient, salonId: string) {
       }
     },
 
+    /** H6: issue a SEPARATE reminder manage link. The client's
+     *  original link keeps working; only a previous reminder link is
+     *  replaced. Returns the full link to embed in the reminder. */
+    async issueReminderLink(appointmentId: string): Promise<string> {
+      const { data, error } = await db.rpc("issue_reminder_manage_token", {
+        p_salon_id: salonId,
+        p_appointment_id: appointmentId,
+      });
+      if (error) {
+        if (isMissingBackend(error)) throw new RemindersUnavailableError("manage-link");
+        throw error;
+      }
+      const row = asRow(data) || (Array.isArray(data) ? asRow(data[0]) : null);
+      const token = row && isManageTokenShape(row.manage_token)
+        ? (row.manage_token as string) : null;
+      const link = token ? buildManageUrl(token) : null;
+      if (link) return link;
+      throw new Error("REMINDER_LINK_EMPTY_RESPONSE");
+    },
+
     /** Rotate (or first-issue) the manage token. Returns the full link
      *  to copy/share; the previous link stops working immediately. */
     async rotateManageLink(appointmentId: string): Promise<string> {

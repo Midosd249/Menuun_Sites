@@ -51,6 +51,20 @@ export const CONTRAST_PAIRS = [
   // QR panel
   { label: "qr panel text", fg: "#20221b", bg: "#f0ede5", min: 4.5 },
   { label: "qr panel muted", fg: "#64665d", bg: "#f0ede5", min: 4.5 },
+  // Batch 8 (pine/bone/brass)
+  { label: "batch8 body on card", fg: "#20231d", bg: "#fffcf5", min: 4.5 },
+  { label: "batch8 muted on card", fg: "#5f6459", bg: "#fffcf5", min: 4.5 },
+  { label: "batch8 pine heading on card", fg: "#183d31", bg: "#fffcf5", min: 4.5 },
+  { label: "batch8 brass on card", fg: "#7a4d0e", bg: "#fffcf5", min: 4.5 },
+  { label: "batch8 brass badge", fg: "#7a4d0e", bg: "#fbf0da", min: 4.5 },
+  { label: "batch8 white on pine", fg: "#ffffff", bg: "#183d31", min: 4.5 },
+  { label: "batch8 bone on pine", fg: "#f7f6f1", bg: "#183d31", min: 4.5 },
+  { label: "batch8 pine-card muted", fg: "#d8e2d4", bg: "#183d31", min: 4.5 },
+  { label: "batch8 lime on pine", fg: "#d5f278", bg: "#183d31", min: 4.5 },
+  { label: "batch8 pine on lime", fg: "#183d31", bg: "#d5f278", min: 4.5 },
+  { label: "batch8 ok badge", fg: "#1f5c3d", bg: "#e2f0e4", min: 4.5 },
+  { label: "batch8 danger badge", fg: "#9c3427", bg: "#fbe9e4", min: 4.5 },
+  { label: "batch8 danger on white", fg: "#9c3427", bg: "#ffffff", min: 4.5 },
 ];
 
 function luminance(hex) {

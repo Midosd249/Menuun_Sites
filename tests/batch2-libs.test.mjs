@@ -61,11 +61,13 @@ test("roles: visible tabs per role, unknown roles fail closed", () => {
     "appointments",
     "services",
     "team",
+    "growth",
   ]);
   assert.deepEqual(visibleTabs("specialist"), [
     "overview",
     "appointments",
     "team",
+    "growth",
   ]);
   assert.deepEqual(visibleTabs(null), []);
   assert.deepEqual(visibleTabs("bogus"), []);

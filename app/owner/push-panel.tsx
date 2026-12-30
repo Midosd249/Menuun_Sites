@@ -40,7 +40,7 @@ export default function PushPanel({ salonId, slug, ar }: {
 
   const t = ar ? {
     title: "تنبيهات الهاتف (Push)",
-    intro: "تصلك تنبيهات طلب الحجز الجديد وإلغاء العميل والتذكيرات المستحقة حتى والاستوديو مغلق، دون اسم العميل أو جواله على شاشة القفل.",
+    intro: "تصلك تنبيهات طلب الحجز الجديد وإلغاء العميل فور حدوثها، والتذكيرات المستحقة عند فتح الاستوديو أو في المسح اليومي المجدول — حتى والاستوديو مغلق، ودون اسم العميل أو جواله على شاشة القفل.",
     enable: "تفعيل التنبيهات على هذا الجهاز",
     test: "إرسال تنبيه تجريبي",
     unsupported: "هذا المتصفح لا يدعم تنبيهات Push. جرّب Chrome على أندرويد أو سفاري بعد إضافة الموقع للشاشة الرئيسية على آيفون.",
@@ -57,7 +57,7 @@ export default function PushPanel({ salonId, slug, ar }: {
     thisDevice: "هذا الجهاز",
   } : {
     title: "Phone notifications (Push)",
-    intro: "Get new-booking, client-cancellation and due-reminder alerts even while the studio is closed — never with the client's name or phone on the lock screen.",
+    intro: "New-booking and client-cancellation alerts dispatch immediately; due reminders go out when the studio is open or on the daily scheduled sweep — even while the studio is closed, and never with the client's name or phone on the lock screen.",
     enable: "Enable notifications on this device",
     test: "Send a test notification",
     unsupported: "This browser does not support Web Push. Try Chrome on Android, or Safari after adding the site to the Home Screen on iPhone.",
