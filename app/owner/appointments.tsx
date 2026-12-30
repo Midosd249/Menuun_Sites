@@ -244,7 +244,9 @@ export default function AppointmentsWorkspace(props: {
 
   useEffect(() => { reload(); }, [reload]);
 
-  // In-studio alerts: realtime when available, 45s polling as fallback.
+  // Cancellation alerts here; NEW bookings are announced by the global
+  // NewBookingAlerts popup+tone (every tab), so they are not duplicated
+  // as a banner in this workspace.
   const pushAlert = useCallback((kind: Alert["kind"], appointment: AppointmentRow) => {
     const key = kind + ":" + appointment.id;
     if (seenAlertsRef.current.has(key)) return;
@@ -254,22 +256,15 @@ export default function AppointmentsWorkspace(props: {
 
   useEffect(() => {
     const unsubscribe = adapter.subscribeAlerts((row, eventType) => {
-      if (eventType === "INSERT" && row.status === "pending") pushAlert("new", row);
       if (eventType === "UPDATE" && row.status === "cancelled") pushAlert("cancelled", row);
       reload();
     });
     const poll = window.setInterval(async () => {
       try {
         const fromIso = dayRangeUtc(todayKeyInTz(tz), tz).fromIso;
-        const [pending, cancelled] = await Promise.all([
-          adapter.listPage({ status: "pending", fromIso, limit: 20 }),
+        const [cancelled] = await Promise.all([
           adapter.listPage({ status: "cancelled", fromIso, limit: 20 }),
         ]);
-        for (const row of pending.rows) {
-          if (row.created_at && Date.parse(row.created_at) > mountedAtRef.current) {
-            pushAlert("new", row);
-          }
-        }
         for (const row of cancelled.rows) {
           if (row.updated_at && Date.parse(row.updated_at) > mountedAtRef.current) {
             pushAlert("cancelled", row);
@@ -363,7 +358,7 @@ export default function AppointmentsWorkspace(props: {
     }
     const hours: number[] = [];
     for (let m = open; m < close; m += 60) hours.push(m);
-    const pxPerMinute = 1.35; // 45min block = 61px: fits time/name + service lines without clipping
+    const pxPerMinute = 1.5; // 30min block = 60px min: time/name + service/status lines fit without clipping
     const gridHeight = Math.max(240, (close - open) * pxPerMinute);
     const isToday = anchorDay === todayKey;
     const nowMinutes = minutesInTz(new Date(nowTick).toISOString(), tz);
@@ -376,7 +371,7 @@ export default function AppointmentsWorkspace(props: {
     const renderLane = (id: string, name: string, rows: AppointmentRow[]) => (
       <div className="appt-lane" key={id}>
         <div className="appt-lane-head">{name}<span>{rows.length} {t.appointmentsCount}</span></div>
-        <div className="appt-lane-body" style={{ height: gridHeight }}>
+        <div className="appt-lane-body" style={{ height: gridHeight + 18 }}>
           {hours.map((m) => (
             <div key={m} className="appt-hour-line" style={{ top: (m - open) * pxPerMinute }} aria-hidden="true" />
           ))}
@@ -386,10 +381,10 @@ export default function AppointmentsWorkspace(props: {
           {rows.length === 0 && <p className="appt-lane-empty">{t.emptyLane}</p>}
           {rows.map((a) => {
             const start = minutesInTz(a.starts_at, tz);
-            const height = Math.max(44, durationOf(a) * pxPerMinute);
+            const height = Math.max(60, durationOf(a) * pxPerMinute);
             return (
               <button key={a.id} type="button"
-                className={"appt-block appt-block-" + displayStatus(a)}
+                className={"appt-block appt-block-" + displayStatus(a) + (height < 76 ? " is-short" : "")}
                 style={{ top: Math.max(0, (start - open) * pxPerMinute), height }}
                 onClick={() => setSelected(a)}
                 aria-label={`${a.customer_name} · ${serviceName(a, lang)} · ${timeLabel(a.starts_at, lang, tz)}`}>
@@ -403,12 +398,50 @@ export default function AppointmentsWorkspace(props: {
       </div>
     );
 
+
+    const renderAgendaGroup = (id: string, name: string, rows: AppointmentRow[]) => (
+      <section className="appt-agenda-group" key={id} aria-label={name}>
+        <div className="appt-lane-head">{name}<span>{rows.length} {t.appointmentsCount}</span></div>
+        {rows.length === 0
+          ? <p className="appt-lane-empty">{t.emptyLane}</p>
+          : rows.map((a) => (
+            <button key={a.id} type="button"
+              className={"appt-agenda-card appt-block-" + displayStatus(a)}
+              onClick={() => setSelected(a)}
+              aria-label={`${a.customer_name} · ${serviceName(a, lang)} · ${timeLabel(a.starts_at, lang, tz)}`}>
+              <span className="appt-agenda-time" dir="ltr">{timeLabel(a.starts_at, lang, tz)}</span>
+              <span className="appt-agenda-main">
+                <strong>{a.customer_name}</strong>
+                <span>{serviceName(a, lang)} · {durationOf(a)} {lang === "ar" ? "دقيقة" : "min"}</span>
+              </span>
+              <span className="appt-agenda-side">
+                {statusChip(a)}
+                <span dir="ltr">{bookingCode(a)}</span>
+              </span>
+            </button>
+          ))}
+      </section>
+    );
+
     return (
+      <>
+      <div className="appt-agenda">
+        {lanes.base.map((s) => renderAgendaGroup(s.id,
+          lang === "ar" ? s.display_name : s.display_name_en || s.display_name,
+          laneRows(s.id)))}
+        {lanes.hasUnassigned && renderAgendaGroup("unassigned", t.unassigned, laneRows(null))}
+        {lanes.base.length === 0 && !lanes.hasUnassigned && (
+          <div className="appt-state-empty">{t.emptyDay}</div>
+        )}
+        {dayRows.length === 0 && lanes.base.length > 0 && (
+          <p className="appt-state-empty">{t.emptyDay}</p>
+        )}
+      </div>
       <div className="appt-day-scroll">
         <div className="appt-day-grid">
           <div className="appt-time-gutter" aria-hidden="true">
             <div className="appt-lane-head appt-gutter-head">{win.closed ? t.closedDay : ""}</div>
-            <div className="appt-gutter-body" style={{ height: gridHeight }}>
+            <div className="appt-gutter-body" style={{ height: gridHeight + 18 }}>
               {hours.map((m) => (
                 <span key={m} className="appt-hour-label" style={{ top: (m - open) * pxPerMinute }}>
                   {timeLabel(zonedTimeToUtc(anchorDay, hhmm(m), tz), lang, tz)}
@@ -428,6 +461,7 @@ export default function AppointmentsWorkspace(props: {
           <p className="appt-state-empty">{t.emptyDay}</p>
         )}
       </div>
+      </>
     );
   }
 
@@ -453,9 +487,9 @@ export default function AppointmentsWorkspace(props: {
                     <button key={a.id} type="button"
                       className={"appt-week-block appt-block-" + displayStatus(a)}
                       onClick={() => setSelected(a)}>
-                      <strong dir="ltr">{timeLabel(a.starts_at, lang, tz)}</strong>
-                      <span>{a.customer_name}</span>
-                      <span>{specialistName(specialists, a.barber_id, lang) || t.unassigned}</span>
+                      <strong><span dir="ltr">{timeLabel(a.starts_at, lang, tz)}</span> · {a.customer_name}</strong>
+                      <span>{serviceName(a, lang)} · {specialistName(specialists, a.barber_id, lang) || t.unassigned}</span>
+                      <span>{STATUS_LABELS[displayStatus(a)]?.[lang]} · <span dir="ltr">{bookingCode(a)}</span></span>
                     </button>
                   ))}
               </section>

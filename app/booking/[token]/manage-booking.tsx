@@ -9,6 +9,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./manage.module.css";
+import { buildDirections } from "@/lib/maps.mjs";
+import { reminderState } from "@/lib/alert-tones.mjs";
+import ToneSettingsPanel, {
+  playAlertTone, useToneSettings,
+} from "@/app/components/tone-settings";
+
+const CLIENT_TONE_KEY = "menuun-client-reminder-tone";
 import {
   ManageError, addDaysToKey, canSelfCancel, canSelfReschedule,
   createManageAdapter, dayKeyInTz, dayLabelFromKey, displayState,
@@ -30,6 +37,10 @@ const copy = {
     } as Record<string, string>,
     service: "الخدمة", specialist: "المختص/المختصة", duration: "المدة",
     minutes: "دقيقة", price: "السعر", address: "العنوان",
+    directions: "الاتجاهات",
+    directionsHint: "يفتح خرائط Google بمسار من موقعك الحالي إلى الصالون.",
+    reminderTitle: "نغمة تذكير داخل الصفحة",
+    reminderHelp: "اختيارية: إن فعّلتها وبقيت الصفحة مفتوحة، تُشغَّل النغمة مرة واحدة عند اقتراب موعدك (قبل ساعتين أو أقل). لا تعمل والصفحة مغلقة، ولا نعدك بإشعار خارجها.",
     inDays: (d: number) => d === 1 ? "غداً" : `بعد ${d} أيام`,
     inHours: (h: number) => h === 1 ? "بعد ساعة" : h === 2 ? "بعد ساعتين" : `بعد ${h} ساعات`,
     inMinutes: (m: number) => m <= 1 ? "الآن تقريباً" : `بعد ${m} دقيقة`,
@@ -112,6 +123,10 @@ const copy = {
     } as Record<string, string>,
     service: "Service", specialist: "Specialist", duration: "Duration",
     minutes: "min", price: "Price", address: "Address",
+    directions: "Directions",
+    directionsHint: "Opens Google Maps with a route from your current location to the salon.",
+    reminderTitle: "In-page reminder tone",
+    reminderHelp: "Optional: if you enable it and keep this page open, the tone plays once as your appointment approaches (within 2 hours). It does not work while the page is closed, and we do not promise any alert outside it.",
     inDays: (d: number) => d === 1 ? "Tomorrow" : `In ${d} days`,
     inHours: (h: number) => h === 1 ? "In 1 hour" : `In ${h} hours`,
     inMinutes: (m: number) => m <= 1 ? "Starting now" : `In ${m} minutes`,
@@ -220,6 +235,32 @@ export default function ManageBooking({ token, initialLang }: {
   }, [adapter]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // In-page reminder tone: only while this page stays open, once, when
+  // the appointment enters the announced window. Honest by design — no
+  // promise of any alert while the page is closed.
+  const { settings: toneSettings } = useToneSettings(CLIENT_TONE_KEY);
+  const reminderPlayedRef = useRef<Set<string>>(new Set());
+  const reminderAppt = phase.kind === "ready" ? phase.appt : null;
+  useEffect(() => {
+    if (!reminderAppt || !toneSettings.enabled || toneSettings.muted) return;
+    if (displayState(reminderAppt) !== "active") return;
+    // In-memory only: nothing about this booking is stored on the
+    // device. Reopening the page inside the window plays it again,
+    // which is the point of an in-page reminder.
+    const playedKey = `${reminderAppt.bookingCode || ""}:${reminderAppt.startsAt}`;
+    const playOnce = () => {
+      if (reminderPlayedRef.current.has(playedKey)) return;
+      reminderPlayedRef.current.add(playedKey);
+      void playAlertTone(CLIENT_TONE_KEY);
+    };
+    const state = reminderState(reminderAppt.startsAt);
+    if (state.state === "due") { playOnce(); return; }
+    if (state.state !== "waiting") return;
+    const timer = window.setTimeout(
+      playOnce, Math.min(state.msUntilWindow, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [reminderAppt, toneSettings.enabled, toneSettings.muted]);
 
   function switchLang() {
     const next: Lang = lang === "ar" ? "en" : "ar";
@@ -459,6 +500,13 @@ export default function ManageBooking({ token, initialLang }: {
                     </div>
                   </>
                 )}
+                <ToneSettingsPanel
+                  storageKey={CLIENT_TONE_KEY}
+                  lang={lang}
+                  title={t.reminderTitle}
+                  help={t.reminderHelp}
+                  previewOnEnable={false}
+                />
               </section>
             )}
 
@@ -515,10 +563,10 @@ function Ticket({ appt, t, lang, salonName, state }: {
       <div className={styles.whenBlock}>
         <p className={styles.whenDay}>{dayLabelFromKey(dayKeyInTz(appt.startsAt, tz), lang, tz)}</p>
         <p className={styles.whenTime}>
-          <bdi dir="ltr">{timeLabel(appt.startsAt, lang, tz)}</bdi>
-          {appt.endsAt && (
-            <small> – <bdi dir="ltr">{timeLabel(appt.endsAt, lang, tz)}</bdi></small>
-          )}
+          <bdi dir={lang === "ar" ? "rtl" : "ltr"}>
+            {timeLabel(appt.startsAt, lang, tz)}
+            {appt.endsAt && <small> – {timeLabel(appt.endsAt, lang, tz)}</small>}
+          </bdi>
         </p>
         {countdown && <span className={styles.countdown}>{countdown}</span>}
       </div>
@@ -544,13 +592,28 @@ function Ticket({ appt, t, lang, salonName, state }: {
         {appt.priceSar != null && (
           <div>
             <dt>{t.price}</dt>
-            <dd className={styles.price}>{moneyLabel(appt.priceSar, appt.currency, lang)}</dd>
+            <dd className={styles.price}><bdi>{moneyLabel(appt.priceSar, appt.currency, lang)}</bdi></dd>
           </div>
         )}
         {appt.address && (
           <div className={styles.detailWide}><dt>{t.address}</dt><dd>{appt.address}</dd></div>
         )}
       </dl>
+      {state === "active" && (() => {
+        const directions = buildDirections({
+          latitude: appt.latitude, longitude: appt.longitude,
+          address: appt.address, googleMapsUrl: appt.googleMapsUrl,
+        });
+        return directions ? (
+          <div style={{ marginTop: 16, display: "grid", gap: 8 }}>
+            <a className={styles.btnPrimary} href={directions.href}
+              target="_blank" rel="noreferrer noopener">
+              ⌖ {t.directions}
+            </a>
+            <small style={{ textAlign: "center", opacity: 0.75 }}>{t.directionsHint}</small>
+          </div>
+        ) : null;
+      })()}
     </article>
   );
 }

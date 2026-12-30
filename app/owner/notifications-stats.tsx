@@ -18,9 +18,10 @@
 //   15-second visible-tab poll (stats + new-booking sound fallback).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, ChevronDown, Volume2, VolumeX, Wallet } from "lucide-react";
+import { Bell, ChevronDown, Wallet } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { notificationInsertIsNewBooking } from "./notification-sound.mjs";
+import ToneSettingsPanel from "@/app/components/tone-settings";
+import { STUDIO_TONE_KEY } from "./new-booking-alerts";
 import { localizeNotification } from "./notification-localization.mjs";
 
 type Notice = { id: string; title: string; body: string; created_at: string; read_at: string | null; kind?: string; appointment_id?: string | null; salon_id?: string; payload?: Record<string, unknown> };
@@ -56,12 +57,7 @@ export default function NotificationsStats({ salonId, lang, showRevenue = true, 
   const [range, setRange] = useState<Range>("month");
   const [from, setFrom] = useState(dateInRiyadh(new Date()).slice(0, 7) + "-01");
   const [to, setTo] = useState(dateInRiyadh(new Date()));
-  const [enabled, setEnabled] = useState(false);
-  const [volume, setVolume] = useState(.55);
-  const [banner, setBanner] = useState(false);
-  const [blocked, setBlocked] = useState(false);
-  const [testResult, setTestResult] = useState("");
-  const seen = useRef(new Set<string>()), audio = useRef<AudioContext | null>(null), first = useRef(true), startedAt=useRef(new Date().toISOString());
+  const first = useRef(true);
   const ar = lang === "ar", period = dates(range, from, to);
 
   const text = ar
@@ -121,51 +117,23 @@ export default function NotificationsStats({ salonId, lang, showRevenue = true, 
     if (!a.error) setJobs((a.data || []) as Job[]);
   }, [db, salonId, period.from, period.to, showRevenue, text.loadError, text.statsError]);
 
-  const chime = useCallback(async () => {
-    if (!enabled) return;
-    try {
-      const C = window.AudioContext, ctx = audio.current || (audio.current = new C());
-      if (ctx.state !== "running") await ctx.resume();
-      const now = ctx.currentTime;
-      [659.25, 880].forEach((hz, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = hz; g.gain.setValueAtTime(.0001, now + i * .16); g.gain.exponentialRampToValueAtTime(Math.max(.001, volume * .12), now + i * .16 + .02); g.gain.exponentialRampToValueAtTime(.0001, now + i * .16 + .22); o.connect(g); g.connect(ctx.destination); o.start(now + i * .16); o.stop(now + i * .16 + .24); });
-      setBlocked(false);
-    } catch { setBlocked(true); }
-  }, [enabled, volume]);
-  const chimeRef = useRef(chime), enabledRef = useRef(enabled);
-  useEffect(() => { chimeRef.current = chime; enabledRef.current = enabled; }, [chime, enabled]);
-  useEffect(() => { try { setEnabled(localStorage.getItem("menuun-owner-sound") === "on"); setVolume(Number(localStorage.getItem("menuun-owner-volume") || ".55")); setBanner(localStorage.getItem("menuun-owner-sound-banner-dismissed") !== "yes"); } catch { /* storage unavailable */ } }, []);
   useEffect(() => {
     void load();
     // Notifications only: appointments are no longer in the Realtime
-    // publication (batch-2 migration), so subscribing to them would never
-    // fire. The poll below covers appointment/stat changes and is the
-    // sound fallback if the notifications channel drops.
+    // publication (batch-2 migration). New-booking sound+popup live in
+    // NewBookingAlerts (mounted for every studio tab); this panel only
+    // refreshes its list/stats, via Realtime plus a visible-tab poll.
     const channel = db.channel("owner-stats-" + salonId)
-      .on("postgres_changes", { event: "*", schema: "public", table:"notifications", filter: "salon_id=eq." + salonId }, p => { void load(); if (p.eventType === "INSERT" && notificationInsertIsNewBooking(p, salonId)) { const row = p.new as Notice; const key = "appointment:" + row.appointment_id; if (row.appointment_id && !seen.current.has(key)) { seen.current.add(key); void chimeRef.current(); } } })
+      .on("postgres_changes", { event: "*", schema: "public", table:"notifications", filter: "salon_id=eq." + salonId }, () => { void load(); })
       .subscribe();
-    const refresh = () => { if (document.visibilityState === "visible") { if (audio.current?.state === "suspended" && enabledRef.current) void audio.current.resume().catch(() => setBlocked(true)); void load(); } };
-    const fallback = window.setInterval(() => { if (document.visibilityState === "visible") { void load(); void db.from("appointments").select("id,salon_id,status,created_at").eq("salon_id", salonId).eq("status", "pending").gt("created_at",startedAt.current).order("created_at", { ascending: true }).limit(50).then(({ data, error }) => { if (error || !data) return; for (const row of data) { const key = "appointment:" + row.id; if (row.salon_id === salonId && row.status === "pending" && !seen.current.has(key)) { seen.current.add(key); void chimeRef.current(); } } }); } }, 15000);
+    const refresh = () => { if (document.visibilityState === "visible") void load(); };
+    const fallback = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 15000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
-    return () => { window.clearInterval(fallback); void db.removeChannel(channel); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); audio.current?.close(); audio.current = null; };
+    return () => { window.clearInterval(fallback); void db.removeChannel(channel); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [db, salonId, load]);
   useEffect(() => { if (first.current) { first.current = false; return; } const count = items.filter(x => !x.read_at).length; document.title = (count ? "(" + count + ") " : "") + "Menuun · " + (ar ? "مساحة المالك" : "Owner workspace"); return () => { document.title = "Menuun"; }; }, [items, ar]);
 
-  async function enableSound() {
-    try {
-      const C = window.AudioContext, ctx = audio.current || (audio.current = new C());
-      await ctx.resume(); setEnabled(true); localStorage.setItem("menuun-owner-sound", "on"); setBlocked(false);
-      const now = ctx.currentTime;
-      [659.25, 880].forEach((hz, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz; g.gain.setValueAtTime(.0001, now + i * .16); g.gain.exponentialRampToValueAtTime(Math.max(.001, volume * .12), now + i * .16 + .02); g.gain.exponentialRampToValueAtTime(.0001, now + i * .16 + .22); o.connect(g); g.connect(ctx.destination); o.start(now + i * .16); o.stop(now + i * .16 + .24); });
-    } catch { setBlocked(true); }
-  }
-  async function testSound() {
-    setTestResult("");
-    try {
-      if (!enabled) { await enableSound(); setTestResult(ar ? "تم تفعيل الصوت وتشغيل الاختبار." : "Sound enabled and test tone played."); return; }
-      await chime(); setTestResult(ar ? "تم إرسال نغمة الاختبار." : "Test tone requested.");
-    } catch { setBlocked(true); setTestResult(ar ? "تعذر تشغيل الصوت في المتصفح." : "The browser could not play audio."); }
-  }
   async function markRead(id: string) {
     const { error } = await db.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
     if (error) { setError(ar ? "تعذر تحديث الإشعار." : "Could not update notification."); return; }
@@ -192,27 +160,16 @@ export default function NotificationsStats({ salonId, lang, showRevenue = true, 
         <div className="owner-section-head">
           <Bell size={18} aria-hidden="true" />
           <h2>{text.notifications}</h2>
-          <span className="owner-sound-controls">
-            <button type="button" className="owner-icon-button" aria-label={enabled ? (ar ? "كتم صوت الحجز" : "Disable sound") : text.sound} onClick={() => { if (enabled) { setEnabled(false); localStorage.setItem("menuun-owner-sound", "off"); } else void enableSound(); }}>
-              {enabled ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
-            </button>
-            <label className="owner-sound-volume">
-              {text.volume}
-              <input aria-label={text.volume} type="range" min="0" max="1" step=".05" value={volume} onChange={e => { const v = Number(e.target.value); setVolume(v); localStorage.setItem("menuun-owner-volume", String(v)); }} />
-            </label>
-            <button type="button" className="owner-small-primary" onClick={() => void testSound()}>{ar ? "اختبار الصوت" : "Test sound"}</button>
-            <small role="status">{testResult || (blocked ? (ar ? "محظور من المتصفح" : "Blocked by browser") : enabled ? (ar ? "الصوت: يعمل" : "Sound: on") : (ar ? "الصوت: متوقف" : "Sound: off"))}</small>
-          </span>
         </div>
-        {banner && (
-          <div className="owner-notice" role="status">
-            <strong>{text.sound}</strong>
-            <p>{text.help}</p>
-            <button type="button" className="owner-small-primary" onClick={() => void enableSound()}>{text.sound}</button>
-            <button type="button" className="owner-small-primary" onClick={() => { setBanner(false); localStorage.setItem("menuun-owner-sound-banner-dismissed", "yes"); }}>{text.later}</button>
-            {blocked && <p>{text.blocked}</p>}
-          </div>
-        )}
+        <ToneSettingsPanel
+          storageKey={STUDIO_TONE_KEY}
+          lang={lang}
+          title={ar ? "نغمة الحجز الجديد داخل الاستوديو" : "New-booking tone in the studio"}
+          help={ar
+            ? "عند وصول حجز جديد والاستوديو مفتوح تظهر نافذة فورية وتُشغَّل نغمتك المختارة. فعّلها بضغطة واحدة (المتصفح يمنع الصوت قبل أي تفاعل)، واختر نغمة مولّدة أو ملفك الصوتي الخاص."
+            : "When a new booking arrives while the studio is open, an instant popup appears and your chosen tone plays. Enable it with one tap (browsers block audio before any interaction), and pick a built-in tone or your own audio file."}
+          showPushNote
+        />
         {items.length ? items.map(item => {
           const copyText = localized(item);
           return (

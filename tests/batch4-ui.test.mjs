@@ -293,7 +293,9 @@ test("batch 4 visual fixes: shell grid, contrast box, dead-end, launcher", () =>
   assert.ok(manage.includes("حجز موعد جديد"));
   assert.ok(manage.includes("invalidContactHint"));
   assert.match(manage, /canSelfCancel\(appt\) \|\| canSelfReschedule\(appt\)\) && \(\s*<p className=\{styles\.panelHint\}>\{t\.manageHint\}/);
-  assert.ok(manage.includes('<bdi dir="ltr">'));
+  // Audit 2026-12-30: the WHOLE range is one isolate in page direction
+  // (per-time ltr isolates read as mixed-direction in Arabic).
+  assert.ok(manage.includes('<bdi dir={lang === "ar" ? "rtl" : "ltr"}>'));
   const pub = read("app/s/[slug]/public-salon.module.css");
   assert.match(pub, /\.manageLinkBox\{[^}]*background:#FFFCF5;color:#1B211D/);
   assert.match(pub, /\.manageLinkBox h4\{[^}]*color:#1B382E/);

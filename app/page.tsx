@@ -342,8 +342,8 @@ function Logo({ lang }: { lang: Language }) {
       <img
         src={isArabic ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"}
         alt={isArabic ? "شعار Menuun" : "Menuun"}
-        width={148}
-        height={54}
+        width={176}
+        height={66}
       />
     </a>
   );

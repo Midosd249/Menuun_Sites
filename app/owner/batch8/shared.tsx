@@ -2,38 +2,10 @@
 import type { ReactNode } from "react";
 import styles from "./batch8.module.css";
 import type { Batch8State, Lang } from "./types";
-
-export const fmtSar = (n: number, lang: Lang) =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-SA" : "en-SA", {
-    style: "currency", currency: "SAR", maximumFractionDigits: n % 1 ? 2 : 0,
-  }).format(n);
-export const fmtNum = (n: number, lang: Lang) =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-SA" : "en-SA").format(n);
-export const fmtDecimal = (n: number, lang: Lang) =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-SA" : "en-SA",
-    { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
-/* Percent value already in percent units (16.36 -> ١٦٫٤٪), one decimal. */
-export const fmtPct = (n: number, lang: Lang) =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-SA" : "en-SA",
-    { maximumFractionDigits: 1 }).format(n) + (lang === "ar" ? "٪" : "%");
-/* Gregorian date in the UI language (reports/reviews are Gregorian). */
-export const fmtDate = (iso: string, lang: Lang) => {
-  const d = new Date(iso);
-  if (!iso || Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA-u-ca-gregory" : "en-GB",
-    { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
-};
-
-export function Stars({ rating, lang }: { rating: number; lang: Lang }) {
-  return (
-    <span className={styles.stars} role="img"
-      aria-label={lang === "ar" ? `${rating} من 5 نجوم` : `${rating} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((s) => (
-        <span key={s} className={s <= Math.round(rating) ? undefined : styles.starOff} aria-hidden="true">★</span>
-      ))}
-    </span>
-  );
-}
+// Formatters + Stars live in server-safe modules (the public salon page
+// renders reviews on the server); re-exported here for client consumers.
+export { fmtSar, fmtNum, fmtDecimal, fmtPct, fmtDate } from "./format.mjs";
+export { Stars } from "./stars";
 
 export function StateBlock({ state, lang, emptyTitle, emptyText, onRetry }: {
   state: Exclude<Batch8State, "ready">; lang: Lang;

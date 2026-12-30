@@ -66,6 +66,7 @@ import {
   UserRound,
 } from "lucide-react";
 import styles from "./batch3-schedule-clients.module.css";
+import { appointmentsCountAr } from "./batch8/format.mjs";
 
 export type ClientSpecialist = {
   id: string;
@@ -145,7 +146,7 @@ const copy = {
       shown < total
         ? `يظهر ${shown} من ${total} — ضيّق البحث لعرض الباقي.`
         : `${total} عميل في السجل.`,
-    appointmentsCount: (n: number) => (n === 1 ? "موعد واحد" : `${n} موعد`),
+    appointmentsCount: (n: number) => appointmentsCountAr(n),
     lastVisit: "آخر زيارة",
     nextVisit: "الموعد القادم",
     phoneMaskedNote: "الرقم مقنّع حسب صلاحيتك؛ يظهر كاملاً فقط للمالك والمدير والاستقبال داخل الملف.",

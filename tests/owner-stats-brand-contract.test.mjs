@@ -6,11 +6,12 @@ const owner = readFileSync(new URL("../app/owner/page.tsx", import.meta.url), "u
 const publicSalon = readFileSync(new URL("../app/s/[slug]/page.tsx", import.meta.url), "utf8");
 const stats = readFileSync(new URL("../app/owner/notifications-stats.tsx", import.meta.url), "utf8");
 
-test("owner workspace uses language-specific Menuun wordmarks and descriptor", () => {
+test("owner workspace uses language-specific Menuun wordmarks without the website-design descriptor", () => {
+  // Ahmed (2026-12-30): the descriptor beside the studio logo is removed.
   assert.match(owner, /menuun-logo-ar\.svg/);
   assert.match(owner, /menuun-logo-en\.svg/);
-  assert.match(owner, /تصميم المواقع/);
-  assert.match(owner, /Website Design/);
+  assert.doesNotMatch(owner, /تصميم المواقع/);
+  assert.doesNotMatch(owner, /Website Design/);
 });
 
 test("Menuun platform wordmark is not injected into public salon templates", () => {
@@ -24,8 +25,13 @@ test("owner statistics refresh for appointment changes and include collection/so
   assert.match(stats, /setInterval/);
   assert.match(stats, /get_salon_revenue_stats/);
   assert.match(stats, /price_sar_snapshot/);
-  assert.match(stats, /notificationInsertIsNewBooking/);
-  assert.match(stats, /localStorage/);
+  // New-booking detection/sound moved to the global alerts component +
+  // tone panel (every studio tab); the panel is hosted here.
+  assert.match(stats, /ToneSettingsPanel/);
+  const alerts = readFileSync(new URL("../app/owner/new-booking-alerts.tsx", import.meta.url), "utf8");
+  assert.match(alerts, /notificationInsertIsNewBooking/);
+  const tonePanel = readFileSync(new URL("../app/components/tone-settings.tsx", import.meta.url), "utf8");
+  assert.match(tonePanel, /localStorage/);
   assert.match(stats, /This month/);
   assert.match(stats, /غير معيّن/);
 });

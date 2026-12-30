@@ -50,7 +50,9 @@ test("responsive logo bounds and Atelier RTL phone isolation are defined", () =>
 test("owner settings labels business names and dashboard has a testable sound action", () => {
   assert.match(owner, /Business name \(Arabic\)/);
   assert.match(owner, /Business name \(English\)/);
-  assert.match(stats, /Test sound|اختبار الصوت/);
+  assert.match(stats, /ToneSettingsPanel/);
+  const tonePanel = readFileSync(new URL("../app/components/tone-settings.tsx", import.meta.url), "utf8");
+  assert.match(tonePanel, /تجربة سماع|Preview/);
   // Appointments left Realtime in batch 2: notifications channel + polling.
   assert.match(stats, /table:"notifications"/);
   assert.doesNotMatch(stats, /table:"appointments"/);

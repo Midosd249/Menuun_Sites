@@ -885,3 +885,66 @@
   /* AI floating button: keep page bottom clear of it */
   .site{padding-bottom:96px}
 }
+
+/* DESIGN POLISH (2026-12-30): stronger salon-logo presence in all three
+   templates (Forge/Oasis/Atelier share this header) + header layout that
+   never shatters the salon name word-per-line beside the logo on phones. */
+.brand{min-width:0;flex:1 1 auto}
+.brand>span{min-width:0}
+.brand strong{overflow-wrap:anywhere;line-height:1.45}
+.brand small{overflow-wrap:anywhere}
+.brand img{height:108px;max-width:300px}
+.brandMark{width:56px;height:56px;font-size:28px;flex:0 0 auto}
+.header{gap:18px}
+.header>*{min-width:0}
+@media(max-width:640px){
+  .header{flex-wrap:wrap;row-gap:10px;padding-block:14px}
+  .brand{flex:1 1 100%;gap:12px}
+  .brand img{height:84px;max-width:200px}
+  .brandMark{width:52px;height:52px}
+  .brand strong{font-size:1.125rem}
+}
+@media(max-width:360px){
+  .brand img{height:72px;max-width:170px}
+  .brand small{display:block}
+}
+
+/* AUDIT FIXES (2026-12-30 independent audit, final layer).
+   1) Dark salon logos vanished on the dark templates (Forge/Atelier):
+      the logo sits on an ivory plate there, so a dark logo keeps its
+      presence; Oasis (light) needs no plate. Logo size unchanged.
+   2) Nearby-alternatives text was a fixed pale colour: invisible on
+      Oasis, weak on Forge. Use template tokens.
+   3) Atelier phone link was a 22px touch target. */
+.brandLogo{display:inline-flex;align-items:center;flex:0 0 auto;min-width:0}
+.templateRose .brandLogo,.templateAtelier .brandLogo{
+  background:#FFFCF5;border:1px solid var(--tpl-line);
+  border-radius:var(--tpl-radius-sm);padding:6px 12px;
+  box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.alternatives{color:var(--tpl-muted);font-size:.9375rem}
+.alternativeButton{border-color:var(--tpl-accent);color:var(--tpl-accent);
+  min-height:44px;padding:10px 18px;font-size:.9375rem}
+.templateOasis .alternativeButton{border-color:#405C46;color:#405C46}
+.alternativeButton:hover{background:var(--tpl-accent);color:var(--tpl-accent-ink)}
+.templateOasis .alternativeButton:hover{background:#405C46;color:#FFFCF5}
+.atelierPhone{min-height:44px}
+.templateOasis .atelierPhone{color:#405C46}
+/* Final review fix: Forge location panel is dark, but its address text and
+   secondary buttons kept the light-panel colours (near-invisible). The
+   hours-card directions link was a 22px touch target. */
+.templateRose .locationFeatureCopy>p:not(.eyebrow){color:#c9c6bc}
+.templateRose .locationFeatureCopy .secondaryButton{color:#f2eee4;border-color:#ffffff59}
+.location a{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px;vertical-align:middle}
+/* FINAL REVIEW FIX (2026-12-30): on phones the ivory plate (Forge/Atelier)
+   took ~200px of the 390px row and squeezed a long salon name into the
+   remaining column (header 265-317px, name shattered over many lines).
+   Decision: stack the name under the plate on phones instead of shrinking
+   the logo — the plate keeps its full size/presence for short names too,
+   and a long name gets the full row width (2 lines, not 5). Oasis has no
+   plate and keeps the side-by-side row. Verified with a long-name shot
+   (screenshots/after/template-forge-390-header-longname.png). */
+@media(max-width:640px){
+  .templateRose .brand,.templateAtelier .brand{flex-direction:column;align-items:flex-start;gap:8px}
+  .templateRose .brand>span,.templateAtelier .brand>span{max-width:100%}
+  .templateRose .brandLogo,.templateAtelier .brandLogo{max-width:100%}
+}
