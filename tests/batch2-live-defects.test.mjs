@@ -33,7 +33,10 @@ test("media editor seeds services/team from the studio shell", () => {
   assert.ok(media.includes("useState<ServiceAsset[]>(initialServices)"));
   assert.ok(media.includes("useState<BarberAsset[]>(initialBarbers)"));
   assert.equal(owner.split("initialServices={services}").length - 1, 2, "both mounts seeded");
-  assert.ok(owner.includes('select("id,image_url,name_ar'), "owner loads service image_url");
+  // Batch 3: columns moved to a const so buffer_minutes can be appended
+  // with a pre-migration fallback; image_url must stay in the base list.
+  assert.ok(owner.includes('serviceColumns = "id,image_url,name_ar'), "owner loads service image_url");
+  assert.ok(owner.includes('serviceColumns + ",buffer_minutes"'), "owner loads buffer_minutes");
   assert.ok(owner.includes('select("id,image_url,display_name'), "owner loads barber image_url");
 });
 

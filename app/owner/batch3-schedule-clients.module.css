@@ -1,0 +1,162 @@
+/* Batch 3: specialist schedule + client record.
+   Uses batch-2 design tokens only (app/globals.css). Phone-first, logical
+   properties for RTL/LTR, every interactive target >= 44px, text pairs are
+   token pairs already verified >= 4.5:1 (see tests/batch3-schedule-clients). */
+
+.root{display:grid;gap:20px;min-width:0}
+.head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.head h2{margin:0;font-size:1.375rem;font-weight:800}
+.intro{font-size:var(--text-sm);line-height:1.95;color:var(--muted);margin:0;max-width:72ch}
+.sectionTitle{font-size:1.125rem;font-weight:800;margin:0 0 6px}
+.sectionHint{font-size:var(--text-sm);line-height:1.9;color:var(--muted);margin:0 0 14px;max-width:72ch}
+.block{display:grid;gap:0;min-width:0}
+.divider{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+/* notices */
+.notice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);
+  border-radius:var(--radius-2);padding:14px 16px;font-size:var(--text-sm);line-height:1.9;margin:0}
+.notice svg{flex:0 0 auto;margin-top:3px}
+.noticeWarning{background:var(--warning-bg);color:var(--warning)}
+.noticeInfo{background:var(--info-bg);color:var(--info)}
+.noticeSuccess{background:var(--success-bg);color:var(--success)}
+.noticeDanger{background:var(--danger-bg);color:var(--danger)}
+
+/* loading / empty / error */
+.skeleton{display:grid;gap:12px}
+.skeletonRow{min-height:56px;border-radius:var(--radius-3);border:1px solid var(--line);
+  background:linear-gradient(90deg,var(--surface-2),var(--surface),var(--surface-2));
+  background-size:200% 100%;animation:b3pulse 1.4s ease-in-out infinite}
+@keyframes b3pulse{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.skeletonRow{animation:none}}
+.stateBox{padding:36px 20px;text-align:center;border:1.5px dashed var(--line-strong);
+  border-radius:var(--radius-3);background:var(--surface-2);color:var(--ink-2);
+  font-size:var(--text-sm);line-height:1.95;display:grid;gap:12px;justify-items:center}
+.stateBox strong{color:var(--ink);font-size:1rem}
+.stateBox p{margin:0;max-width:56ch}
+
+/* form controls (module-local so globals stays untouched) */
+.field{display:grid;gap:8px;font-size:var(--text-sm);font-weight:600;color:var(--ink-2);min-width:0}
+.field small{font-weight:400;font-size:var(--text-caption);line-height:1.8;color:var(--muted)}
+.input,.select,.textarea{width:100%;min-width:0;border:1px solid var(--input-border);
+  background:var(--surface);border-radius:var(--radius-2);padding:12px 14px;color:var(--ink);
+  font-family:var(--font-ui);font-size:16px;min-height:48px;line-height:1.6}
+.textarea{min-height:96px;resize:vertical}
+.input:focus,.select:focus,.textarea:focus{outline:3px solid var(--focus);outline-offset:2px;
+  border-color:var(--brand-600)}
+.input:disabled,.select:disabled,.textarea:disabled{background:var(--disabled-bg);
+  color:var(--disabled-text);cursor:not-allowed}
+.grid2{display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:720px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.actionsEnd{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+
+/* specialist picker + weekly hours */
+.pickerRow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.pickerRow .field{flex:1 1 220px}
+.dayList{display:grid;gap:10px}
+.dayRow{display:grid;gap:12px;border:1px solid var(--line);border-radius:var(--radius-3);
+  background:var(--surface);padding:16px;min-width:0}
+.dayRowClosed{background:var(--surface-2)}
+.dayHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dayName{font-weight:800;font-size:1rem;color:var(--ink)}
+.dayTimes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (min-width:720px){
+  .dayRow{grid-template-columns:150px minmax(0,1fr) auto;align-items:center}
+  .dayTimes{max-width:420px}
+}
+.copyDay{margin-inline-start:auto}
+@media (min-width:720px){.copyDay{margin-inline-start:0}}
+.invalid{border-color:var(--danger)!important}
+.fieldError{color:var(--danger);font-size:var(--text-caption);font-weight:700;line-height:1.8}
+
+/* time off */
+.timeOffList{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.timeOffItem{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);
+  border-radius:var(--radius-3);background:var(--surface);padding:14px 16px;min-width:0}
+.timeOffCopy{flex:1 1 200px;min-width:0;display:grid;gap:2px}
+.timeOffCopy strong{color:var(--ink);font-size:var(--text-sm)}
+.timeOffCopy small{color:var(--muted);font-size:var(--text-caption);line-height:1.8;overflow-wrap:anywhere}
+.past{opacity:.75}
+
+/* linked services */
+.serviceGrid{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:720px){.serviceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.serviceGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.serviceCard{border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);
+  padding:16px;display:grid;gap:12px;min-width:0}
+.serviceCardLinked{border-color:var(--brand-700);box-shadow:0 0 0 3px rgba(39,97,74,.16)}
+.serviceName{font-weight:800;color:var(--ink);overflow-wrap:anywhere}
+.serviceMeta{font-size:var(--text-caption);color:var(--muted);line-height:1.8}
+
+/* availability summary */
+.summary{background:var(--brand-900);color:var(--dark-ink);border-radius:var(--radius-4);
+  padding:clamp(18px,2.5vw,28px);display:grid;gap:14px;box-shadow:var(--shadow-1)}
+.summary h3{margin:0;color:var(--dark-ink);font-size:1.125rem;font-weight:800}
+.summary p{margin:0;font-size:var(--text-sm);line-height:1.95;color:var(--dark-muted)}
+.summaryDays{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.summaryDays li{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;
+  font-size:var(--text-sm);line-height:1.9;color:var(--dark-ink)}
+.summaryDays .dayLabel{font-weight:800;min-width:84px}
+.summaryDays .closedLabel{color:var(--dark-muted)}
+.summaryWarn{display:flex;gap:10px;align-items:flex-start;background:var(--warning-bg);
+  color:var(--warning);border-radius:var(--radius-2);padding:12px 14px;
+  font-size:var(--text-sm);line-height:1.9}
+.summaryWarn svg{flex:0 0 auto;margin-top:3px}
+.timeRange{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+
+/* client record */
+.searchRow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.searchRow .field{flex:1 1 240px}
+.clientList{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.clientRow{width:100%;text-align:start;border:1px solid var(--line);border-radius:var(--radius-3);
+  background:var(--surface);color:var(--ink);padding:16px;display:grid;gap:6px;min-height:44px;
+  font:inherit;cursor:pointer;transition:border-color var(--dur-1) var(--ease)}
+.clientRow:hover{border-color:var(--brand-600)}
+.clientRow:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.clientRowSelected{border-color:var(--brand-700);box-shadow:0 0 0 3px rgba(39,97,74,.16)}
+.clientRowTop{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.clientName{font-weight:800;font-size:1rem;overflow-wrap:anywhere}
+.clientMeta{font-size:var(--text-caption);color:var(--muted);line-height:1.9;
+  display:flex;gap:6px 16px;flex-wrap:wrap}
+.maskedPhone{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.detail{display:grid;gap:20px;border:1px solid var(--line);border-radius:var(--radius-4);
+  background:var(--surface);padding:clamp(18px,2.5vw,28px);box-shadow:var(--shadow-1);min-width:0}
+.detailHead{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.detailHead h3{margin:0;font-size:1.25rem;font-weight:800;overflow-wrap:anywhere}
+.phoneLine{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:var(--text-sm);color:var(--ink-2)}
+.phoneLink{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--brand-700);
+  font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.historyList{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.historyItem{border:1px solid var(--line);border-radius:var(--radius-3);padding:14px 16px;
+  display:grid;gap:4px;background:var(--surface);min-width:0}
+.historyTop{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.historyTop strong{color:var(--ink);font-size:var(--text-sm);overflow-wrap:anywhere}
+.historyMeta{font-size:var(--text-caption);color:var(--muted);line-height:1.9;
+  display:flex;gap:6px 16px;flex-wrap:wrap}
+.consent{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);
+  border-radius:var(--radius-3);background:var(--surface-2);padding:16px;
+  font-size:var(--text-sm);line-height:1.95;color:var(--ink-2);cursor:pointer;min-height:44px}
+.consent input[type="checkbox"]{width:24px;height:24px;min-height:24px;flex:0 0 auto;margin-top:4px;
+  accent-color:var(--brand-700)}
+.dangerZone{border:1px solid var(--danger);border-radius:var(--radius-3);
+  background:var(--danger-bg);padding:18px;display:grid;gap:12px}
+.dangerZone h4{margin:0;color:var(--danger);font-size:1rem;font-weight:800}
+.dangerZone p{margin:0;font-size:var(--text-sm);line-height:1.95;color:var(--ink-2)}
+.badgeRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.countNote{font-size:var(--text-caption);color:var(--muted);line-height:1.8;margin:0}
+
+/* Visual-QA fixes 2026-12-30: >=44px checkbox rows, LTR date/time inputs,
+   compact intro so the client list starts on the first phone screen. */
+.dayHead :global(.owner-check-label){display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.dayHead input[type="checkbox"],.serviceCard input[type="checkbox"]{width:24px;height:24px;min-height:24px;accent-color:var(--brand-700)}
+.input[type="date"],.input[type="time"]{direction:ltr;text-align:start}
+.root{gap:16px}
+.intro{line-height:1.75}
+.notice{padding:12px 14px;line-height:1.75}
+.head h2{font-size:1.25rem}
+@media (min-width:761px){
+  .root{gap:20px}
+  .intro{line-height:1.95}
+  .notice{padding:14px 16px;line-height:1.9}
+  .head h2{font-size:1.375rem}
+}
