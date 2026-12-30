@@ -1005,6 +1005,10 @@ export default function ClientRecord({
                   )}
                 </div>
               </div>
+              {db && role !== "specialist" && (
+                <ClientLoyaltyPanel db={db} salonId={salonId} clientId={detail.id}
+                  lang={lang} canRedeem={role === "owner" || role === "manager"} />
+              )}
               <button
                 type="button"
                 className="owner-small-primary"
@@ -1258,5 +1262,69 @@ export default function ClientRecord({
         )}
       </div>
     </section>
+  );
+}
+
+// Batch 8: loyalty balance inside the client record (get_client_loyalty
+// + redeem_loyalty_points). Specialist never sees it (RPC refuses too).
+function ClientLoyaltyPanel({ db, salonId, clientId, lang, canRedeem }: {
+  db: SupabaseClient; salonId: string; clientId: string;
+  lang: Lang; canRedeem: boolean;
+}) {
+  const ar = lang === "ar";
+  const [data, setData] = useState<Record<string, any> | null>(null);
+  const [points, setPoints] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  // One idempotency key per redeem intent (kept across a failed
+  // retry) so a double-click/retry cannot deduct twice.
+  const [redeemKey, setRedeemKey] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const { data: row, error } = await db.rpc("get_client_loyalty", {
+      p_salon_id: salonId, p_client_id: clientId });
+    if (!error) setData(row as Record<string, any>);
+  }, [db, salonId, clientId]);
+  useEffect(() => { void load(); }, [load]);
+  if (!data) return null;
+  return (
+    <div style={{ flex: "1 1 100%", borderTop: "1px solid var(--line, #ddd)", paddingTop: 12, marginTop: 12 }}>
+      <strong>{ar ? "نقاط الولاء" : "Loyalty points"}: {data.balance ?? 0}</strong>
+      <span style={{ marginInlineStart: 12 }}>
+        {ar ? `كسب ${data.lifetime_earned ?? 0} · استبدل ${data.lifetime_redeemed ?? 0}`
+            : `earned ${data.lifetime_earned ?? 0} · redeemed ${data.lifetime_redeemed ?? 0}`}
+        {Number(data.expiring_within_30_days) > 0 &&
+          (ar ? ` · ينتهي قريباً ${data.expiring_within_30_days}` : ` · expiring soon ${data.expiring_within_30_days}`)}
+      </span>
+      {canRedeem && Number(data.balance) > 0 && (
+        <span style={{ display: "inline-flex", gap: 8, marginInlineStart: 12, flexWrap: "wrap" }}>
+          <input type="number" min="1" value={points} aria-label={ar ? "نقاط الاستبدال" : "Points to redeem"}
+            placeholder={ar ? "نقاط الاستبدال" : "Points"} style={{ width: 130, minHeight: 44 }}
+            onChange={(e) => { setPoints(e.target.value); setRedeemKey(null); }} />
+          <button type="button" className="owner-small-primary" disabled={busy} onClick={async () => {
+            if (busy) return;
+            setBusy(true);
+            const key = redeemKey || crypto.randomUUID();
+            setRedeemKey(key);
+            const { error } = await db.rpc("redeem_loyalty_points", {
+              p_salon_id: salonId, p_client_id: clientId,
+              p_points: Number(points), p_note: null,
+              p_idempotency_key: key });
+            if (!error) setRedeemKey(null);
+            setNote(error ? (ar ? "تعذّر الاستبدال — تحقق من الرصيد والحد الأدنى." : "Redemption failed — check balance and minimum.")
+                          : (ar ? "تم الاستبدال." : "Redeemed."));
+            await load();
+            setBusy(false);
+          }}>{ar ? "استبدال" : "Redeem"}</button>
+        </span>
+      )}
+      {note && <span role="status" style={{ marginInlineStart: 12 }}>{note}</span>}
+      {(data.transactions || []).length > 0 && (
+        <ul style={{ margin: "8px 0 0", paddingInlineStart: 18 }}>
+          {(data.transactions as Record<string, any>[]).slice(0, 5).map((t) => (
+            <li key={t.id}>{t.kind}: {t.points} · {String(t.created_at || "").slice(0, 10)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -274,7 +274,8 @@ test("batch7 behaviour (PGlite): live break reproduced, repair, push, AI caps", 
   `);
   const files = readdirSync(join(root, "supabase/migrations"))
     .filter((f) => f.endsWith(".sql")).sort();
-  for (const file of files.filter((f) => !f.includes("batch7"))) {
+  // Cap before batch 8: hardening references batch-7 objects.
+  for (const file of files.filter((f) => !f.includes("batch7") && f < "20270105090000")) {
     await db.exec(readFileSync(join(root, "supabase/migrations", file), "utf8"));
   }
 

@@ -4,6 +4,7 @@ export type OwnerTab =
   | "appointments"
   | "services"
   | "team"
+  | "growth"
   | "settings";
 export declare const ROLES: SalonRole[];
 export declare const ASSIGNABLE_ROLES: Array<

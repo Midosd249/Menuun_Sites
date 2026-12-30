@@ -8,5 +8,11 @@
       "fix/*": false,
       "archive/*": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/dispatch",
+      "schedule": "0 5 * * *"
+    }
+  ]
 }

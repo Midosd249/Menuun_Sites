@@ -20,7 +20,7 @@ import {
 const copy = {
   ar: {
     dueTitle: "تذكيرات مستحقة",
-    dueHint: "مواعيد حان وقت تذكيرها. الإرسال يدوي بضغطة منك عبر واتساب — لا تُرسل التذكيرات تلقائياً أبداً. تجهيز الرسالة يُصدر رابط إدارة جديداً للعميل (يتوقف رابطه السابق) وتحمله رسالة التذكير.",
+    dueHint: "مواعيد حان وقت تذكيرها. الإرسال يدوي بضغطة منك عبر واتساب — لا تُرسل التذكيرات تلقائياً أبداً. تجهيز الرسالة يُصدر رابط تذكير منفصلاً، ورابط العميل الأصلي يبقى يعمل.",
     loading: "جارٍ تحميل التذكيرات المستحقة…",
     unavailable: "التذكيرات غير مفعّلة بعد — تُفعَّل مع تحديث قاعدة بيانات الدفعة 4. لم يُرسل شيء.",
     loadError: "تعذّر تحميل التذكيرات. حاول مرة أخرى.",
@@ -36,8 +36,8 @@ const copy = {
     noPhone: "لا رقم جوال لهذا العميل، فلا يمكن الإرسال عبر واتساب.",
     noLink: "سيُدرج رابط إدارة جديد في الرسالة عند التجهيز.",
     prepareError: "تعذّر تجهيز الرسالة (إصدار رابط جديد). حاول مرة أخرى.",
-    prepareConfirm: "تنبيه: تجهيز هذه الرسالة يُصدر رابط إدارة جديداً لهذا العميل، وسيتوقف رابط العميل الحالي عن العمل فوراً. الرسالة ستحمل الرابط الجديد. متابعة؟",
-    prepareYes: "نعم، جهّز وأوقف الرابط الحالي",
+    prepareConfirm: "تجهيز الرسالة يُصدر رابط تذكير منفصلاً تحمله الرسالة، ورابط العميل الأصلي يبقى يعمل كما هو. متابعة؟",
+    prepareYes: "نعم، جهّز الرسالة",
     prepareNo: "تراجع",
     preparedLink: "رابط العميل الجديد (جاهز للنسخ)",
     copyPrepared: "نسخ الرابط",
@@ -86,7 +86,7 @@ const copy = {
   },
   en: {
     dueTitle: "Due reminders",
-    dueHint: "Appointments whose reminder time has come. Sending is manual — one tap from you on WhatsApp. Reminders are never sent automatically. Preparing a message issues the client a fresh manage link (the previous one stops working) and the reminder carries the new link.",
+    dueHint: "Appointments whose reminder time has come. Sending is manual — one tap from you on WhatsApp. Reminders are never sent automatically. Preparing a message issues a separate reminder link; the client's original link keeps working.",
     loading: "Loading due reminders…",
     unavailable: "Reminders are not activated yet — they turn on with the batch-4 database update. Nothing was sent.",
     loadError: "Could not load reminders. Please try again.",
@@ -102,8 +102,8 @@ const copy = {
     noPhone: "No mobile number for this client, so WhatsApp sending is not possible.",
     noLink: "A fresh manage link is added to the message when you prepare it.",
     prepareError: "Could not prepare the message (issuing a new link). Please try again.",
-    prepareConfirm: "Warning: preparing this message issues this client a new manage link, and the client's current link stops working immediately. The message carries the new link. Continue?",
-    prepareYes: "Yes, prepare and stop the current link",
+    prepareConfirm: "Preparing issues a separate reminder link for the message; the client's original link keeps working. Continue?",
+    prepareYes: "Yes, prepare the message",
     prepareNo: "Go back",
     preparedLink: "The client's new link (ready to copy)",
     copyPrepared: "Copy link",
@@ -226,7 +226,7 @@ export function DueRemindersPanel({ db, salonId, salonName, lang, tz }: {
     if (preparing || prepared[key]) return;
     setPreparing(key); setMarkError("");
     try {
-      const link = await adapter.rotateManageLink(r.appointmentId);
+      const link = await adapter.issueReminderLink(r.appointmentId);
       setPrepared((prev) => ({ ...prev, [key]: link }));
       setConfirmingPrepare(null);
     } catch {
