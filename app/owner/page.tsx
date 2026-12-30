@@ -59,8 +59,8 @@ type SalonExtras = {
   description_ar: string | null; description_en: string | null;
   address_en: string | null;
 };
-type Service = { id: string; name_ar: string; name_en: string | null; description_ar: string | null; description_en: string | null; price_sar: number; duration_minutes: number; is_active: boolean; sort_order: number };
-type Barber = { id: string; display_name: string; display_name_en: string | null; title_ar: string | null; title_en: string | null; bio_ar: string | null; bio_en: string | null; specialties_ar: string | null; specialties_en: string | null; availability_ar: string | null; availability_en: string | null; booking_url: string | null; is_active: boolean; sort_order: number };
+type Service = { id: string; image_url?: string | null; name_ar: string; name_en: string | null; description_ar: string | null; description_en: string | null; price_sar: number; duration_minutes: number; is_active: boolean; sort_order: number };
+type Barber = { id: string; image_url?: string | null; display_name: string; display_name_en: string | null; title_ar: string | null; title_en: string | null; bio_ar: string | null; bio_en: string | null; specialties_ar: string | null; specialties_en: string | null; availability_ar: string | null; availability_en: string | null; booking_url: string | null; is_active: boolean; sort_order: number };
 type Appointment = { id: string; customer_name: string; customer_phone: string; starts_at: string; created_at?: string; status: string; service_name_ar_snapshot: string | null; service_name_en_snapshot: string | null; price_sar_snapshot: number | null; barber_id: string | null };
 type Payment = { isPaid: boolean; amount: number | null; method: string | null; paidAt: string | null };
 type BusinessHour = { weekday: number; opens_at: string | null; closes_at: string | null; is_closed: boolean };
@@ -476,8 +476,8 @@ export default function OwnerPage() {
     setSalon(active);
     if (!active) return;
     const [sv, b, a, h] = await Promise.all([
-      client.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
-      client.from("barbers").select("id,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
+      client.from("services").select("id,image_url,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
+      client.from("barbers").select("id,image_url,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,is_active,sort_order").eq("salon_id",active.id).order("sort_order"),
       // Windowed load: from 90 days ago, soonest first, so upcoming
       // appointments can never be crowded out by old history hitting the cap.
       client.from("appointments").select("id,customer_name,customer_phone,starts_at,created_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,barber_id").eq("salon_id",active.id).gte("starts_at", new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString()).order("starts_at", { ascending: true }).limit(500),
@@ -1227,7 +1227,7 @@ export default function OwnerPage() {
                     <section className="owner-panel">
                       <p>{t.appearanceNote}</p>
                     </section>
-                    <SalonMediaEditor key={salon.id} salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang} canEdit={canEdit} />
+                    <SalonMediaEditor key={salon.id} salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang} canEdit={canEdit} initialServices={services} initialBarbers={barbers} />
                   </>
                 )}
 
@@ -1242,7 +1242,7 @@ export default function OwnerPage() {
                         both media and links; focus=social scrolls straight
                         to the links form. Splitting it would risk the
                         upload/consent flow. */}
-                    <SalonMediaEditor key={salon.id + ":links"} salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang} canEdit={canEdit} />
+                    <SalonMediaEditor key={salon.id + ":links"} salonId={salon.id} initialLogoUrl={salon.logo_url} lang={lang} canEdit={canEdit} initialServices={services} initialBarbers={barbers} />
                   </>
                 )}
 

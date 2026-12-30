@@ -1822,7 +1822,7 @@ begin
   select
     sm.id,
     sm.user_id,
-    case when v_is_owner then u.email else null end,
+    case when v_is_owner then u.email::text else null end,
     b.display_name,
     sm.role,
     sm.barber_id,

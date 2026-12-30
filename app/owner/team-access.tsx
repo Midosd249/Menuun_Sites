@@ -198,14 +198,15 @@ export default function TeamAccess({
       db.rpc("list_salon_members", { p_salon_id: salonId }),
       db.rpc("list_salon_invitations", { p_salon_id: salonId }),
     ]);
-    if (isMissingBackend(memberResult.error) || isMissingBackend(invitationResult.error)) {
+    if (isMissingBackend(memberResult.error) && isMissingBackend(invitationResult.error)) {
       setAvailable(false);
       return;
     }
-    if (memberResult.error) throw memberResult.error;
-    if (invitationResult.error) throw invitationResult.error;
+    // Fault-isolated: one failing RPC must not empty the other list.
+    const failures = [memberResult.error, invitationResult.error].filter(Boolean);
+    if (failures.length) setNotice(failures.map((e) => e?.message || t.error).join(" · "));
     setAvailable(true);
-    setMembers(
+    if (!memberResult.error) setMembers(
       rows(memberResult.data)
         .map((row) => {
           const email = str(row.email);
@@ -221,7 +222,7 @@ export default function TeamAccess({
         })
         .filter((m) => m.id),
     );
-    setInvitations(
+    if (!invitationResult.error) setInvitations(
       rows(invitationResult.data)
         .map((row) => ({
           id: str(row.invitation_id) || str(row.id) || "",
