@@ -82,7 +82,7 @@ test("the documented product boundary keeps authentication and booking honest", 
 test("the public brand uses the complete Menuun logo and offers exactly four live owner templates", () => {
   assert.match(app, /menuun-logo-ar\.svg/);
   assert.match(app, /menuun-logo-en\.svg/);
-  assert.match(app, /templateNames: \["Atelier", "Oasis", "Forge Men", "The Majlis Edit"\]/);
+  assert.match(app, /templateNames: \["المسرح", "لؤلؤة", "النصل", "المجلس"\]/);
   assert.doesNotMatch(app, /"Heritage", "Gallery"/);
   assert.match(styles, /template-grid\{display:grid;grid-template-columns:repeat\(2,/);
   assert.match(styles, /@keyframes menuun-rise/);

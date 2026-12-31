@@ -112,7 +112,7 @@ test("public salon uses the saved template unless an authenticated salon member 
   assert.match(page, /previewTemplate \|\| salon\.template_key \|\| "atelier"/);
   assert.match(picker, /\?template=/);
   assert.doesNotMatch(ownerQr, /templateName|TEMPLATE_NAMES|Vercel|القالب\s+المحفوظ|saved\s+template|preview\s+address/i);
-  assert.match(picker, /name: "Forge Men"/);
+  assert.match(picker, /name: "النصل — The Blade"/);
 });
 
 test("public salon shows only owner-uploaded service imagery and barber portraits", () => {
@@ -226,9 +226,9 @@ test("Oasis mobile cards fill the section and keep image and content in separate
   assert.match(css, /@media\(max-width:319px\)/);
 });
 
-test("Forge Men keeps its name and charcoal, olive and bronze palette", () => {
+test("The Blade keeps its name and charcoal, olive and bronze palette", () => {
   const picker = readFileSync(new URL("../app/owner/template-picker.tsx", import.meta.url), "utf8");
-  assert.match(picker, /name: "Forge Men", label: "فورج للرجال"/);
+  assert.match(picker, /name: "النصل — The Blade", label: "رجالي حاد"/);
   assert.match(css, /\.templateRose\{background:#202421;color:#f2eee4;--salon-ink:#202421;--salon-accent:#b77a52\}/);
   assert.match(css, /\.templateRose \.service\{background:#292e2a;border-color:#4a5248\}/);
   assert.doesNotMatch(picker, /Rose Studio|درجات وردية/);
@@ -288,7 +288,7 @@ test("test fixture supports more than five services, six work images and two bar
   assert.match(css, /min-width:\s*0/);
 });
 
-test("Forge Men source no longer contains the old pink color tokens", () => {
+test("The Blade source no longer contains the old pink color tokens", () => {
   for (const color of ["#f8efed", "#b65e70", "#ead8d8", "#f0dedd", "#a84f64", "#ead5d5", "#ead1d3", "#d9bfc1", "#dfc5c9", "#d9aeb7", "#e2c4c9", "#f9eeeb"]) {
     assert.ok(!css.toLowerCase().includes(color), "old pink token remains: " + color);
   }

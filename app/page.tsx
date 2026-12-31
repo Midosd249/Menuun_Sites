@@ -34,7 +34,7 @@ type Language = "ar" | "en";
 
 const copy = {
   ar: {
-    templateNames: ["Atelier", "Oasis", "Forge Men", "The Majlis Edit"],
+    templateNames: ["المسرح", "لؤلؤة", "النصل", "المجلس"],
     nav: [
       ["المميزات", "#features"],
       ["القوالب", "#templates"],
@@ -112,9 +112,9 @@ const copy = {
     templatesLead:
       "القوالب الأربعة في مساحة المالك، وتبديل القالب لا يغيّر خدماتك ولا مواعيدك. ثلاثة منها متاحة لكل الخطط، وقالب «المجلس» البريميوم يُعاين مجاناً ويُحفظ لباقة «نمو». المثال الحي أدناه بقالب واحد حالياً — بدّل القالب في الاستوديو لترى الباقي على بياناتك.",
     templateCards: [
-      ["Forge Men", "داكن وحاد بلمسة نحاسية — مصمم خصيصاً لصالونات الحلاقة الرجالية.", "قوة ودقة"],
-      ["Oasis", "عاجي هادئ ومريمية وطين بأقواس ناعمة — أجواء مريحة تناسب الصالونات النسائية.", "هدوء وطقوس عناية"],
-      ["Atelier", "فحمي تحريري بلمسة ليمونية — حضور جريء لمن يريد أن يتميّز.", "حرفة وتفاصيل"],
+      ["النصل — The Blade", "ورشة صناعية فاخرة بفحمي وفولاذ ونحاس محروق — مصمم خصيصاً لصالونات الحلاقة الرجالية.", "قوة ودقة"],
+      ["لؤلؤة — Lulua", "لؤلؤ وشامبين وأقواس ناعمة وإحساس سبا — قالب مخصص للصالونات النسائية فقط.", "للنسائي فقط"],
+      ["المسرح — The Stage", "مجلة أزياء بالأبيض والأسود وطباعة عملاقة — حضور جريء لمن يريد أن يتميّز.", "حضور لا يُنسى"],
       ["The Majlis Edit", "المجلس — ضيافة سعودية هادئة بعاجي حجري وأخضر نخلي ونحاسي مطفي، وقائمة خدمات وثائقية بسعر ومدة. بريميوم لباقة نمو، والمعاينة مفتوحة للجميع.", "ضيافة ووقت يُحترم"],
     ],
     liveExample: "مثال حي: أتيليه 09 — صالون تجريبي (ديمو) وليس عميلاً دافعاً",
@@ -157,7 +157,7 @@ const copy = {
     faqs: [
       ["هل التجربة المجانية تحتاج بطاقة ائتمانية؟", `لا. تبدأ تجربتك لمدة ${TRIAL_DAYS} يوماً بلا بطاقة وبلا أي التزام، وتجرّب فيها المنصة كاملة: الصفحة والحجز والتقويم وسجل العملاء.`],
       ["كيف أدفع بعد انتهاء التجربة؟", "بتحويل بنكي لقيمة خطتك الشهرية المعلنة (وهي المبلغ النهائي، بلا إضافات)، ثم ترسل إشعار التحويل عبر واتساب فنفعّل اشتراكك فور تأكيده. لا تعرض المنصة حاليًا بوابة دفع إلكتروني."],
-      ["هل Menuun للصالونات الرجالية فقط؟", "بدأنا بصالونات الحلاقة الرجالية أولاً — قالب Forge Men مصمم لها — والمنصة تعمل بالكامل للصالونات النسائية أيضاً، وقالب Oasis صُمم بأجواء تناسبها."],
+      ["هل Menuun للصالونات الرجالية فقط؟", "بدأنا بصالونات الحلاقة الرجالية أولاً — قالب «النصل» مصمم لها — والمنصة تعمل بالكامل للصالونات النسائية أيضاً، وقالب «لؤلؤة» مخصص لها فقط."],
       ["ما الإعداد المُدار وكم يستغرق؟", "خدمة اختيارية نبني فيها صفحتك ونضبط خدماتك وفريقك وقالبك نيابة عنك، وتكون جاهزة خلال 48 ساعة من اكتمال بياناتك لدينا. اطلب عرضاً وسنتفق على السعر قبل البدء."],
       ["هل تذكيرات واتساب تلقائية؟", "لا، وبصدق: التذكير رسالة جاهزة الصياغة تظهر لك عند استحقاقها، وتضغط مرة واحدة لتُفتح في واتساب وترسلها أنت من رقم صالونك. هكذا تبقى علاقتك بعميلك شخصية ومباشرة."],
       ["كيف يلغي العميل أو يعيد جدولة موعده؟", "عبر رابط إدارة آمن خاص بموعدِه يصله عند الحجز؛ يلغي أو يعيد الجدولة بنفسه ضمن سياسة الإلغاء والمهلة التي تحددها أنت في إعدادات صالونك."],
@@ -186,7 +186,7 @@ const copy = {
     whatsappManagedMessage: "مرحباً Menuun، أرغب في طلب عرض للإعداد المُدار لصالوني.",
   },
   en: {
-    templateNames: ["Atelier", "Oasis", "Forge Men", "The Majlis Edit"],
+    templateNames: ["المسرح", "لؤلؤة", "النصل", "المجلس"],
     nav: [
       ["Features", "#features"],
       ["Templates", "#templates"],
@@ -264,9 +264,9 @@ const copy = {
     templatesLead:
       "All four templates live in the owner workspace, and switching never changes your services or appointments. Three are included on every plan; The Majlis Edit premium template is free to preview and saves on the Growth plan. The live example below uses one template for now — switch templates in the studio to see the rest on your own data.",
     templateCards: [
-      ["Forge Men", "Sharp and dark with a copper accent — designed specifically for barbershops.", "Built on precision"],
-      ["Oasis", "Calm ivory, sage and clay with soft arches — a relaxed feel that suits women's salons.", "Your ritual"],
-      ["Atelier", "Charcoal editorial with a signal-lime accent — a bold presence for salons that stand out.", "Craft & detail"],
+      ["The Blade — النصل", "A luxury industrial workshop in charcoal, steel and burnt copper — designed specifically for barbershops.", "Built on precision"],
+      ["Lulua — لؤلؤة", "Pearl, champagne and soft arches with a spa feel — a template dedicated to women's salons only.", "Women only"],
+      ["The Stage — المسرح", "A black-and-white fashion magazine with giant type — a bold presence for salons that stand out.", "Unforgettable"],
       ["The Majlis Edit", "Quiet Saudi hospitality — stone ivory, deep palm green and matte copper, with a documentary service menu showing price and minutes. Premium on Growth; preview open to everyone.", "Hospitality, time respected"],
     ],
     liveExample: "Live example: Atelier 09 — a demo salon, not a paying customer",
@@ -309,7 +309,7 @@ const copy = {
     faqs: [
       ["Does the free trial need a card?", `No. Your ${TRIAL_DAYS}-day trial starts with no card and no commitment, and you can try the full platform: page, booking, calendar and client record.`],
       ["How do I pay after the trial?", "By bank transfer for your published monthly plan price (the final amount, nothing added); send the transfer notice on WhatsApp and we activate your subscription once confirmed. There is no online payment gateway at present."],
-      ["Is Menuun only for barbershops?", "We started with barbershops first — the Forge Men template is designed for them — and the platform works fully for women's salons too, with the Oasis template designed for that atmosphere."],
+      ["Is Menuun only for barbershops?", "We started with barbershops first — The Blade template is designed for them — and the platform works fully for women's salons too, with Lulua dedicated to them only."],
       ["What is managed setup, and how long does it take?", "An optional service where we build your page and configure your services, team and template for you, ready within 48 hours of receiving your complete data. Request a quote and we agree the price before starting."],
       ["Are WhatsApp reminders automatic?", "No — honestly: a reminder is a ready-written message that appears when due; you tap once to open it in WhatsApp and send it yourself from your salon's number. Your client relationship stays personal and direct."],
       ["How does a client cancel or reschedule?", "Through a secure manage link for their own appointment, sent at booking; they cancel or reschedule themselves within the cancellation policy and notice period you set."],

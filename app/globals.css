@@ -95,7 +95,7 @@
 .menuun-template-description{font-size:11px;line-height:1.8;color:#72786f}
 .menuun-template-check{display:inline-flex;align-items:center;gap:4px;color:#36533d;font-size:10px;font-weight:700}
 .menuun-media-logo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border:1px solid #e1e3d9;border-radius:10px;padding:14px}
-.menuun-media-logo>img,.menuun-media-placeholder{width:88px;height:88px;object-fit:contain;border-radius:8px;background:#f0f1eb;padding:8px}
+.menuun-media-logo>img{width:min(320px,100%);height:120px;object-fit:cover;object-position:center;border-radius:10px;background:#f0f1eb}.menuun-media-placeholder{width:min(320px,100%);height:120px;display:grid;place-items:center;border-radius:10px;background:#f0f1eb}
 .menuun-media-placeholder{display:grid;place-items:center;text-align:center;font-size:10px;color:#74796f}
 .menuun-media-logo>div:last-child{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .menuun-media-logo small{font-size:10px;color:#74796f}

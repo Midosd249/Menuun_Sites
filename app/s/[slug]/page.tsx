@@ -252,7 +252,7 @@ export default async function PublicSalonPage({params,searchParams}:{params:Prom
     initialServiceId: search?.service || null,
     displaySalonNameAr, displaySalonNameEn, displayTaglineAr, displayTaglineEn,
     displayDescriptionAr, displayDescriptionEn, displayPhone, wa, ctas,
-    location, mapHref, socialLinksAr, socialLinksEn: socialLinks,
+    location, locationEn: salon.address_en || location, mapHref, socialLinksAr, socialLinksEn: socialLinks,
     logoUrl, hero, heroAltAr: heroImage?.alt_ar || null, heroAltEn: heroImage?.alt_en || null,
     heroVideoUrl: mediaUrl(heroVideo?.public_url),
     heroVideoAltAr: heroVideo?.alt_ar || null, heroVideoAltEn: heroVideo?.alt_en || null,

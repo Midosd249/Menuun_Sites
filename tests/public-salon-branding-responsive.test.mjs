@@ -16,7 +16,7 @@ test("owner-provided names remain exact even when they resemble legacy template 
   for (const [name_ar, name_en] of [
     ["أتيليه 09", "Atelier 09"],
     ["واحة العناية الرجالية", "Oasis Grooming Studio"],
-    ["فورج للرجال", "Forge Men"],
+    ["رجالي حاد", "النصل — The Blade"],
     ["صالون الاختبار", "Test Salon"]
   ]) {
     const result = branding.resolveSalonBrandNames({ name_ar, name_en });

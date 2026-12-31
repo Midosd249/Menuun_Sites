@@ -8,9 +8,9 @@ import { useTemplateState } from "./template-state";
 import { persistTemplate } from "./template-save.mjs";
 
 const templates = [
-  { id: "atelier", name: "Atelier", label: "تحريري داكن", description: "أسود فحمي ولمسات ليمونية ومساحات فنية." },
-  { id: "oasis", name: "Oasis", label: "طبيعي هادئ", description: "ألوان عاجية وخضراء، بطاقات ناعمة وتركيز على الصور." },
-  { id: "rose", name: "Forge Men", label: "فورج للرجال", description: "فحمي عميق، زيتوني هادئ، ولمسات نحاسية راقية." },
+  { id: "atelier", name: "المسرح — The Stage", label: "مجلة أزياء جريئة", description: "أبيض وأسود تحريري وطباعة عملاقة وشبكة مجلة — حضور لا يُنسى." },
+  { id: "oasis", name: "لؤلؤة — Lulua", label: "للصالونات النسائية فقط", description: "لؤلؤ وشامبين وأقواس ناعمة وإحساس سبا فاخر — مصمم خصيصاً للنسائي." },
+  { id: "rose", name: "النصل — The Blade", label: "رجالي حاد", description: "ورشة صناعية فاخرة: فحمي وفولاذ ونحاس محروق وخطوط قطرية." },
   { id: "majlis", name: "The Majlis Edit", label: "المجلس — بريميوم", description: "ضيافة سعودية هادئة: عاجي حجري وأخضر نخلي ونحاسي مطفي، قائمة وثائقية وطقس زيارة من ثلاث مراحل." },
 ] as const;
 type TemplateKey = typeof templates[number]["id"];
@@ -92,7 +92,7 @@ export default function TemplatePicker({ salonId, slug, selected, onSaved }: { s
 
   return <section className="owner-panel">
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}><Palette size={19}/><h2 style={{margin:0}}>تصميم صفحة الصالون</h2></div>
-    <p style={{fontSize:12,color:"#697469",lineHeight:1.9,marginTop:0}}>اختر أحد القوالب الأربعة. اختيار القالب لا يغيّر خدماتك أو مواعيدك. قالب «المجلس» البريميوم يُحفظ لباقة «نمو»، ومعاينته مفتوحة للجميع.</p>
+    <p style={{fontSize:12,color:"#697469",lineHeight:1.9,marginTop:0}}>اختر أحد القوالب الأربعة المتنافسة. اختيار القالب لا يغيّر خدماتك أو مواعيدك. «لؤلؤة» مخصص للصالونات النسائية، و«المجلس» البريميوم يُحفظ لباقة «نمو» ومعاينته مفتوحة للجميع.</p>
     <div className="menuun-template-grid">{templates.map(template=><button type="button" key={template.id} onClick={()=>setChoice(template.id)} aria-pressed={choice===template.id} className={"menuun-template-card menuun-template-"+template.id+(choice===template.id?" is-selected":"")}>
       <span className="menuun-template-preview" aria-hidden="true"><i/><i/><i/></span><strong>{template.name}</strong><small>{template.label}</small><span className="menuun-template-description">{template.description}</span>{template.id==="majlis"&&<span className="menuun-template-plan"><Lock size={12}/> بريميوم — باقة نمو</span>}{choice===template.id&&<span className="menuun-template-check"><Check size={14}/> محدد</span>}<a className="menuun-template-preview-link" href={"/s/"+encodeURIComponent(slug)+"?template="+encodeURIComponent(template.id)} target="_blank" rel="noreferrer"><ExternalLink size={12}/> معاينة القالب</a>
     </button>)}</div>
