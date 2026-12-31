@@ -5,11 +5,13 @@ import { getSupabasePublicConfig } from "@/lib/supabase/config";
 // Protect all private Next.js surfaces, including /owner. Verify identity with Supabase SSR and fail closed when auth is unavailable; tenant membership is enforced separately by RLS and workspace queries.
 const PRIVATE_ROUTE_PREFIXES = ["/app", "/platform-admin", "/owner", "/admin"];
 
-// Private manage links (/booking/<token>): never cached, never
-// indexed, no Referer leak. Set here as well as in next.config
-// headers so the guarantee holds on the actual response.
+// Private token links (/booking/<token> manage, /queue/<token> TV
+// display): never cached, never indexed, no Referer leak. Set here
+// as well as in next.config headers so the guarantee holds on the
+// actual response.
 function applyBookingHeaders(response: NextResponse, pathname: string) {
   if (pathname === "/booking" || pathname.startsWith("/booking/")
+      || pathname === "/queue" || pathname.startsWith("/queue/")
       || pathname.startsWith("/review/")) {
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");

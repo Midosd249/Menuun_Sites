@@ -40,10 +40,19 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
-        // Private manage links: the token is the credential, so the
-        // page must never be cached or indexed at the HTTP layer
-        // either (page metadata alone is not a header).
+        // Private token links (manage + queue TV display): the token
+        // is the credential, so the page must never be cached or
+        // indexed at the HTTP layer either (page metadata alone is
+        // not a header).
         source: "/booking/:token",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/queue/:token",
         headers: [
           { key: "Cache-Control", value: "private, no-store, max-age=0" },
           { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },

@@ -64,6 +64,7 @@ const NotificationsStats = dynamic(() => import("./notifications-stats"), { load
 const PushPanel = dynamic(() => import("./push-panel"), { loading: panelSkeleton(230), ssr: false });
 const TeamAccess = dynamic(() => import("./team-access"), { loading: panelSkeleton(520), ssr: false });
 const AppointmentsWorkspace = dynamic(() => import("./appointments"), { loading: panelSkeleton(640), ssr: false });
+const QueuePanel = dynamic(() => import("./queue-panel"), { loading: panelSkeleton(520), ssr: false });
 const SpecialistSchedule = dynamic(() => import("./specialist-schedule"), { loading: panelSkeleton(520), ssr: false });
 const ClientRecord = dynamic(() => import("./client-record"), { loading: panelSkeleton(480), ssr: false });
 const BookingPolicySettings = dynamic(() => import("./reminders").then((m) => m.BookingPolicySettings), { loading: panelSkeleton(560), ssr: false });
@@ -91,6 +92,7 @@ const TAB_PRELOADS: Record<string, Array<() => Promise<unknown>>> = {
 };
 const SECTION_PRELOADS: Record<string, Array<() => Promise<unknown>>> = {
   "appointments:list": [() => import("./appointments")],
+  "appointments:queue": [() => import("./queue-panel")],
   "appointments:clients": [() => import("./client-record")],
   "team:schedule": [() => import("./specialist-schedule")],
   "team:members": [() => import("./team-access")],
@@ -207,7 +209,7 @@ const copy = {
     memberAvailAr: "التوفر بالعربية", memberAvailEn: "التوفر بالإنجليزية",
     bookingUrl: "رابط الحجز (HTTPS)",
     profiles: "ملفات الفريق", schedule: "جدولة المختصين", members: "الأعضاء والأدوار", invitations: "الدعوات",
-    apptList: "المواعيد", clients: "سجل العملاء",
+    apptList: "المواعيد", apptQueue: "الدور وشاشة العرض", clients: "سجل العملاء",
     accessDenied: "إدارة الأدوار والدعوات للمالك فقط.",
     sections: { profile: "الهوية والتواصل", hours: "ساعات العمل", media: "المظهر والصور", links: "روابط التواصل", policies: "السياسات والتذكيرات", slug: "الرابط والنشر" } as Record<string, string>,
     taglineAr: "الشعار النصي بالعربية", taglineEn: "الشعار النصي بالإنجليزية",
@@ -276,7 +278,7 @@ const copy = {
     memberAvailAr: "Availability (Arabic)", memberAvailEn: "Availability (English)",
     bookingUrl: "Booking URL (HTTPS)",
     profiles: "Team profiles", schedule: "Specialist schedules", members: "Members & roles", invitations: "Invitations",
-    apptList: "Appointments", clients: "Client records",
+    apptList: "Appointments", apptQueue: "Queue & TV display", clients: "Client records",
     accessDenied: "Role and invitation management is owner-only.",
     sections: { profile: "Identity & contact", hours: "Opening hours", media: "Appearance & photos", links: "Social links", policies: "Policies & reminders", slug: "Slug & publish" } as Record<string, string>,
     taglineAr: "Tagline (Arabic)", taglineEn: "Tagline (English)",
@@ -949,7 +951,8 @@ export default function OwnerPage() {
       ? (route.section as SettingsSection) : "profile";
   const teamSection = route.section === "members" || route.section === "invitations" || route.section === "schedule"
     ? route.section : "profiles";
-  const apptSection = route.section === "clients" ? "clients" : "list";
+  const apptSection = route.section === "clients" ? "clients"
+    : route.section === "queue" ? "queue" : "list";
   const readiness = salon
     ? evaluatePublishReadiness({ salon, services, team: barbers, hours: businessHours })
     : null;
@@ -1178,12 +1181,21 @@ export default function OwnerPage() {
                     onClick={() => navigate({ section: "list", edit: null, focus: null })}>
                     {t.apptList}
                   </button>
+                  <button type="button" className={apptSection === "queue" ? "owner-chip is-active" : "owner-chip"} aria-pressed={apptSection === "queue"}
+                    onMouseEnter={() => preloadTab("appointments", "queue")} onFocus={() => preloadTab("appointments", "queue")} onClick={() => navigate({ section: "queue", edit: null, focus: null, filter: null })}>
+                    {t.apptQueue}
+                  </button>
                   <button type="button" className={apptSection === "clients" ? "owner-chip is-active" : "owner-chip"} aria-pressed={apptSection === "clients"}
                     onMouseEnter={() => preloadTab("appointments", "clients")} onFocus={() => preloadTab("appointments", "clients")} onClick={() => navigate({ section: "clients", edit: null, focus: null, filter: null })}>
                     {t.clients}
                   </button>
                 </div>
-                {apptSection === "clients" ? (
+                {apptSection === "queue" ? (
+                  <section className="owner-panel">
+                    <h2>{t.apptQueue}</h2>
+                    <QueuePanel db={db} salonId={salon.id} lang={lang} tz={tz} role={role || ""} />
+                  </section>
+                ) : apptSection === "clients" ? (
                   <section className="owner-panel">
                     <h2>{t.clients}</h2>
                     <ClientRecord db={db} salonId={salon.id} lang={lang} role={role || ""} specialists={barbers} />

@@ -70,8 +70,9 @@ test("batch8 growth tab: deep links and role visibility", () => {
 test("marketing: every feature/proof item has an icon (page must not crash)", async () => {
   const { readFile } = await import("node:fs/promises");
   const src = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const srcEn = await readFile(new URL("../app/home-copy-en.ts", import.meta.url), "utf8");
   const icons = src.match(/const featureIcons = \[([^\]]+)\]/)[1].split(",").filter((s) => s.trim()).length;
-  const featureLists = [...src.matchAll(/features: \[([\s\S]*?)\n    \],/g)];
+  const featureLists = [...(src + srcEn).matchAll(/features: \[([\s\S]*?)\n\s+\],/g)];
   assert.equal(featureLists.length, 2);
   for (const [, list] of featureLists) {
     const items = (list.match(/^\s+\["/gm) || []).length;

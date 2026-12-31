@@ -15,6 +15,7 @@ import {
   supportMessage, supportWhatsAppUrl,
 } from "@/lib/support.mjs";
 import { reminderState } from "@/lib/alert-tones.mjs";
+import QueuePosition from "./queue-position";
 import ToneSettingsPanel, {
   playAlertTone, useToneSettings,
 } from "@/app/components/tone-settings";
@@ -414,6 +415,9 @@ export default function ManageBooking({ token, initialLang }: {
         {appt && state && (
           <>
             <Ticket appt={appt} t={t} lang={lang} salonName={salonName} state={state} />
+            {state === "active" && panel === "main" && (
+              <QueuePosition token={token} lang={lang} />
+            )}
             {state === "active" && appt.depositStatus === "awaiting" && (
               <p className={styles.footerNote} role="note">
                 {lang === "en"
