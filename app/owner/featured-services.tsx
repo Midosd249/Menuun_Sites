@@ -14,6 +14,7 @@
 // of crashing or pretending to save.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { requestSalonRevalidate } from "@/lib/revalidate-salon-client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowDown, ArrowUp, Star } from "lucide-react";
 import {
@@ -202,6 +203,7 @@ export function useFeaturedServices(db: SupabaseClient | null, salonId: string |
           }
           return;
         }
+        requestSalonRevalidate({ salonId });
         setSavedIds(featuredIds);
         setNotice(t.saved);
       } finally {

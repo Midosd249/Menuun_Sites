@@ -3,6 +3,8 @@ import { cache, type CSSProperties } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { unstable_cache } from "next/cache";
 import PublicSalonView from "./public-salon-view";
 import { getMenuunPublicOrigin } from "@/lib/public-origin";
 import { fmtPublicClock, fmtPublicIndex, fmtPublicMoney, fmtPublicNum } from "@/lib/public-numbers.mjs";
@@ -12,14 +14,19 @@ import { PublicReviews } from "@/app/owner/batch8/reviews";
 import { resolveSalonBrandNames } from "./salon-branding";
 import { resolveMediaUrls } from "@/lib/media-url.mjs";
 import { emptyStateMessage, resolvePublicSalonCtas } from "@/lib/public-salon-cta.mjs";
+import { isReservedSlug } from "@/lib/reserved-slugs.mjs";
 import { buildDirections } from "@/lib/maps.mjs";
 import {
   LEGAL_LINKS, SUPPORT_HOURS, SUPPORT_WHATSAPP_DISPLAY,
   supportMessage, supportWhatsAppUrl,
 } from "@/lib/support.mjs";
 
+// The HTML shell stays dynamic (locale cookie, ?template= member
+// preview, fresh signed media URLs), but the public data underneath
+// is served from the Next data cache below — see getSalonCore /
+// getSalonVolatile. Slots, manage links, tokens and the studio are
+// never cached.
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 type Salon = { id:string; slug:string; name_ar:string; name_en:string|null; tagline_ar:string|null; tagline_en?:string|null; description_ar:string|null; description_en?:string|null; address_en?:string|null; logo_url:string|null; phone:string|null; whatsapp:string|null; address_ar:string|null; city:string|null; timezone:string; currency_code:string; primary_color:string; accent_color:string; template_key:string; hero_mode?:string; instagram_url:string|null; tiktok_url:string|null; snapchat_url:string|null; facebook_url:string|null; google_maps_url:string|null; website_url:string|null; x_url?:string|null; youtube_url?:string|null; latitude?:number|string|null; longitude?:number|string|null };
 type Service = { id:string; name_ar:string; name_en?:string|null; description_ar:string|null; description_en?:string|null; price_sar:number; duration_minutes:number; sort_order:number; image_url:string|null };
@@ -30,52 +37,79 @@ const weekdays = ["الأحد","الإثنين","الثلاثاء","الأربع
 const money = (value:number,currency:string,english:boolean) => fmtPublicMoney(value,currency,english ? "en" : "ar");
 const time = (value:string|null,english:boolean) => value ? fmtPublicClock(value,english ? "en" : "ar") : "—";
 const isUnfinishedCopy = (value:string|null|undefined) => /صورة\s*(إرشادية|استرشادية)|يرجى استبدالها|ملف تجريبي|بيانات تجريبية|بانتظار الإعداد|أضف (اسم|خدمات|السعر)|نموذج استرشادي|placeholder|demo|add (your|a) (barber|service|photo)/i.test(value || "");
-const getSalon = cache(async (slug:string) => {
-  const db = await createSupabaseServerClient();
+// Public salon data, split by volatility and cached in the Next data
+// cache (tag `salon:<slug>`, invalidated by /api/revalidate-salon):
+//  - core (salon/services/barbers/hours/media/featured): 300s
+//  - volatile (bookingOpen/policy/deposit/reviews): 60s
+// Both fetch through the anonymous cookie-free client, so nothing
+// user-specific can enter the cache; publish/active filters run
+// inside the cached fetch exactly as before. Media signing and the
+// ?template= membership check stay outside the cache, per request.
+// Query errors throw (never cached, honest error page) instead of
+// being cached as a 404; a genuinely unknown/unpublished slug
+// returns null and is cached like any other answer.
+async function fetchSalonCore(slug:string) {
+  const db = createSupabasePublicClient();
   const legacySalonColumns = "id,slug,name_ar,name_en,tagline_ar,tagline_en,description_ar,description_en,logo_url,phone,whatsapp,address_ar,address_en,city,timezone,currency_code,primary_color,accent_color,is_active,is_published";
+  const fullColumns = legacySalonColumns+",template_key,hero_mode,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url,x_url,youtube_url";
   let salon:any,error:any;
-  ({data:salon,error}=await db.from("salons").select(legacySalonColumns+",template_key,hero_mode,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url,x_url,youtube_url").eq("slug",slug).eq("is_active",true).eq("is_published",true).maybeSingle());
-  if (error && /template_key|instagram_url|tiktok_url|snapchat_url|facebook_url|google_maps_url|website_url|x_url|youtube_url|tagline_en|description_en|address_en|hero_mode/.test(error.message||"")) {
+  // Coordinates ride in the main query (they used to cost a separate
+  // sequential round-trip); a schema without them retries once.
+  ({data:salon,error}=await db.from("salons").select(fullColumns+",latitude,longitude").eq("slug",slug).eq("is_active",true).eq("is_published",true).maybeSingle());
+  if (error && /latitude|longitude/.test(error.message||"") && !/template_key|instagram_url|tiktok_url|snapchat_url|facebook_url|google_maps_url|website_url|x_url|youtube_url|tagline_en|description_en|address_en|hero_mode/.test(error.message||"")) {
+    ({data:salon,error}=await db.from("salons").select(fullColumns).eq("slug",slug).eq("is_active",true).eq("is_published",true).maybeSingle());
+    if (salon) { salon.latitude = null; salon.longitude = null; }
+  }
+  if (error && /template_key|instagram_url|tiktok_url|snapchat_url|facebook_url|google_maps_url|website_url|x_url|youtube_url|tagline_en|description_en|address_en|hero_mode|latitude|longitude/.test(error.message||"")) {
     const hasTemplateColumn = !/template_key/.test(error.message||"");
     const select = legacySalonColumns + (hasTemplateColumn ? ",template_key" : "");
     const fallback = await db.from("salons").select(select).eq("slug",slug).eq("is_active",true).eq("is_published",true).maybeSingle();
     const fallbackRow = fallback.data as any;
-    salon = fallbackRow ? { ...fallbackRow, template_key: fallbackRow.template_key || "atelier", hero_mode:"image", instagram_url:null, tiktok_url:null, snapchat_url:null, facebook_url:null, google_maps_url:null, website_url:null, x_url:null, youtube_url:null, tagline_en:null, description_en:null, address_en:null } : null;
+    salon = fallbackRow ? { ...fallbackRow, template_key: fallbackRow.template_key || "atelier", hero_mode:"image", instagram_url:null, tiktok_url:null, snapchat_url:null, facebook_url:null, google_maps_url:null, website_url:null, x_url:null, youtube_url:null, tagline_en:null, description_en:null, address_en:null, latitude:null, longitude:null } : null;
     error = fallback.error;
   }
-  if (error || !salon) return null;
-  // Coordinates arrive with their own migration; a missing column/grant
-  // just means directions fall back to the Maps link / text address.
-  try {
-    const coordsRes = await db.from("salons").select("latitude,longitude").eq("id", salon.id).maybeSingle();
-    salon.latitude = coordsRes.error ? null : coordsRes.data?.latitude ?? null;
-    salon.longitude = coordsRes.error ? null : coordsRes.data?.longitude ?? null;
-  } catch { salon.latitude = null; salon.longitude = null; }
-  let sr:any = await db.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,sort_order,image_url").eq("salon_id",salon.id).eq("is_active",true).order("sort_order");
-  if (sr.error && /image_url/.test(sr.error.message||"")) {
-    sr = await db.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,sort_order").eq("salon_id",salon.id).eq("is_active",true).order("sort_order");
-    sr.data = (sr.data || []).map((service:any)=>({...service,image_url:null}));
-  }
-  const [br,hr,mr] = await Promise.all([
+  if (error) throw new Error("public salon lookup failed: " + (error.message || "unknown"));
+  if (!salon) return null;
+  // Every dependent query in ONE parallel round-trip.
+  const [sr,br,hr,mr,featuredRes] = await Promise.all([
+    (async () => {
+      let res:any = await db.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,sort_order,image_url").eq("salon_id",salon.id).eq("is_active",true).order("sort_order");
+      if (res.error && /image_url/.test(res.error.message||"")) {
+        res = await db.from("services").select("id,name_ar,name_en,description_ar,description_en,price_sar,duration_minutes,sort_order").eq("salon_id",salon.id).eq("is_active",true).order("sort_order");
+        res.data = (res.data || []).map((service:any)=>({...service,image_url:null}));
+      }
+      return res;
+    })(),
     db.from("barbers").select("id,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,image_url,sort_order").eq("salon_id",salon.id).eq("is_active",true).order("sort_order"),
     db.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("salon_id",salon.id).order("weekday"),
-    db.from("media_assets").select("id,kind,public_url,alt_ar,alt_en,sort_order,created_at").eq("salon_id",salon.id).eq("is_public",true).eq("is_active",true).order("sort_order")
+    db.from("media_assets").select("id,kind,public_url,alt_ar,alt_en,sort_order,created_at").eq("salon_id",salon.id).eq("is_public",true).eq("is_active",true).order("sort_order"),
+    // Featured degrades honestly if its migration has not landed yet.
+    Promise.resolve(db.from("salon_featured_services").select("service_id,position").eq("salon_id",salon.id).order("position")).catch(()=>({data:null,error:{message:"unavailable"}})),
   ]);
-  if (sr.error || br.error || hr.error || mr.error) return null;
-  // Featured services, booking policy/state and verified reviews in
-  // ONE parallel round-trip (H1: these used to be sequential awaits).
-  // Each degrades honestly if its migration has not landed yet.
-  const [featuredRes, bookingRes, policyRes, reviewsRes, depositRes] = await Promise.allSettled([
-    db.from("salon_featured_services").select("service_id,position").eq("salon_id",salon.id).order("position"),
+  const coreError = sr.error || br.error || hr.error || mr.error;
+  if (coreError) throw new Error("public salon data failed: " + (coreError.message || "unknown"));
+  let featuredIds: string[] = [];
+  if (!featuredRes.error && featuredRes.data) {
+    featuredIds = (featuredRes.data as any[]).map((row:any)=>row.service_id);
+  }
+  const allServices = (sr.data||[]) as Service[];
+  const featuredSet = new Set(featuredIds);
+  const featured = featuredIds.map(id=>allServices.find(x=>x.id===id)).filter((x):x is Service=>Boolean(x));
+  const rest = allServices.filter(x=>!featuredSet.has(x.id));
+  return {salon:salon as Salon,services:[...featured,...rest],featuredIds:featured.map(x=>x.id),barbers:(br.data||[]) as Barber[],hours:(hr.data||[]) as Hours[],media:(mr.data||[]) as Media[]};
+}
+
+async function fetchSalonVolatile(slug:string) {
+  const db = createSupabasePublicClient();
+  // Booking policy/state, deposit and verified reviews in ONE
+  // parallel round-trip. Each degrades honestly if its migration
+  // has not landed yet.
+  const [bookingRes, policyRes, reviewsRes, depositRes] = await Promise.allSettled([
     db.rpc("get_public_salon_booking_state", { p_salon_slug: slug }),
     db.rpc("get_public_salon_policy", { p_salon_slug: slug }),
     db.rpc("get_public_salon_reviews", { p_slug: slug, p_limit: 20, p_offset: 0 }),
     db.rpc("get_public_salon_deposit", { p_salon_slug: slug }),
   ]);
-  let featuredIds: string[] = [];
-  if (featuredRes.status === "fulfilled" && !featuredRes.value.error && featuredRes.value.data) {
-    featuredIds = featuredRes.value.data.map((row:any)=>row.service_id);
-  }
   let policy: { cancel_notice_hours: number | null; reschedule_notice_hours: number | null } =
     { cancel_notice_hours: null, reschedule_notice_hours: null };
   if (policyRes.status === "fulfilled" && !policyRes.value.error && policyRes.value.data && typeof policyRes.value.data === "object") {
@@ -103,11 +137,37 @@ const getSalon = cache(async (slug:string) => {
   }
   const reviews = reviewsRes.status === "fulfilled" && !reviewsRes.value.error
     ? (reviewsRes.value.data as Record<string, unknown> | null) : null;
-  const allServices = (sr.data||[]) as Service[];
-  const featuredSet = new Set(featuredIds);
-  const featured = featuredIds.map(id=>allServices.find(x=>x.id===id)).filter((x):x is Service=>Boolean(x));
-  const rest = allServices.filter(x=>!featuredSet.has(x.id));
-  return {salon:salon as Salon,services:[...featured,...rest],featuredIds:featured.map(x=>x.id),barbers:(br.data||[]) as Barber[],hours:(hr.data||[]) as Hours[],media:(mr.data||[]) as Media[],policy,bookingOpen,reviews,deposit};
+  return {policy,bookingOpen,reviews,deposit};
+}
+
+const getSalonCore = (slug:string) => unstable_cache(
+  () => fetchSalonCore(slug),
+  ["public-salon-core", slug],
+  { revalidate: 300, tags: ["salon:" + slug] },
+)();
+const getSalonVolatile = (slug:string) => unstable_cache(
+  () => fetchSalonVolatile(slug),
+  ["public-salon-volatile", slug],
+  { revalidate: 60, tags: ["salon:" + slug] },
+)();
+
+// Slug shape the database enforces. Anything else can never be a
+// salon (nor a retired slug), so it 404s with ZERO database queries
+// and ZERO cache entries — random/garbage slugs cannot amplify into
+// core+volatile query bursts or pollute the data cache. Reserved
+// platform slugs are likewise never claimable.
+const SALON_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const isClaimableSlug = (slug:string) => SALON_SLUG_RE.test(slug) && !isReservedSlug(slug);
+
+const getSalon = cache(async (slug:string) => {
+  if (!isClaimableSlug(slug)) return null;
+  const core = await getSalonCore(slug);
+  if (!core) return null;
+  // Volatile (4 RPCs) only after core confirms a real published
+  // salon: unknown slugs cost one cached core lookup, never the
+  // volatile burst.
+  const volatile = await getSalonVolatile(slug);
+  return {...core, ...volatile};
 });
 
 export async function generateMetadata({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{lang?:string;template?:string;service?:string}>}):Promise<Metadata> {
@@ -182,8 +242,9 @@ export default async function PublicSalonPage({params,searchParams}:{params:Prom
   if (!result) {
     // Old slug after a rename (batch 2): permanent redirect so printed QR
     // codes keep working. Separate query; missing table = plain 404.
+    if (!isClaimableSlug(slug)) notFound();
     try {
-      const redirectDb = await createSupabaseServerClient();
+      const redirectDb = createSupabasePublicClient();
       const { data: redirectRow } = await redirectDb.from("salon_slug_redirects").select("salon_id").eq("old_slug", slug).maybeSingle();
       if (redirectRow?.salon_id) {
         const { data: target } = await redirectDb.from("salons").select("slug").eq("id", redirectRow.salon_id).eq("is_active", true).eq("is_published", true).maybeSingle();
@@ -264,7 +325,7 @@ export default async function PublicSalonPage({params,searchParams}:{params:Prom
   // Media buckets are private since batch 1: exchange stored references for
   // short-lived signed URLs (denied by storage RLS once unpublished). If
   // signing is unavailable (migration not applied yet), stored URLs are used.
-  const mediaDb = await createSupabaseServerClient();
+  const mediaDb = createSupabasePublicClient();
   const storedUrls = [salon.logo_url, heroImage?.public_url, heroVideo?.public_url, locationPhoto?.public_url,
     ...displayServices.map(x=>x.image_url), ...displayPackages.map(x=>x.image_url),
     ...displayBarbers.map(x=>x.image_url), ...portfolio.map(x=>x.src)].filter((x):x is string => Boolean(x));

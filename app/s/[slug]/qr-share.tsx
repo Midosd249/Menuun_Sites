@@ -3,8 +3,10 @@ import { useMemo, useState } from "react";
 import styles from "./public-salon.module.css";
 import { qrSvg, qrSvgDataUrl } from "@/lib/qr.mjs";
 
-export default function SalonQrShare({slug,salonName,templateName,publicOrigin,english=false}:{slug:string;salonName:string;templateName:string;publicOrigin:string;english?:boolean}) {
-  const [open,setOpen] = useState(false);
+// Panel only: the share button is rendered by public-salon-view so
+// its exact text/width paint immediately with no placeholder shift;
+// this chunk (with the QR generator) loads on first open.
+export default function SalonQrPanel({slug,salonName,templateName,publicOrigin,english=false}:{slug:string;salonName:string;templateName:string;publicOrigin:string;english?:boolean}) {
   const publicUrl = publicOrigin.replace(/\/+$/, "") + "/s/" + encodeURIComponent(slug);
   const [copied,setCopied] = useState(false);
   // Generated locally; the salon URL never leaves the visitor's device.
@@ -22,9 +24,7 @@ export default function SalonQrShare({slug,salonName,templateName,publicOrigin,e
     anchor.click();
     URL.revokeObjectURL(objectUrl);
   }
-  return <div className={styles.shareWrap}>
-    <button type="button" className={styles.shareButton} onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-controls="salon-qr-panel">{english ? "Share this page ↗" : "مشاركة الصفحة ↗"}</button>
-    {open && <div className={styles.qrPanel} id="salon-qr-panel">
+  return <div className={styles.qrPanel} id="salon-qr-panel">
       <strong>{english ? salonName + " link" : "رابط " + salonName}</strong>
       <p>{english ? "Template: " : "القالب: "}{templateName}</p>
       <p>{english ? "Scan the code to open the salon page directly." : "امسح الرمز لفتح صفحة الصالون مباشرة."}</p>
@@ -32,6 +32,5 @@ export default function SalonQrShare({slug,salonName,templateName,publicOrigin,e
       <button type="button" className={styles.qrDownload} onClick={downloadQr}>{english ? "Download QR code" : "تنزيل رمز QR"}</button>
       <button type="button" className={styles.copyButton} onClick={copyLink}>{copied ? (english ? "Link copied ✓" : "تم نسخ الرابط ✓") : (english ? "Copy page link" : "نسخ رابط الصفحة")}</button>
       <small>{publicUrl}</small>
-    </div>}
   </div>;
 }

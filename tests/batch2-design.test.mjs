@@ -86,7 +86,7 @@ test("fonts load via next/font/google only, with no @import", () => {
   for (const variable of ["--font-display-ar", "--font-ui-ar", "--font-ui-en", "--font-serif-ar", "--font-serif-en"]) {
     assert.ok(fonts.includes(`variable: "${variable}"`), `missing variable ${variable}`);
   }
-  assert.equal((fonts.match(/preload: false/g) || []).length, 2, "editorial fonts must not preload");
+  assert.equal((fonts.match(/preload: true/g) || []).length, 2, "only the two core weights preload (Plex 400 + Cairo 700)");
   assert.match(layout, /fontVariables/);
   assert.match(layout, /<body className=\{fontVariables\}>/);
 });

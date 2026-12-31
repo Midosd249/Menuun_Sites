@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Check, ExternalLink, Lock, Palette, RefreshCw } from "lucide-react";
 import { planIncludesPremiumTemplates, subscriptionErrorMessage } from "@/lib/plans.mjs";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { requestSalonRevalidate } from "@/lib/revalidate-salon-client";
 import { useRouter } from "next/navigation";
 import { useTemplateState } from "./template-state";
 import { persistTemplate } from "./template-save.mjs";
@@ -77,6 +78,7 @@ export default function TemplatePicker({ salonId, slug, selected, onSaved }: { s
       const db = createSupabaseBrowserClient();
       const data = await persistTemplate(db, salonId, target);
       setChoice(target); setFailedChoice(null); setTemplateKey(target);
+      requestSalonRevalidate({ slug });
       onSaved(target);
       setNoticeKind("ok");
       setNotice("تم حفظ القالب بنجاح. / Template saved.");

@@ -1444,3 +1444,15 @@
 .mobileBarText strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:.9375rem;line-height:1.45}
 .mobileBarText small{white-space:normal;overflow:visible;text-overflow:clip}
 .demoBadgeInline{display:inline-block;margin:10px 0;padding:6px 12px;border-radius:999px;background:#FB5817;color:#fff;font-size:13px;font-weight:700}
+
+/* Booking-form loading skeleton: realistic height of the real form
+   (heading + toggle + fields + slots + contact + submit) so the
+   page below never jumps when the chunk lands. */
+.bookingSkeleton{min-height:1160px}
+.bookingSkeletonInner{display:grid;gap:18px;align-content:start;border:1px solid rgba(127,127,127,.28);padding:clamp(18px,3vw,34px)}
+.skelBlock{display:block;border-radius:8px;background:rgba(127,127,127,.20);animation:menuunSkelPulse 1.4s ease-in-out infinite}
+.skelGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@keyframes menuunSkelPulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media(max-width:760px){.bookingSkeleton{min-height:1420px}.skelGrid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.bookingSkeleton{min-height:1580px}.skelGrid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.skelBlock{animation:none}}

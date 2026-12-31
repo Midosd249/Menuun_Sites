@@ -48,6 +48,7 @@ const copy = {
     notesUnavailable: "الملاحظات الداخلية غير مفعّلة بعد — تنتظر تحديث قاعدة بيانات الدفعة 3. لم يُحفظ شيء.",
     manualUnavailable: "إنشاء المواعيد اليدوية غير مفعّل بعد — ينتظر تحديث قاعدة بيانات الدفعة 3. لم يُنشأ أي موعد.",
     paymentUnavailable: "التحصيل غير مفعّل بعد في هذا الحساب.",
+    paymentLoading: "جارٍ تحميل حالة الدفع…",
     done: "تم بنجاح.", error: "تعذر إكمال العملية. حاول مرة أخرى.",
     customerNote: "ملاحظة العميلة", closedDay: "الصالون مغلق في هذا اليوم حسب ساعات العمل — يمكنك الحجز استثناءً بصفتك الإدارة.",
     // manual create
@@ -91,6 +92,7 @@ const copy = {
     notesUnavailable: "Internal notes are not enabled yet — they await the batch 3 database update. Nothing was saved.",
     manualUnavailable: "Manual appointment creation is not enabled yet — it awaits the batch 3 database update. No appointment was created.",
     paymentUnavailable: "Collecting payment is not enabled on this account yet.",
+    paymentLoading: "Loading payment status…",
     done: "Done.", error: "Could not complete the operation. Try again.",
     customerNote: "Customer note", closedDay: "The salon is closed this day per opening hours — as management you may still book an exception.",
     createTitle: "New manual appointment", phoneBooking: "Phone booking", walkIn: "Walk-in",
@@ -226,6 +228,7 @@ export function AppointmentDetailSheet(props: SheetCommon & {
   appointment: AppointmentRow;
   canPay: boolean;
   paymentsAvailable: boolean;
+  paymentsLoading?: boolean;
   isPaid: boolean;
 }) {
   const { lang, tz, adapter, specialists, businessHours, dayRows, onClose, onChanged } = props;
@@ -437,7 +440,8 @@ export function AppointmentDetailSheet(props: SheetCommon & {
                 ))}
               </div>
             </>
-          ) : <p className="owner-notice" role="status">{t.paymentUnavailable}</p>)}
+          ) : props.paymentsLoading ? <p className="owner-notice" role="status" aria-busy="true">{t.paymentLoading}</p>
+          : <p className="owner-notice" role="status">{t.paymentUnavailable}</p>)}
           <div className="appt-action-grid">
             {appt.status === "confirmed" && (
               <button type="button" className="owner-small-primary" disabled={busy}

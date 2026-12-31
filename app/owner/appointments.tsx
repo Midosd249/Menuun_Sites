@@ -113,6 +113,7 @@ export default function AppointmentsWorkspace(props: {
   businessHours: BusinessHour[];
   canPay: boolean;
   paymentsAvailable: boolean;
+  paymentsLoading?: boolean;
   payments: Record<string, { isPaid: boolean }>;
   initialFilter: string | null;
   focusToday: boolean;
@@ -783,6 +784,7 @@ export default function AppointmentsWorkspace(props: {
           dayRows={dayRowsForSheet}
           canPay={props.canPay}
           paymentsAvailable={props.paymentsAvailable}
+          paymentsLoading={props.paymentsLoading}
           isPaid={!!props.payments[selected.id]?.isPaid}
           onClose={() => setSelected(null)}
           onChanged={handleChanged}

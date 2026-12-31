@@ -8,6 +8,7 @@ import {
   scheduleDeferredDelete, useMediaConsent, useMediaToast,
 } from "./media-shared";
 import { mediaErrorMessage, validateVideoPick } from "@/lib/media-errors.mjs";
+import { requestSalonRevalidate } from "@/lib/revalidate-salon-client";
 
 type HeroVideo = { id: string; public_url: string | null; storage_path: string; alt_ar: string | null; alt_en: string | null; mime_type?: string; byte_size?: number };
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
@@ -116,6 +117,7 @@ export default function HeroVideoEditor({ salonId }: { salonId: string }) {
       }
       setVideo(inserted.data as HeroVideo);
       setMode("video");
+      requestSalonRevalidate({ salonId });
       setNotice(previous
         ? "تم استبدال فيديو الواجهة وحذف القديم. / Hero video replaced; the old clip was removed."
         : "تم حفظ فيديو الواجهة. / Hero video saved.");
@@ -133,6 +135,7 @@ export default function HeroVideoEditor({ salonId }: { salonId: string }) {
       if (error) throw error;
       if (!data) throw new Error("No salon row returned");
       setMode(next);
+      requestSalonRevalidate({ salonId });
       setNotice(next === "image"
         ? "سيتم عرض الصورة الرئيسية. / Hero image selected."
         : "سيتم عرض الفيديو المحفوظ. / Saved hero video selected.");
@@ -156,6 +159,7 @@ export default function HeroVideoEditor({ salonId }: { salonId: string }) {
       await db.from("salons").update({ hero_mode: "image" }).eq("id", salonId);
       setVideo(null);
       setMode("image");
+      requestSalonRevalidate({ salonId });
       const cancelDelete = scheduleDeferredDelete(() => {
         void db.storage.from(BUCKET).remove([snapshot.storage_path]);
         void db.from("media_assets").delete()
@@ -179,6 +183,7 @@ export default function HeroVideoEditor({ salonId }: { salonId: string }) {
           await db.from("salons").update({ hero_mode: "video" }).eq("id", salonId);
           setVideo(snapshot);
           setMode("video");
+          requestSalonRevalidate({ salonId });
           setNotice("تمت استعادة فيديو الواجهة.");
         })();
       });

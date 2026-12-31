@@ -12,7 +12,7 @@ const WORKSPACE = "app/owner/appointments.tsx";
 test("batch 3 appointment UI files exist and page mounts the workspace", () => {
   for (const f of [DATA, SHEET, WORKSPACE]) assert.ok(exists(f), `missing ${f}`);
   const page = read("app/owner/page.tsx");
-  assert.match(page, /from "\.\/appointments"/);
+  assert.match(page, /dynamic\(\(\) => import\("\.\/appointments"\)/);
   assert.match(page, /<AppointmentsWorkspace/);
   // Overview pending/today lists stay (no regression for other tabs).
   assert.match(page, /pendingTitle/);
