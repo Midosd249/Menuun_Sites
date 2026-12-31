@@ -14,7 +14,7 @@ test("homepage explains the real owner-workspace to public-salon workflow", () =
 });
 
 test("homepage presents only the four live salon templates", () => {
-  for (const name of ["Atelier", "Oasis", "Forge Men", "The Majlis Edit"]) assert.ok(app.includes(name));
+  for (const name of ["المسرح", "لؤلؤة", "النصل", "المجلس"]) assert.ok(app.includes(name));
   assert.doesNotMatch(app, /Essential|Editorial/);
 });
 

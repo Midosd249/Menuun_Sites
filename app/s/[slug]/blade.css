@@ -1,0 +1,1200 @@
+/* ==========================================================================
+   «النصل — THE BLADE» · قالب رجالي (المفتاح rose / .templateRose)
+   --------------------------------------------------------------------------
+   عالم ورشة صناعية فاخرة: فحمي، فولاذ مصقول، نحاسي محروق، زوايا مقصوصة
+   قطرياً، أرقام ضخمة مفرّغة، صفر انحناءات. النقيض المقصود لـ«مجلس الضوء»
+   (أخضر ليلي/ذهبي/سيريف/أقواس/توسيط): هنا أسود/برتقالي/كايرو ثقيل/قصّات
+   حادة/محاذاة بداية/قائمة ورشة عريضة.
+
+   الاستيراد: global CSS بعد public-salon.module.css. أسماء كلاسات الموديول
+   مُجزّأة بنمط Next الافتراضي: public-salon_<class>__<hash>، لذا كل محدد
+   هنا بصيغة [class*="_<class>__"] — الشرطة السفلية قبل الاسم والشرطتان
+   بعده تجعلان المطابقة دقيقة (_service__ لا يطابق _services__ ولا
+   _serviceInfo__). الجذر main[...] يرفع الخصوصية فوق قواعد
+   .templateRose .x في الموديول دون !important.
+
+   التباين (محسوب): عظمي/فحمي 16.9، فولاذي فاتح/فحمي 10.3، فولاذي/فحمي
+   7.4، نحاسي فاتح/فحمي 8.3، أسود/نحاسي زر 6.8، حبر/فولاذي فاتح 14.5،
+   رمادي/فولاذي فاتح 7.2، نحاسي غامق/فولاذي فاتح 5.5 — كلها ≥ 4.5.
+   ========================================================================== */
+
+/* ---------- الجذر والمتغيرات ---------- */
+main[class*="_templateRose__"]{
+  --blade-black:#0C0D0E;
+  --blade-coal:#121417;
+  --blade-steel:#1A1D21;
+  --blade-steel-2:#23272D;
+  --blade-bone:#F2EFE9;
+  --blade-steel-text:#B9BDC4;
+  --blade-steel-dim:#9AA0A8;
+  --blade-copper:#FF6A26;
+  --blade-copper-hi:#FF8A4C;
+  --blade-copper-ink:#160B04;
+  --blade-copper-deep:#9A3D0E;
+  --blade-plate:#E9E6DF;
+  --blade-plate-ink:#14161A;
+  --blade-plate-muted:#454A51;
+  --blade-line:rgba(185,189,196,.22);
+  --blade-line-strong:rgba(185,189,196,.42);
+  --blade-cut:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));
+  --blade-cut-sm:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+  --blade-hazard:repeating-linear-gradient(-45deg,var(--blade-copper) 0 14px,var(--blade-black) 14px 28px);
+  --blade-display:var(--font-display-ar),"Cairo",var(--font-ui-en),"Manrope",sans-serif;
+  --blade-num:var(--font-ui-en),"Manrope",var(--font-display-ar),"Cairo",sans-serif;
+  --blade-pad:clamp(18px,6vw,84px);
+
+  /* إعادة توجيه متغيرات الموديول: كل قاعدة قديمة تستخدمها تتلون تلقائياً */
+  --salon-ink:var(--blade-black);
+  --salon-accent:var(--blade-copper);
+  --tpl-bg:var(--blade-black);
+  --tpl-surface:var(--blade-coal);
+  --tpl-surface-2:var(--blade-steel);
+  --tpl-ink:var(--blade-bone);
+  --tpl-muted:var(--blade-steel-text);
+  --tpl-accent:var(--blade-copper);
+  --tpl-accent-ink:var(--blade-copper-ink);
+  --tpl-line:var(--blade-line-strong);
+  --tpl-info-bg:var(--blade-plate);
+  --tpl-info-ink:var(--blade-plate-ink);
+  --tpl-info-muted:var(--blade-plate-muted);
+  --tpl-radius:0;
+  --tpl-radius-sm:0;
+  --tpl-heading:var(--blade-display);
+
+  background:
+    linear-gradient(115deg,transparent 0 62%,rgba(255,106,38,.05) 62% 63.5%,transparent 63.5%),
+    repeating-linear-gradient(90deg,transparent 0 119px,rgba(185,189,196,.045) 119px 120px),
+    var(--blade-black);
+  color:var(--blade-bone);
+  overflow-x:clip;
+}
+main[class*="_templateRose__"] ::selection{background:var(--blade-copper);color:var(--blade-copper-ink)}
+main[class*="_templateRose__"] :focus-visible{
+  outline:3px solid var(--blade-copper-hi);outline-offset:3px;border-radius:0;
+}
+main[class*="_templateRose__"] [class*="_primaryButton__"]:focus-visible,
+main[class*="_templateRose__"] [class*="_secondaryButton__"]:focus-visible,
+main[class*="_templateRose__"] [class*="_serviceAction__"]:focus-visible,
+main[class*="_templateRose__"] [class*="_bookingSubmit__"]:focus-visible,
+main[class*="_templateRose__"] :is([class*="_mastheadCta__"],[class~="mastheadCta"]):focus-visible{
+  outline:none;filter:drop-shadow(0 0 0 var(--blade-bone)) drop-shadow(0 0 6px var(--blade-copper-hi));
+}
+main[class*="_templateRose__"] [class*="_eyebrow__"]{
+  display:flex;align-items:center;gap:12px;
+  font-family:var(--blade-display);font-weight:800;font-size:.875rem;
+  color:var(--blade-copper-hi);letter-spacing:0;
+}
+main[class*="_templateRose__"] [class*="_eyebrow__"]::before{
+  content:"";flex:0 0 auto;width:34px;height:9px;background:var(--blade-copper);
+  clip-path:polygon(0 0,100% 0,78% 100%,0 100%);
+}
+main[class*="_templateRose__"][dir="ltr"] [class*="_eyebrow__"]{
+  letter-spacing:.14em;text-transform:uppercase;font-family:var(--blade-num);
+}
+
+/* ---------- الأزرار: شفرات مقصوصة الزوايا ---------- */
+main[class*="_templateRose__"] [class*="_primaryButton__"],
+main[class*="_templateRose__"] [class*="_bookingSubmit__"]{
+  position:relative;overflow:hidden;isolation:isolate;
+  min-height:56px;padding:15px 34px;border:0;border-radius:0;
+  clip-path:var(--blade-cut-sm);
+  background:linear-gradient(100deg,var(--blade-copper-hi),var(--blade-copper) 55%,#E8541A);
+  color:var(--blade-copper-ink);
+  font-family:var(--blade-display);font-weight:800;font-size:1.0625rem;
+  transition:transform .18s cubic-bezier(.7,0,.2,1),filter .18s;
+}
+main[class*="_templateRose__"] [class*="_primaryButton__"]::after,
+main[class*="_templateRose__"] [class*="_bookingSubmit__"]::after{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);
+  transform:translateX(130%);transition:transform .45s cubic-bezier(.7,0,.2,1);
+}
+main[class*="_templateRose__"][dir="rtl"] [class*="_primaryButton__"]::after,
+main[class*="_templateRose__"][dir="rtl"] [class*="_bookingSubmit__"]::after{transform:translateX(-130%)}
+main[class*="_templateRose__"] [class*="_primaryButton__"]:hover,
+main[class*="_templateRose__"] [class*="_bookingSubmit__"]:hover{
+  transform:translateY(-2px);filter:brightness(1.07);color:var(--blade-copper-ink);
+}
+main[class*="_templateRose__"] [class*="_primaryButton__"]:hover::after,
+main[class*="_templateRose__"] [class*="_bookingSubmit__"]:hover::after{transform:translateX(0)}
+main[class*="_templateRose__"] [class*="_bookingSubmit__"]:disabled{
+  background:var(--blade-steel-2);color:var(--blade-steel-dim);filter:none;transform:none;
+}
+main[class*="_templateRose__"] [class*="_secondaryButton__"],
+main[class*="_templateRose__"] [class*="_shareButton__"],
+main[class*="_templateRose__"] [class*="_languageToggle__"]{
+  min-height:48px;padding:12px 24px;border:1px solid var(--blade-line-strong);
+  border-radius:0;clip-path:var(--blade-cut-sm);
+  background:rgba(26,29,33,.72);color:var(--blade-bone);
+  font-family:var(--blade-display);font-weight:700;font-size:.9375rem;
+  transition:border-color .18s,color .18s,background .18s,transform .18s;
+}
+main[class*="_templateRose__"] [class*="_secondaryButton__"]:hover,
+main[class*="_templateRose__"] [class*="_shareButton__"]:hover,
+main[class*="_templateRose__"] [class*="_languageToggle__"]:hover{
+  border-color:var(--blade-copper);color:var(--blade-copper-hi);
+  background:rgba(255,106,38,.1);transform:translateY(-2px);
+}
+
+/* ---------- الشريط العلوي والترويسة ---------- */
+main[class*="_templateRose__"] [class*="_topline__"]{
+  background:var(--blade-black);color:var(--blade-steel-dim);
+  border-bottom:1px solid var(--blade-line);
+  padding:9px var(--blade-pad);font-size:.8125rem;font-weight:600;
+  flex-wrap:nowrap;white-space:nowrap;overflow:hidden;
+}
+main[class*="_templateRose__"] [class*="_topline__"] span{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;
+}
+main[class*="_templateRose__"] [class*="_header__"]{
+  position:sticky;top:0;z-index:30;
+  min-height:72px;padding:10px var(--blade-pad);
+  background:rgba(12,13,14,.9);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--blade-line-strong);
+  box-shadow:0 1px 0 rgba(255,106,38,.55);
+}
+/* الماست هيد يملك الهوية؛ لا تكرار للشعار في الترويسة */
+main[class*="_templateRose__"]:has(> :is([class*="_masthead__"],[class~="masthead"]))
+  [class*="_header__"] [class*="_brand__"]{display:none}
+main[class*="_templateRose__"] [class*="_brand__"]{min-height:48px;min-width:0}
+main[class*="_templateRose__"] [class*="_brand__"] strong{
+  font-family:var(--blade-display);font-weight:800;font-size:1.125rem;color:var(--blade-bone);
+  overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] [class*="_brand__"] small{color:var(--blade-copper-hi)}
+main[class*="_templateRose__"] [class*="_brandMark__"]{
+  border:1px solid var(--blade-copper);border-radius:0;clip-path:var(--blade-cut-sm);
+  color:var(--blade-copper-hi);background:rgba(255,106,38,.08);
+}
+main[class*="_templateRose__"] [class*="_brandLogo__"]{
+  background:var(--blade-bone);padding:4px 12px;clip-path:var(--blade-cut-sm);
+}
+main[class*="_templateRose__"] [class*="_header__"] nav{gap:clamp(10px,2.4vw,32px);flex-wrap:wrap}
+main[class*="_templateRose__"] [class*="_header__"] nav a{
+  min-height:48px;display:inline-flex;align-items:center;padding-inline:4px;
+  color:var(--blade-steel-text);font-family:var(--blade-display);
+  font-weight:700;font-size:.9375rem;position:relative;
+}
+main[class*="_templateRose__"] [class*="_header__"] nav a::after{
+  content:"";position:absolute;inset-inline:0;bottom:6px;height:3px;
+  background:var(--blade-copper);transform:scaleX(0);transform-origin:50% 50%;
+  transition:transform .2s cubic-bezier(.7,0,.2,1);
+}
+main[class*="_templateRose__"] [class*="_header__"] nav a:hover{color:var(--blade-bone)}
+main[class*="_templateRose__"] [class*="_header__"] nav a:hover::after{transform:scaleX(1)}
+main[class*="_templateRose__"] [class*="_qrPanel__"]{
+  background:var(--blade-plate);color:var(--blade-plate-ink);border-radius:0;
+  clip-path:var(--blade-cut);border-top:6px solid var(--blade-copper);
+}
+main[class*="_templateRose__"] [class*="_qrPanel__"] p,
+main[class*="_templateRose__"] [class*="_qrPanel__"] small{color:var(--blade-plate-muted)}
+main[class*="_templateRose__"] [class*="_qrPanel__"] img{border-radius:0}
+main[class*="_templateRose__"] [class*="_qrDownload__"],
+main[class*="_templateRose__"] [class*="_copyButton__"]{
+  min-height:48px;border-radius:0;clip-path:var(--blade-cut-sm);font-weight:800;
+}
+main[class*="_templateRose__"] [class*="_qrDownload__"]{
+  background:var(--blade-copper);color:var(--blade-copper-ink);
+}
+main[class*="_templateRose__"] [class*="_copyButton__"]{
+  background:transparent;color:var(--blade-plate-ink);border:1px solid var(--blade-plate-muted);
+}
+
+/* ---------- الماست هيد: لوحة شعار تملأ العرض + اسم طباعي ضخم ---------- */
+main[class*="_templateRose__"] > :is([class*="_masthead__"],[class~="masthead"]){
+  position:relative;overflow:hidden;background:var(--blade-black);
+  border-bottom:1px solid var(--blade-line-strong);
+}
+main[class*="_templateRose__"] :is([class*="_mastheadPlate__"],[class~="mastheadPlate"]){
+  position:relative;width:100%;
+  height:clamp(230px,36vw,460px);min-height:230px;
+  background:linear-gradient(160deg,var(--blade-steel-2),var(--blade-coal) 70%);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - clamp(26px,4.5vw,64px)),0 100%);
+}
+main[class*="_templateRose__"] :is([class*="_mastheadPlate__"],[class~="mastheadPlate"]) img{
+  display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+  filter:saturate(.92) contrast(1.06);
+  animation:bladePlateIn .8s cubic-bezier(.7,0,.2,1) both;
+}
+main[class*="_templateRose__"] :is([class*="_mastheadPlate__"],[class~="mastheadPlate"])::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(12,13,14,.22),transparent 34%,transparent 58%,rgba(12,13,14,.72)),
+    linear-gradient(100deg,rgba(255,106,38,.16),transparent 42%);
+}
+@keyframes bladePlateIn{
+  from{transform:scale(1.09) translateY(14px);opacity:.35}
+  to{transform:none;opacity:1}
+}
+main[class*="_templateRose__"] :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]){
+  position:relative;z-index:2;
+  padding:clamp(20px,3.4vw,40px) var(--blade-pad) clamp(26px,4vw,48px);
+  text-align:start;
+  animation:bladeSlideIn .65s .08s cubic-bezier(.7,0,.2,1) both;
+}
+@keyframes bladeSlideIn{
+  from{opacity:0;transform:translateY(26px)}
+  to{opacity:1;transform:none}
+}
+main[class*="_templateRose__"] :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]) p{
+  margin:0 0 10px;color:var(--blade-copper-hi);
+  font-family:var(--blade-display);font-weight:800;font-size:.9375rem;
+  display:flex;align-items:center;gap:12px;
+}
+main[class*="_templateRose__"] :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]) p::before{
+  content:"";width:44px;height:10px;flex:0 0 auto;background:var(--blade-hazard);
+}
+main[class*="_templateRose__"][dir="ltr"]
+  :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]) p{
+  font-family:var(--blade-num);letter-spacing:.16em;text-transform:uppercase;
+}
+main[class*="_templateRose__"] :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]) strong{
+  display:block;max-width:12ch;
+  font-family:var(--blade-display);font-weight:800;
+  font-size:clamp(3rem,10.5vw,8.5rem);line-height:1.22;
+  color:var(--blade-bone);text-wrap:balance;overflow-wrap:anywhere;
+  text-shadow:.045em .045em 0 rgba(255,106,38,.9);
+}
+main[class*="_templateRose__"][dir="ltr"]
+  :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]) strong{
+  font-family:var(--blade-num);letter-spacing:-.02em;line-height:1.04;text-transform:uppercase;
+}
+main[class*="_templateRose__"] :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]) small{
+  display:block;margin-top:14px;color:var(--blade-steel-text);
+  font-size:clamp(1rem,2.2vw,1.1875rem);font-weight:600;line-height:1.8;
+}
+main[class*="_templateRose__"] :is([class*="_mastheadCta__"],[class~="mastheadCta"]){
+  display:inline-flex;align-items:center;justify-content:center;gap:12px;
+  min-height:60px;margin-top:26px;padding:16px 42px;
+  background:linear-gradient(100deg,var(--blade-copper-hi),var(--blade-copper) 60%,#E8541A);
+  color:var(--blade-copper-ink);text-decoration:none;
+  font-family:var(--blade-display);font-weight:800;font-size:1.125rem;
+  clip-path:var(--blade-cut-sm);
+  transition:transform .18s cubic-bezier(.7,0,.2,1),filter .18s;
+}
+main[class*="_templateRose__"] :is([class*="_mastheadCta__"],[class~="mastheadCta"]):hover{
+  transform:translateY(-3px);filter:brightness(1.08);
+}
+/* شريط متحرك: نحاسي صلب بنص أسود — لا ذهبي ولا توهّج */
+main[class*="_templateRose__"] :is([class*="_mastheadMarquee__"],[class~="mastheadMarquee"]){
+  display:flex;overflow:hidden;white-space:nowrap;
+  background:var(--blade-copper);color:var(--blade-copper-ink);
+  border-block:3px solid var(--blade-black);
+  padding:13px 0;font-family:var(--blade-display);font-weight:800;font-size:1.0625rem;
+}
+main[class*="_templateRose__"] :is([class*="_mastheadMarquee__"],[class~="mastheadMarquee"]) span{
+  flex:0 0 auto;min-width:100%;padding-inline-end:2rem;
+  animation:bladeMarquee 20s linear infinite;
+}
+@keyframes bladeMarquee{from{transform:translateX(0)}to{transform:translateX(100%)}}
+main[class*="_templateRose__"][dir="ltr"]
+  :is([class*="_mastheadMarquee__"],[class~="mastheadMarquee"]) span{animation-name:bladeMarqueeLtr}
+@keyframes bladeMarqueeLtr{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+
+/* ---------- عناوين الأقسام: خط فولاذي يقطعه نحاسي ---------- */
+main[class*="_templateRose__"] [class*="_section__"],
+main[class*="_templateRose__"] [class*="_teamSection__"],
+main[class*="_templateRose__"] [class*="_gallerySection__"],
+main[class*="_templateRose__"] [class*="_bookingSection__"]{
+  max-width:1600px;margin-inline:auto;
+  padding:clamp(60px,8vw,112px) var(--blade-pad);
+}
+main[class*="_templateRose__"] [class*="_sectionHeading__"]{
+  align-items:flex-end;flex-wrap:wrap;gap:18px 40px;
+  padding-bottom:26px;margin-bottom:clamp(30px,4.5vw,52px);
+  border-bottom:3px solid var(--blade-bone);
+  background:linear-gradient(90deg,var(--blade-copper) 0 120px,transparent 120px)
+    bottom / 100% 3px no-repeat;
+}
+main[class*="_templateRose__"] [class*="_sectionHeading__"] h2,
+main[class*="_templateRose__"] [class*="_infoIntro__"] h2,
+main[class*="_templateRose__"] [class*="_locationFeatureCopy__"] h2{
+  font-family:var(--blade-display);font-weight:800;
+  font-size:clamp(2rem,4.6vw,3.5rem);line-height:1.35;
+  color:var(--blade-bone);overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"][dir="ltr"] [class*="_sectionHeading__"] h2{
+  font-family:var(--blade-num);letter-spacing:-.02em;line-height:1.12;
+}
+main[class*="_templateRose__"] [class*="_sectionHeading__"] > p{
+  max-width:380px;color:var(--blade-steel-text);font-size:1rem;line-height:1.95;
+}
+main[class*="_templateRose__"] [class*="_empty__"]{
+  border:1px dashed var(--blade-line-strong);border-radius:0;clip-path:var(--blade-cut);
+  background:var(--blade-coal);color:var(--blade-steel-text);
+  padding:44px 28px;font-size:1rem;line-height:1.95;
+}
+
+/* ---------- البطل: انقسام حاد وصورة مقصوصة قطرياً ---------- */
+main[class*="_templateRose__"] [class*="_hero__"]{
+  display:grid;grid-template-columns:minmax(0,1.02fr) minmax(320px,.98fr);
+  align-items:center;gap:clamp(36px,6vw,88px);
+  max-width:1600px;margin-inline:auto;
+  padding:clamp(52px,7vw,104px) var(--blade-pad) clamp(64px,8vw,118px);
+}
+main[class*="_templateRose__"] [class*="_heroCopy__"]{
+  max-width:660px;min-width:0;
+  animation:bladeSlideIn .65s cubic-bezier(.7,0,.2,1) both;
+}
+main[class*="_templateRose__"] [class*="_hero__"] h1{
+  font-family:var(--blade-display);font-weight:800;
+  font-size:clamp(2.7rem,6.2vw,5.4rem);line-height:1.32;
+  color:var(--blade-bone);margin:0 0 22px;overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"][dir="ltr"] [class*="_hero__"] h1{
+  font-family:var(--blade-num);letter-spacing:-.025em;line-height:1.08;
+}
+main[class*="_templateRose__"] [class*="_description__"]{
+  max-width:540px;color:var(--blade-steel-text);
+  font-size:1.125rem;line-height:2;
+}
+main[class*="_templateRose__"] [class*="_heroActions__"]{
+  display:flex;flex-wrap:wrap;gap:14px;margin-top:34px;
+}
+main[class*="_templateRose__"] [class*="_quickFacts__"]{
+  display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:30px;padding-top:20px;
+  border-top:1px solid var(--blade-line);
+  color:var(--blade-steel-dim);font-size:.9375rem;font-weight:600;
+}
+main[class*="_templateRose__"] [class*="_quickFacts__"] a{
+  min-height:44px;display:inline-flex;align-items:center;color:var(--blade-copper-hi);
+}
+main[class*="_templateRose__"] [class*="_heroVisual__"]{
+  position:relative;min-height:clamp(440px,52vw,640px);min-width:0;
+  border:0;border-radius:0;background:var(--blade-steel);overflow:hidden;
+  clip-path:polygon(7% 0,100% 0,100% 93%,93% 100%,0 100%,0 7%);
+  filter:drop-shadow(-16px 16px 0 rgba(255,106,38,.28));
+  animation:bladeSlideIn .65s .1s cubic-bezier(.7,0,.2,1) both;
+}
+main[class*="_templateRose__"][dir="ltr"] [class*="_heroVisual__"]{
+  clip-path:polygon(0 0,93% 0,100% 7%,100% 100%,7% 100%,0 93%);
+  filter:drop-shadow(16px 16px 0 rgba(255,106,38,.28));
+}
+main[class*="_templateRose__"] [class*="_heroImage__"]{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1;
+  filter:grayscale(.55) contrast(1.12) brightness(.94);
+}
+main[class*="_templateRose__"] [class*="_heroVisual__"]::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 42%,rgba(12,13,14,.88) 100%);
+}
+main[class*="_templateRose__"] [class*="_visualCaption__"]{
+  position:absolute;inset-inline:0;bottom:0;z-index:2;
+  display:flex;justify-content:space-between;gap:14px;
+  padding:18px 24px;color:var(--blade-bone);
+  font-family:var(--blade-display);font-weight:800;font-size:1rem;
+}
+main[class*="_templateRose__"] [class*="_artCard__"]{
+  position:absolute;inset:0;border:0;border-radius:0;color:var(--blade-bone);
+  padding:30px 30px 76px;
+  background:
+    repeating-linear-gradient(-45deg,transparent 0 26px,rgba(185,189,196,.05) 26px 27px),
+    linear-gradient(155deg,var(--blade-steel-2),var(--blade-black) 74%);
+}
+main[class*="_templateRose__"] [class*="_artNumber__"],
+main[class*="_templateRose__"] [class*="_artCard__"] small{color:var(--blade-steel-text);font-size:.9375rem}
+main[class*="_templateRose__"] [class*="_artGlyph__"]{
+  color:var(--blade-copper);font-family:var(--blade-display);font-weight:800;
+  text-shadow:.05em .05em 0 rgba(242,239,233,.22);
+}
+main[class*="_templateRose__"] [class*="_artCard__"] strong{
+  font-family:var(--blade-display);font-weight:800;color:var(--blade-bone);
+}
+
+/* ---------- الخدمات: قائمة ورشة — صفوف عريضة تتناوب، أرقام ضخمة ---------- */
+main[class*="_templateRose__"] [class*="_services__"]{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:18px;border:0;
+}
+main[class*="_templateRose__"] [class*="_service__"]{
+  position:relative;display:grid;align-items:center;min-width:0;
+  grid-template-columns:104px minmax(0,1fr) auto;
+  grid-template-areas:"idx info price" "idx info actions";
+  gap:10px 26px;padding:26px 30px;
+  background:linear-gradient(100deg,var(--blade-steel),var(--blade-coal) 68%);
+  border:1px solid var(--blade-line);border-radius:0;clip-path:var(--blade-cut);
+  transition:border-color .2s,transform .2s cubic-bezier(.7,0,.2,1);
+}
+main[class*="_templateRose__"] [class*="_service__"]::before{
+  content:"";position:absolute;inset-block:0;inset-inline-start:0;width:6px;
+  background:var(--blade-copper);transform:scaleY(0);transform-origin:50% 0;
+  transition:transform .25s cubic-bezier(.7,0,.2,1);
+}
+main[class*="_templateRose__"] [class*="_service__"]:hover{
+  border-color:var(--blade-line-strong);transform:translateX(-4px);
+}
+main[class*="_templateRose__"][dir="ltr"] [class*="_service__"]:hover{transform:translateX(4px)}
+main[class*="_templateRose__"] [class*="_service__"]:hover::before{transform:scaleY(1)}
+/* بصورة: الصورة العريضة تقود الصف، وتتناوب الجهة صفاً بعد صف */
+main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]){
+  grid-template-columns:minmax(250px,34%) 104px minmax(0,1fr) auto;
+  grid-template-areas:"img idx info price" "img idx info actions";
+  padding:0;padding-inline-end:30px;overflow:hidden;
+}
+main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]):nth-child(even){
+  grid-template-columns:auto minmax(0,1fr) 104px minmax(250px,34%);
+  grid-template-areas:"price info idx img" "actions info idx img";
+  padding-inline-end:0;padding-inline-start:30px;
+}
+main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]):nth-child(even)::before{
+  inset-inline-start:auto;inset-inline-end:0;
+}
+main[class*="_templateRose__"] [class*="_serviceImage__"]{
+  grid-area:img;align-self:stretch;min-height:230px;height:100%;
+  position:relative;overflow:hidden;border:0;border-radius:0;background:var(--blade-steel-2);
+}
+main[class*="_templateRose__"] [class*="_serviceImage__"] img{
+  display:block;width:100%;height:100%;object-fit:cover;
+  filter:grayscale(.7) contrast(1.1);
+  transition:transform .5s cubic-bezier(.7,0,.2,1),filter .5s;
+}
+main[class*="_templateRose__"] [class*="_service__"]:hover [class*="_serviceImage__"] img{
+  transform:scale(1.06);filter:grayscale(0) contrast(1.05);
+}
+main[class*="_templateRose__"] [class*="_serviceImage__"] > span,
+main[class*="_templateRose__"] [class*="_imagePlaceholderLabel__"]{
+  position:absolute;inset-inline-start:0;bottom:14px;inset-inline-end:auto;
+  background:var(--blade-copper);color:var(--blade-copper-ink);
+  padding:6px 14px;font-size:.8125rem;font-weight:800;border-radius:0;
+  clip-path:polygon(0 0,100% 0,88% 100%,0 100%);backdrop-filter:none;
+}
+main[class*="_templateRose__"] [class*="_serviceArt__"]{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  background:
+    repeating-linear-gradient(-45deg,transparent 0 22px,rgba(255,106,38,.09) 22px 23px),
+    linear-gradient(155deg,var(--blade-steel-2),var(--blade-black));
+}
+main[class*="_templateRose__"] [class*="_serviceArt__"] span{
+  font-family:var(--blade-display);font-weight:800;font-size:5.5rem;line-height:1;
+  color:var(--blade-copper);
+}
+main[class*="_templateRose__"] [class*="_serviceArt__"] small{
+  color:var(--blade-steel-text);font-weight:700;font-size:.875rem;
+}
+main[class*="_templateRose__"] [class*="_serviceIndex__"]{
+  grid-area:idx;align-self:center;justify-self:center;
+  font-family:var(--blade-num);font-weight:800;
+  font-size:clamp(3.2rem,5.6vw,5.2rem);line-height:1;color:var(--blade-copper-hi);
+  direction:ltr;
+}
+@supports (-webkit-text-stroke:1px black){
+  main[class*="_templateRose__"] [class*="_serviceIndex__"]{
+    color:transparent;-webkit-text-stroke:2.5px var(--blade-copper);
+  }
+}
+main[class*="_templateRose__"] [class*="_serviceInfo__"]{
+  grid-area:info;min-width:0;padding-block:26px;
+}
+main[class*="_templateRose__"] [class*="_service__"]:not(:has(> [class*="_serviceImage__"]))
+  [class*="_serviceInfo__"]{padding-block:0}
+main[class*="_templateRose__"] [class*="_serviceInfo__"] h3{
+  font-family:var(--blade-display);font-weight:800;
+  font-size:clamp(1.35rem,2.4vw,1.8rem);line-height:1.45;
+  color:var(--blade-bone);margin:0 0 8px;overflow-wrap:anywhere;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+main[class*="_templateRose__"] [class*="_featuredBadge__"]{
+  display:inline-flex;align-items:center;min-height:30px;padding:4px 14px;
+  background:var(--blade-copper);color:var(--blade-copper-ink);
+  font-size:.8125rem;font-weight:800;border-radius:0;
+  clip-path:polygon(0 0,100% 0,90% 100%,0 100%);
+}
+main[class*="_templateRose__"] [class*="_serviceInfo__"] p{
+  color:var(--blade-steel-text);font-size:1rem;line-height:1.95;margin:0 0 10px;
+  max-width:560px;
+}
+main[class*="_templateRose__"] [class*="_serviceInfo__"] > span{
+  display:inline-flex;align-items:center;gap:7px;
+  color:var(--blade-copper-hi);font-weight:800;font-size:.9375rem;
+}
+main[class*="_templateRose__"] [class*="_price__"]{
+  grid-area:price;align-self:end;justify-self:end;text-align:end;
+  font-family:var(--blade-num);font-weight:800;
+  font-size:clamp(1.5rem,2.6vw,2.1rem);line-height:1.25;color:var(--blade-bone);
+  white-space:normal;overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]):nth-child(even) [class*="_price__"]{
+  justify-self:start;text-align:start;
+}
+main[class*="_templateRose__"] [class*="_serviceActions__"]{
+  grid-area:actions;align-self:start;justify-self:end;
+  display:flex;flex-wrap:wrap;gap:10px;min-width:0;
+}
+main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]):nth-child(even) [class*="_serviceActions__"]{
+  justify-self:start;
+}
+main[class*="_templateRose__"] [class*="_serviceAction__"]{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-height:52px;padding:13px 26px;
+  border:1px solid var(--blade-copper);border-radius:0;clip-path:var(--blade-cut-sm);
+  background:transparent;color:var(--blade-copper-hi);
+  font-family:var(--blade-display);font-weight:800;font-size:1rem;
+  white-space:normal;text-align:center;line-height:1.5;
+  transition:background .18s,color .18s,transform .18s;
+}
+main[class*="_templateRose__"] [class*="_serviceAction__"]:hover{
+  background:var(--blade-copper);color:var(--blade-copper-ink);
+  transform:translateY(-2px);text-decoration:none;
+}
+/* باقة العريس: لوح فولاذي بشريط خطر */
+main[class*="_templateRose__"] [class*="_groomPackage__"]{
+  position:relative;margin-top:26px;
+  display:grid;grid-template-columns:minmax(240px,.85fr) minmax(0,1.15fr);
+  gap:clamp(24px,4vw,52px);align-items:center;
+  padding:clamp(24px,3.6vw,44px);
+  background:linear-gradient(115deg,var(--blade-steel-2),var(--blade-coal) 72%);
+  border:1px solid var(--blade-line-strong);border-radius:0;clip-path:var(--blade-cut);
+  color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_groomPackage__"]::before{
+  content:"";position:absolute;inset-inline:0;top:0;height:10px;background:var(--blade-hazard);
+}
+main[class*="_templateRose__"] [class*="_groomImage__"]{
+  aspect-ratio:4/3;min-width:0;overflow:hidden;
+  clip-path:polygon(0 0,100% 0,100% 88%,88% 100%,0 100%);
+}
+main[class*="_templateRose__"] [class*="_groomImage__"] img{
+  width:100%;height:100%;display:block;object-fit:cover;
+  filter:grayscale(.55) contrast(1.1);
+}
+main[class*="_templateRose__"] [class*="_groomCopy__"]{min-width:0}
+main[class*="_templateRose__"] [class*="_groomCopy__"] h3{
+  font-family:var(--blade-display);font-weight:800;
+  font-size:clamp(1.7rem,3.4vw,2.6rem);line-height:1.4;margin:0 0 12px;
+  color:var(--blade-bone);overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] [class*="_groomCopy__"] > p:not([class*="_eyebrow__"]){
+  color:var(--blade-steel-text);font-size:1rem;line-height:1.95;margin:0 0 14px;
+}
+main[class*="_templateRose__"] [class*="_groomCopy__"] ul{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 22px;
+  margin:0;padding-inline-start:20px;font-size:.9375rem;line-height:1.85;
+  color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_groomMeta__"]{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  margin:22px 0;color:var(--blade-copper-hi);font-weight:800;font-size:1rem;
+}
+main[class*="_templateRose__"] [class*="_groomMeta__"] strong{
+  font-family:var(--blade-num);font-size:1.5rem;color:var(--blade-bone);
+}
+
+/* ---------- الحجز: محطة عمل فولاذية ---------- */
+main[class*="_templateRose__"] [class*="_bookingSection__"]{
+  border-top:1px solid var(--blade-line);
+  background:linear-gradient(180deg,rgba(255,106,38,.045),transparent 340px);
+}
+main[class*="_templateRose__"] [class*="_bookingForm__"]{
+  position:relative;padding:clamp(22px,3.6vw,44px);
+  background:var(--blade-coal);border:1px solid var(--blade-line-strong);
+  border-radius:0;clip-path:var(--blade-cut);color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_bookingForm__"]::before{
+  content:"";position:absolute;inset-inline:0;top:0;height:10px;background:var(--blade-hazard);
+}
+main[class*="_templateRose__"] [class*="_bookingFields__"]{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:28px;
+}
+main[class*="_templateRose__"] [class*="_bookingFields__"] label{
+  display:flex;flex-direction:column;gap:10px;min-width:0;
+  font-family:var(--blade-display);font-weight:700;font-size:.9375rem;color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_bookingFields__"] input,
+main[class*="_templateRose__"] [class*="_bookingFields__"] select,
+main[class*="_templateRose__"] [class*="_bookingFields__"] textarea{
+  width:100%;min-width:0;min-height:56px;padding:14px 16px;
+  background:var(--blade-black);color:var(--blade-bone);
+  border:1px solid var(--blade-line-strong);border-radius:0;
+  font-size:1rem;line-height:1.6;color-scheme:dark;outline:none;
+  transition:border-color .16s,box-shadow .16s;
+}
+main[class*="_templateRose__"] [class*="_bookingFields__"] input:focus,
+main[class*="_templateRose__"] [class*="_bookingFields__"] select:focus,
+main[class*="_templateRose__"] [class*="_bookingFields__"] textarea:focus{
+  border-color:var(--blade-copper);
+  box-shadow:4px 4px 0 rgba(255,106,38,.35);outline:none;
+}
+main[class*="_templateRose__"] [class*="_noteField__"]{grid-column:1/-1}
+main[class*="_templateRose__"] [class*="_slotBlock__"]{
+  border-block:1px solid var(--blade-line);padding:26px 0;margin-bottom:28px;
+}
+main[class*="_templateRose__"] [class*="_slotHeading__"]{
+  display:flex;justify-content:space-between;align-items:center;gap:16px;
+  flex-wrap:wrap;margin-bottom:18px;
+}
+main[class*="_templateRose__"] [class*="_slotHeading__"] h3{
+  font-family:var(--blade-display);font-weight:800;font-size:1.25rem;margin:0;
+  color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_slotHeading__"] span{
+  color:var(--blade-steel-dim);font-size:.875rem;font-weight:700;
+}
+main[class*="_templateRose__"] [class*="_slotGrid__"]{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;
+}
+main[class*="_templateRose__"] [class*="_slotButton__"],
+main[class*="_templateRose__"] [class*="_slotSelected__"]{
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  min-height:64px;min-width:0;padding:14px 8px;cursor:pointer;
+  border:1px solid var(--blade-line-strong);border-radius:0;clip-path:var(--blade-cut-sm);
+  background:var(--blade-steel);color:var(--blade-bone);
+  transition:border-color .16s,background .16s,color .16s,transform .16s;
+}
+main[class*="_templateRose__"] [class*="_slotButton__"]:hover{
+  border-color:var(--blade-copper);color:var(--blade-copper-hi);transform:translateY(-2px);
+}
+main[class*="_templateRose__"] [class*="_slotSelected__"]{
+  background:var(--blade-copper);border-color:var(--blade-copper);
+  color:var(--blade-copper-ink);
+}
+main[class*="_templateRose__"] [class*="_slotButton__"] strong,
+main[class*="_templateRose__"] [class*="_slotSelected__"] strong{
+  font-family:var(--blade-num);font-weight:800;font-size:1.0625rem;direction:ltr;
+}
+main[class*="_templateRose__"] [class*="_slotButton__"] small,
+main[class*="_templateRose__"] [class*="_slotSelected__"] small{
+  font-size:.8125rem;overflow-wrap:anywhere;color:inherit;
+}
+main[class*="_templateRose__"] [class*="_slotSkeleton__"]{border-radius:0;min-height:64px}
+main[class*="_templateRose__"] [class*="_alternatives__"]{
+  display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px;
+  font-size:.9375rem;color:var(--blade-steel-text);
+}
+main[class*="_templateRose__"] [class*="_alternativeButton__"]{
+  min-height:48px;padding:11px 20px;cursor:pointer;max-width:100%;
+  border:1px solid var(--blade-copper);border-radius:0;clip-path:var(--blade-cut-sm);
+  background:transparent;color:var(--blade-copper-hi);
+  font-family:var(--blade-display);font-weight:800;font-size:.9375rem;
+  overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] [class*="_alternativeButton__"]:hover{
+  background:var(--blade-copper);color:var(--blade-copper-ink);
+}
+main[class*="_templateRose__"] [class*="_bookingHint__"],
+main[class*="_templateRose__"] [class*="_bookingDisclaimer__"]{
+  color:var(--blade-steel-text);font-size:.9375rem;line-height:1.95;
+}
+main[class*="_templateRose__"] [class*="_bookingDisclaimer__"]{margin:16px 0 0}
+main[class*="_templateRose__"] [class*="_bookingError__"]{
+  border-inline-start:6px solid var(--blade-copper);border-radius:0;
+  padding:14px 18px;background:#2A1408;color:#FFB59A;
+  font-size:.9375rem;line-height:1.9;
+}
+main[class*="_templateRose__"] [class*="_selectionSummary__"]{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;
+  border:1px solid var(--blade-line-strong);border-radius:0;clip-path:var(--blade-cut-sm);
+  background:var(--blade-steel);color:var(--blade-bone);
+  padding:16px 20px;margin-bottom:24px;font-size:.9375rem;
+}
+main[class*="_templateRose__"] [class*="_selectionSummary__"] strong{font-size:1.0625rem}
+main[class*="_templateRose__"] [class*="_selectionPrice__"]{
+  font-family:var(--blade-num);font-weight:800;font-size:1.25rem;color:var(--blade-copper-hi);
+}
+main[class*="_templateRose__"] [class*="_policyLine__"]{
+  border-inline-start:6px solid var(--blade-copper);border-radius:0;
+  background:rgba(255,106,38,.08);color:var(--blade-bone);
+  padding:14px 18px;margin:18px 0 0;font-size:.9375rem;line-height:1.95;text-align:start;
+}
+main[class*="_templateRose__"] [class*="_bookingSuccess__"]{
+  border:1px solid var(--blade-copper);border-radius:0;clip-path:var(--blade-cut);
+  background:linear-gradient(150deg,var(--blade-steel),var(--blade-coal));
+  padding:clamp(28px,4.5vw,52px);text-align:center;color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_successMark__"]{
+  width:64px;height:64px;display:grid;place-items:center;margin:0 auto 18px;
+  border:2px solid var(--blade-copper);border-radius:0;clip-path:var(--blade-cut-sm);
+  color:var(--blade-copper-hi);font-size:1.75rem;font-weight:800;
+  background:rgba(255,106,38,.1);
+}
+main[class*="_templateRose__"] [class*="_bookingSuccess__"] h3{
+  font-family:var(--blade-display);font-weight:800;font-size:1.625rem;
+  margin:0 0 10px;color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_bookingSuccess__"] p{
+  color:var(--blade-steel-text);font-size:1rem;line-height:1.95;
+}
+main[class*="_templateRose__"] [class*="_bookingSuccess__"] small{
+  display:block;margin:16px 0 22px;color:var(--blade-copper-hi);
+  font-family:var(--blade-num);font-weight:700;font-size:.9375rem;direction:ltr;
+}
+main[class*="_templateRose__"] [class*="_confirmSummary__"]{
+  display:grid;justify-items:center;gap:6px;margin:18px auto 6px;
+  font-size:.9375rem;line-height:1.85;color:var(--blade-steel-text);
+}
+main[class*="_templateRose__"] [class*="_confirmSummary__"] strong{
+  font-size:1.1875rem;color:var(--blade-bone);
+}
+main[class*="_templateRose__"] [class*="_manageLinkBox__"]{
+  border:2px dashed var(--blade-copper-deep);border-radius:0;clip-path:var(--blade-cut);
+  background:var(--blade-plate);color:var(--blade-plate-ink);
+  padding:24px;margin:24px auto;max-width:600px;text-align:start;
+}
+main[class*="_templateRose__"] [class*="_manageLinkBox__"] h4{
+  margin:0 0 10px;font-family:var(--blade-display);font-weight:800;
+  font-size:1.125rem;color:var(--blade-plate-ink);
+}
+main[class*="_templateRose__"] [class*="_manageLinkBox__"] p{
+  font-size:.9375rem;line-height:1.95;margin:0 0 16px;color:var(--blade-plate-muted);
+}
+main[class*="_templateRose__"] [class*="_manageLinkRow__"] input{
+  width:100%;min-width:0;min-height:52px;padding:12px 14px;
+  border:1px solid var(--blade-plate-muted);border-radius:0;
+  background:#fff;color:var(--blade-plate-ink);font-size:.9375rem;
+}
+main[class*="_templateRose__"] [class*="_shareWarning__"]{
+  flex:1 1 100%;margin:2px 0 0;font-size:.875rem;line-height:1.9;
+  color:var(--blade-copper-deep);font-weight:800;
+}
+main[class*="_templateRose__"] [class*="_manageActions__"]{
+  display:flex;flex-wrap:wrap;gap:12px;margin-top:16px;
+}
+main[class*="_templateRose__"] [class*="_manageActions__"] > *{
+  flex:1 1 160px;min-height:52px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;text-align:center;
+}
+main[class*="_templateRose__"] [class*="_manageLinkBox__"] [class*="_secondaryButton__"]{
+  border-color:var(--blade-plate-ink);color:var(--blade-plate-ink);background:transparent;
+}
+main[class*="_templateRose__"] [class*="_manageLinkBox__"] [class*="_secondaryButton__"]:hover{
+  background:var(--blade-plate-ink);color:var(--blade-plate);
+}
+
+/* ---------- الفريق: بطاقات مقاتلين، رمادي يشتعل عند اللمس ---------- */
+main[class*="_templateRose__"] [class*="_teamSection__"]{border-top:1px solid var(--blade-line)}
+main[class*="_templateRose__"] [class*="_teamGrid__"]{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;
+}
+main[class*="_templateRose__"] [class*="_person__"]{min-width:0}
+main[class*="_templateRose__"] [class*="_personImage__"]{
+  position:relative;aspect-ratio:3/4;overflow:hidden;
+  background:linear-gradient(160deg,var(--blade-steel-2),var(--blade-coal));
+  border:1px solid var(--blade-line);border-radius:0;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 26px),calc(100% - 26px) 100%,0 100%);
+  display:grid;place-items:center;
+}
+main[class*="_templateRose__"] [class*="_personImage__"] img{
+  display:block;width:100%;height:100%;object-fit:cover;
+  filter:grayscale(.85) contrast(1.12);
+  transition:transform .5s cubic-bezier(.7,0,.2,1),filter .5s;
+}
+main[class*="_templateRose__"] [class*="_person__"]:hover [class*="_personImage__"] img{
+  transform:scale(1.05);filter:grayscale(0) contrast(1.05);
+}
+main[class*="_templateRose__"] [class*="_personImage__"] span{
+  font-family:var(--blade-display);font-weight:800;font-size:4.5rem;line-height:1;
+  color:var(--blade-copper);
+}
+main[class*="_templateRose__"] [class*="_person__"] h3{
+  font-family:var(--blade-display);font-weight:800;font-size:1.25rem;line-height:1.5;
+  margin:16px 0 6px;color:var(--blade-bone);overflow-wrap:anywhere;
+  border-inline-start:5px solid var(--blade-copper);padding-inline-start:12px;
+}
+main[class*="_templateRose__"] [class*="_person__"] p{
+  color:var(--blade-steel-text);font-size:.9375rem;line-height:1.9;margin:0 0 6px;
+  padding-inline-start:17px;overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] [class*="_person__"] p strong{color:var(--blade-copper-hi)}
+main[class*="_templateRose__"] [class*="_person__"] [class*="_serviceAction__"]{
+  margin:12px 0 0 17px;min-height:48px;padding:11px 20px;font-size:.9375rem;
+}
+
+/* ---------- المعرض: بلاطات فولاذية غير متساوية ---------- */
+main[class*="_templateRose__"] [class*="_gallerySection__"]{padding-top:clamp(20px,3vw,40px)}
+main[class*="_templateRose__"] [class*="_workGallery__"]{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;
+}
+main[class*="_templateRose__"] [class*="_workItem__"]{
+  min-width:0;margin:0;overflow:hidden;display:flex;flex-direction:column;
+  background:var(--blade-coal);border:1px solid var(--blade-line);border-radius:0;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%);
+}
+main[class*="_templateRose__"] [class*="_workItem__"]:first-child{grid-column:span 2}
+main[class*="_templateRose__"] [class*="_workItem__"] img{
+  display:block;width:100%;flex:1 1 auto;min-height:210px;height:auto;object-fit:cover;
+  filter:grayscale(.65) contrast(1.12);
+  transition:transform .5s cubic-bezier(.7,0,.2,1),filter .5s;
+}
+main[class*="_templateRose__"] [class*="_workItem__"]:hover img{
+  transform:scale(1.05);filter:grayscale(0) contrast(1.05);
+}
+main[class*="_templateRose__"] [class*="_workItem__"] figcaption{
+  display:flex;justify-content:space-between;align-items:center;gap:14px;
+  padding:15px 18px;color:var(--blade-steel-text);
+  font-family:var(--blade-display);font-weight:700;font-size:.9375rem;
+}
+main[class*="_templateRose__"] [class*="_workItem__"] figcaption span:last-child{
+  font-family:var(--blade-num);font-weight:800;font-size:1.375rem;
+  color:var(--blade-copper-hi);direction:ltr;
+}
+main[class*="_templateRose__"] [class*="_gallery__"]{
+  display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px;
+}
+main[class*="_templateRose__"] [class*="_gallery__"] img{
+  width:100%;height:clamp(160px,22vw,300px);object-fit:cover;
+  border:1px solid var(--blade-line);border-radius:0;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%);
+  filter:grayscale(.6) contrast(1.1);
+}
+
+/* ---------- التقييمات: حاوية عامة فقط (القسم الوحيد بلا id بعد استثناء
+   الماست هيد وقسم الموقع، وكلاهما بلا id أيضاً) ---------- */
+main[class*="_templateRose__"] > section:not([id]):not([class*="_locationFeature__"]):not([class*="_masthead__"]):not([class~="masthead"]){
+  background:linear-gradient(180deg,transparent,rgba(255,106,38,.05) 30%,transparent);
+}
+main[class*="_templateRose__"] > section:not([id]):not([class*="_locationFeature__"]):not([class*="_masthead__"]):not([class~="masthead"]) > div{
+  background:var(--blade-coal);border:1px solid var(--blade-line-strong);
+  border-radius:0;clip-path:var(--blade-cut);
+  padding:clamp(24px,4vw,48px);color:var(--blade-bone);
+}
+main[class*="_templateRose__"] > section:not([id]):not([class*="_locationFeature__"]):not([class*="_masthead__"]):not([class~="masthead"]) h2,
+main[class*="_templateRose__"] > section:not([id]):not([class*="_locationFeature__"]):not([class*="_masthead__"]):not([class~="masthead"]) h3{
+  font-family:var(--blade-display);font-weight:800;color:var(--blade-bone);
+  overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] > section:not([id]):not([class*="_locationFeature__"]):not([class*="_masthead__"]):not([class~="masthead"]) p{color:var(--blade-steel-text);line-height:1.95}
+main[class*="_templateRose__"] > section:not([id]):not([class*="_locationFeature__"]):not([class*="_masthead__"]):not([class~="masthead"]) a{
+  min-height:44px;display:inline-flex;align-items:center;color:var(--blade-copper-hi);
+  font-weight:800;
+}
+main[class*="_templateRose__"] > section:not([id]):not([class*="_locationFeature__"]):not([class*="_masthead__"]):not([class~="masthead"]) article{
+  background:var(--blade-steel);border:1px solid var(--blade-line);border-radius:0;
+  clip-path:var(--blade-cut-sm);padding:20px;color:var(--blade-bone);
+}
+
+/* ---------- الزيارة: لوح فولاذي فاتح مقصوص من الأعلى ---------- */
+main[class*="_templateRose__"] [class*="_infoSection__"]{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.82fr);
+  gap:clamp(34px,7vw,96px);
+  padding:clamp(72px,9vw,124px) var(--blade-pad) clamp(60px,8vw,104px);
+  background:
+    repeating-linear-gradient(90deg,transparent 0 119px,rgba(20,22,26,.05) 119px 120px),
+    var(--blade-plate);
+  color:var(--blade-plate-ink);
+  clip-path:polygon(0 clamp(20px,3.4vw,44px),100% 0,100% 100%,0 100%);
+}
+main[class*="_templateRose__"] [class*="_infoIntro__"]{min-width:0}
+main[class*="_templateRose__"] [class*="_infoIntro__"] [class*="_eyebrow__"]{
+  color:var(--blade-copper-deep);
+}
+main[class*="_templateRose__"] [class*="_infoIntro__"] h2{color:var(--blade-plate-ink)}
+main[class*="_templateRose__"] [class*="_infoIntro__"] > p:not([class*="_eyebrow__"]){
+  max-width:440px;color:var(--blade-plate-muted);
+  font-size:1rem;line-height:2;margin:16px 0 28px;
+}
+main[class*="_templateRose__"] [class*="_phoneLink__"]{
+  min-height:48px;display:inline-flex;align-items:center;margin-inline-start:14px;
+  color:var(--blade-copper-deep);font-family:var(--blade-num);
+  font-weight:800;font-size:1.0625rem;direction:ltr;
+}
+main[class*="_templateRose__"] [class*="_hoursCard__"]{
+  align-self:start;padding:clamp(24px,3vw,36px);
+  background:var(--blade-black);color:var(--blade-bone);
+  border:0;border-radius:0;clip-path:var(--blade-cut);
+  box-shadow:-14px 14px 0 rgba(255,106,38,.85);
+}
+main[class*="_templateRose__"][dir="ltr"] [class*="_hoursCard__"]{
+  box-shadow:14px 14px 0 rgba(255,106,38,.85);
+}
+main[class*="_templateRose__"] [class*="_hoursCard__"] h3{
+  font-family:var(--blade-display);font-weight:800;font-size:1.375rem;
+  margin:0 0 8px;color:var(--blade-bone);
+  display:flex;align-items:center;gap:12px;
+}
+main[class*="_templateRose__"] [class*="_hoursCard__"] h3::after{
+  content:"";flex:1;height:8px;background:var(--blade-hazard);
+}
+main[class*="_templateRose__"] [class*="_hoursRow__"]{
+  display:flex;justify-content:space-between;gap:16px;
+  padding:14px 0;border-bottom:1px solid var(--blade-line);
+  font-size:.9375rem;color:var(--blade-steel-text);
+}
+main[class*="_templateRose__"] [class*="_hoursRow__"] strong{
+  font-family:var(--blade-num);font-weight:800;color:var(--blade-bone);direction:ltr;
+  text-align:end;
+}
+main[class*="_templateRose__"] [class*="_hoursCard__"] [class*="_empty__"]{
+  background:var(--blade-steel);border-color:var(--blade-line-strong);
+  color:var(--blade-steel-text);padding:24px 18px;
+}
+main[class*="_templateRose__"] [class*="_location__"]{
+  color:var(--blade-steel-text);font-size:.9375rem;line-height:1.95;margin:20px 0 0;
+  overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] [class*="_location__"] a{
+  min-height:44px;display:inline-flex;align-items:center;
+  color:var(--blade-copper-hi);font-weight:800;
+  text-decoration:underline;text-underline-offset:4px;
+}
+main[class*="_templateRose__"] [class*="_socialLinks__"],
+main[class*="_templateRose__"] [class*="_footerSocials__"]{
+  display:flex;flex-wrap:wrap;gap:10px;
+}
+main[class*="_templateRose__"] [class*="_socialLinks__"]{margin-top:20px}
+main[class*="_templateRose__"] [class*="_socialLinks__"] a,
+main[class*="_templateRose__"] [class*="_footerSocials__"] a{
+  min-height:48px;display:inline-flex;align-items:center;gap:7px;
+  padding:11px 18px;border:1px solid var(--blade-line-strong);border-radius:0;
+  clip-path:var(--blade-cut-sm);
+  color:var(--blade-bone);font-family:var(--blade-display);
+  font-weight:700;font-size:.9375rem;
+  transition:background .18s,color .18s,border-color .18s;
+}
+main[class*="_templateRose__"] [class*="_socialLinks__"] a:hover,
+main[class*="_templateRose__"] [class*="_footerSocials__"] a:hover{
+  background:var(--blade-copper);border-color:var(--blade-copper);
+  color:var(--blade-copper-ink);
+}
+
+/* ---------- الموقع: صورة مقصوصة + لوح أسود ---------- */
+main[class*="_templateRose__"] [class*="_locationFeature__"]{
+  display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+  align-items:stretch;background:var(--blade-coal);color:var(--blade-bone);
+  border-top:1px solid var(--blade-line);
+}
+main[class*="_templateRose__"] [class*="_locationPhoto__"]{
+  min-height:380px;overflow:hidden;
+  clip-path:polygon(0 0,100% 0,calc(100% - clamp(24px,4vw,56px)) 100%,0 100%);
+}
+main[class*="_templateRose__"][dir="ltr"] [class*="_locationPhoto__"]{
+  clip-path:polygon(0 0,calc(100% - clamp(24px,4vw,56px)) 0,100% 100%,0 100%);
+}
+main[class*="_templateRose__"] [class*="_locationPhoto__"] img{
+  display:block;width:100%;height:100%;min-height:380px;object-fit:cover;
+  filter:grayscale(.6) contrast(1.12);
+}
+main[class*="_templateRose__"] [class*="_locationFeatureCopy__"]{
+  align-self:center;min-width:0;
+  padding:clamp(34px,6vw,84px) var(--blade-pad);
+}
+main[class*="_templateRose__"] [class*="_locationFeatureCopy__"] > p:not([class*="_eyebrow__"]){
+  color:var(--blade-steel-text);font-size:1rem;line-height:2;overflow-wrap:anywhere;
+}
+
+/* ---------- التذييل ---------- */
+main[class*="_templateRose__"] [class*="_footer__"]{
+  display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;
+  padding:40px var(--blade-pad) 38px;
+  background:
+    var(--blade-hazard) top / 100% 10px no-repeat,
+    var(--blade-black);
+  color:var(--blade-steel-dim);
+  border-top:1px solid var(--blade-line);
+  font-size:.875rem;line-height:1.8;
+}
+main[class*="_templateRose__"] [class*="_footerBrand__"]{
+  min-height:48px;display:inline-flex;align-items:center;gap:10px;
+  font-family:var(--blade-display);font-weight:800;font-size:1.1875rem;
+  color:var(--blade-bone);overflow-wrap:anywhere;
+}
+main[class*="_templateRose__"] [class*="_footerBrand__"] span{color:var(--blade-copper)}
+main[class*="_templateRose__"] [class*="_footer__"] > a:last-child{
+  min-height:48px;display:inline-flex;align-items:center;
+  color:var(--blade-steel-text);font-weight:800;
+}
+main[class*="_templateRose__"] [class*="_footer__"] > a:last-child:hover{
+  color:var(--blade-copper-hi);
+}
+
+/* ---------- تجاوب: لوحي ---------- */
+@media (max-width:1024px){
+  main[class*="_templateRose__"] [class*="_teamGrid__"]{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]){
+    grid-template-columns:minmax(210px,32%) 84px minmax(0,1fr) auto;
+  }
+  main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]):nth-child(even){
+    grid-template-columns:auto minmax(0,1fr) 84px minmax(210px,32%);
+  }
+}
+@media (max-width:900px){
+  main[class*="_templateRose__"] [class*="_hero__"]{
+    grid-template-columns:minmax(0,1fr);gap:38px;
+  }
+  main[class*="_templateRose__"] [class*="_heroCopy__"]{max-width:760px}
+  main[class*="_templateRose__"] [class*="_heroVisual__"]{min-height:min(480px,108vw)}
+  main[class*="_templateRose__"] [class*="_infoSection__"]{
+    grid-template-columns:minmax(0,1fr);gap:36px;
+  }
+  main[class*="_templateRose__"] [class*="_locationFeature__"]{
+    grid-template-columns:minmax(0,1fr);
+  }
+  main[class*="_templateRose__"] [class*="_locationPhoto__"],
+  main[class*="_templateRose__"] [class*="_locationPhoto__"] img{min-height:280px}
+  main[class*="_templateRose__"] [class*="_locationPhoto__"]{
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 30px),0 100%);
+  }
+  main[class*="_templateRose__"] [class*="_workGallery__"]{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  main[class*="_templateRose__"] [class*="_bookingFields__"]{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  main[class*="_templateRose__"] [class*="_slotGrid__"]{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+@media (max-width:760px){
+  main[class*="_templateRose__"] [class*="_header__"] nav{display:none}
+}
+
+/* ---------- تجاوب: هاتف 390 / 320 ---------- */
+@media (max-width:640px){
+  main[class*="_templateRose__"]{
+    --blade-pad:18px;
+    padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  }
+  main[class*="_templateRose__"] [class*="_topline__"]{font-size:.8125rem}
+  main[class*="_templateRose__"] [class*="_topline__"] span:last-child{display:none}
+  main[class*="_templateRose__"] [class*="_header__"]{
+    min-height:64px;gap:10px;padding-block:8px;flex-wrap:wrap;
+  }
+  main[class*="_templateRose__"] [class*="_brand__"] img{height:72px;max-width:200px}
+  main[class*="_templateRose__"] :is([class*="_mastheadPlate__"],[class~="mastheadPlate"]){
+    height:clamp(200px,58vw,300px);min-height:200px;
+  }
+  main[class*="_templateRose__"] :is([class*="_mastheadCopy__"],[class~="mastheadCopy"]) strong{
+    font-size:clamp(2.55rem,13.5vw,3.6rem);max-width:none;
+  }
+  main[class*="_templateRose__"] :is([class*="_mastheadCta__"],[class~="mastheadCta"]){
+    width:100%;min-height:60px;padding-inline:20px;
+  }
+  main[class*="_templateRose__"] [class*="_hero__"]{
+    padding-top:44px;padding-bottom:56px;gap:32px;
+  }
+  main[class*="_templateRose__"] [class*="_hero__"] h1{
+    font-size:clamp(2.35rem,11.5vw,3.2rem);
+  }
+  main[class*="_templateRose__"] [class*="_description__"]{font-size:1.0625rem}
+  main[class*="_templateRose__"] [class*="_heroVisual__"]{min-height:min(400px,112vw)}
+  /* شريط حجز سفلي ثابت: أسود بخط نحاسي، أزرار مقصوصة */
+  main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]{
+    position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;
+    display:flex;gap:10px;
+    padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+    background:rgba(12,13,14,.96);border-top:3px solid var(--blade-copper);
+    box-shadow:0 -12px 34px rgba(0,0,0,.5);
+  }
+  main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]
+    [class*="_primaryButton__"]{flex:1 1 auto;min-height:56px;padding-inline:16px}
+  main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]
+    [class*="_secondaryButton__"]{flex:0 1 auto;min-height:56px;padding-inline:16px}
+  main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]:has(
+    [class*="_primaryButton__"]) [class*="_secondaryButton__"]:last-of-type{display:none}
+  main[class*="_templateRose__"] [class*="_section__"],
+  main[class*="_templateRose__"] [class*="_teamSection__"],
+  main[class*="_templateRose__"] [class*="_gallerySection__"],
+  main[class*="_templateRose__"] [class*="_bookingSection__"]{
+    padding-block:56px;
+  }
+  main[class*="_templateRose__"] [class*="_sectionHeading__"]{display:block}
+  main[class*="_templateRose__"] [class*="_sectionHeading__"] > p{margin-top:14px}
+  /* الخدمة على الهاتف: صورة عريضة فوق، رقم ضخم يركبها، ثم المحتوى */
+  main[class*="_templateRose__"] [class*="_service__"],
+  main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]),
+  main[class*="_templateRose__"] [class*="_service__"]:has(> [class*="_serviceImage__"]):nth-child(even){
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"img img" "idx price" "info info" "actions actions";
+    gap:6px 16px;padding:0 18px 20px;overflow:hidden;
+  }
+  main[class*="_templateRose__"] [class*="_service__"]:not(:has(> [class*="_serviceImage__"])){
+    grid-template-areas:"idx price" "info info" "actions actions";
+    padding-top:20px;
+  }
+  main[class*="_templateRose__"] [class*="_serviceImage__"]{
+    min-height:0;height:auto;aspect-ratio:16/9;
+    margin-inline:-18px;width:calc(100% + 36px);
+  }
+  main[class*="_templateRose__"] [class*="_serviceIndex__"]{
+    justify-self:start;align-self:end;font-size:3.4rem;
+    margin-top:-30px;position:relative;z-index:2;
+    filter:drop-shadow(3px 3px 0 var(--blade-black));
+  }
+  main[class*="_templateRose__"] [class*="_service__"]:not(:has(> [class*="_serviceImage__"]))
+    [class*="_serviceIndex__"]{margin-top:0;filter:none}
+  main[class*="_templateRose__"] [class*="_serviceInfo__"]{padding-block:4px 0}
+  main[class*="_templateRose__"] [class*="_price__"],
+  main[class*="_templateRose__"] [class*="_service__"]:nth-child(even) [class*="_price__"]{
+    justify-self:end;text-align:end;align-self:end;font-size:1.45rem;
+  }
+  main[class*="_templateRose__"] [class*="_serviceActions__"],
+  main[class*="_templateRose__"] [class*="_service__"]:nth-child(even) [class*="_serviceActions__"]{
+    justify-self:stretch;margin-top:12px;
+  }
+  main[class*="_templateRose__"] [class*="_serviceAction__"]{flex:1;min-height:54px}
+  main[class*="_templateRose__"] [class*="_groomPackage__"]{
+    grid-template-columns:minmax(0,1fr);gap:22px;padding:30px 20px 24px;
+  }
+  main[class*="_templateRose__"] [class*="_groomImage__"]{aspect-ratio:16/9}
+  main[class*="_templateRose__"] [class*="_groomCopy__"] ul{grid-template-columns:minmax(0,1fr)}
+  main[class*="_templateRose__"] [class*="_bookingFields__"]{
+    grid-template-columns:minmax(0,1fr);
+  }
+  main[class*="_templateRose__"] [class*="_noteField__"]{grid-column:auto}
+  main[class*="_templateRose__"] [class*="_slotGrid__"]{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  main[class*="_templateRose__"] [class*="_slotHeading__"]{
+    flex-direction:column;align-items:flex-start;gap:8px;
+  }
+  main[class*="_templateRose__"] [class*="_bookingSubmit__"]{width:100%;min-height:58px}
+  main[class*="_templateRose__"] [class*="_teamGrid__"]{gap:14px}
+  main[class*="_templateRose__"] [class*="_person__"] h3{font-size:1.0625rem}
+  main[class*="_templateRose__"] [class*="_person__"] p{font-size:.875rem}
+  main[class*="_templateRose__"] [class*="_workGallery__"]{gap:12px}
+  main[class*="_templateRose__"] [class*="_workItem__"] img{min-height:150px}
+  main[class*="_templateRose__"] [class*="_workItem__"] figcaption{
+    padding:12px 14px;font-size:.875rem;
+  }
+  main[class*="_templateRose__"] [class*="_gallery__"]{grid-template-columns:1fr 1fr}
+  main[class*="_templateRose__"] [class*="_gallery__"] img:first-child{
+    grid-column:span 2;height:230px;
+  }
+  main[class*="_templateRose__"] [class*="_infoSection__"]{padding-top:64px}
+  main[class*="_templateRose__"] [class*="_hoursCard__"]{box-shadow:-10px 10px 0 rgba(255,106,38,.85)}
+  main[class*="_templateRose__"][dir="ltr"] [class*="_hoursCard__"]{
+    box-shadow:10px 10px 0 rgba(255,106,38,.85);
+  }
+  main[class*="_templateRose__"] [class*="_footerBrand__"]{width:100%}
+  main[class*="_templateRose__"] [class*="_manageActions__"] > *{flex-basis:100%}
+}
+@media (max-width:360px){
+  main[class*="_templateRose__"] [class*="_brand__"]{flex:1 1 100%}
+  main[class*="_templateRose__"] [class*="_brand__"] small{display:none}
+  main[class*="_templateRose__"] [class*="_brand__"] img{height:64px;max-width:170px}
+  main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]
+    [class*="_secondaryButton__"]{display:none}
+  main[class*="_templateRose__"] [class*="_teamGrid__"]{
+    grid-template-columns:minmax(0,1fr);
+  }
+  main[class*="_templateRose__"] [class*="_personImage__"]{aspect-ratio:16/10}
+  main[class*="_templateRose__"] [class*="_workGallery__"]{
+    grid-template-columns:minmax(0,1fr);
+  }
+  main[class*="_templateRose__"] [class*="_workItem__"]:first-child{grid-column:auto}
+}
+
+/* ---------- حركة مخفّضة: كل شيء يقف، والمحتوى يبقى كاملاً ---------- */
+@media (prefers-reduced-motion:reduce){
+  main[class*="_templateRose__"] *,
+  main[class*="_templateRose__"] *::before,
+  main[class*="_templateRose__"] *::after{
+    animation:none!important;transition:none!important;
+  }
+  main[class*="_templateRose__"] [class*="_service__"]:hover,
+  main[class*="_templateRose__"] [class*="_primaryButton__"]:hover,
+  main[class*="_templateRose__"] [class*="_secondaryButton__"]:hover,
+  main[class*="_templateRose__"] [class*="_serviceAction__"]:hover,
+  main[class*="_templateRose__"] :is([class*="_mastheadCta__"],[class~="mastheadCta"]):hover{
+    transform:none;
+  }
+  main[class*="_templateRose__"] [class*="_service__"]:hover [class*="_serviceImage__"] img,
+  main[class*="_templateRose__"] [class*="_person__"]:hover [class*="_personImage__"] img,
+  main[class*="_templateRose__"] [class*="_workItem__"]:hover img{transform:none}
+  main[class*="_templateRose__"] :is([class*="_mastheadMarquee__"],[class~="mastheadMarquee"]) span{
+    transform:none;
+  }
+}
+
+/* Review fixes: Arabic-Indic numerals need an Arabic font; ask button in-world. */
+main[class*="_templateRose__"] [class*="_serviceIndex__"]{font-family:"IBM Plex Sans Arabic",Arial,sans-serif}
+main[class*="_templateRose__"] [class*="ai-assistant_root__"] button{background:#FF6A26;color:#0C0D0E;border-color:#FF6A26}

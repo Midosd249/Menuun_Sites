@@ -34,9 +34,9 @@ type Draft = {
 };
 
 const TEMPLATES = [
-  { id: "rose", name: "Forge Men", ar: "فورج للرجال — فحمي وزيتوني ونحاسي", en: "Forge Men — charcoal, olive, copper" },
-  { id: "oasis", name: "Oasis", ar: "واحة — عاجي وأخضر هادئ", en: "Oasis — calm ivory and green" },
-  { id: "atelier", name: "Atelier", ar: "أتيليه — تحريري داكن بلمسات ليمونية", en: "Atelier — dark editorial, lime accents" },
+  { id: "rose", name: "النصل — The Blade", ar: "النصل للرجال — ورشة فحمية بنحاس محروق", en: "The Blade for men — charcoal workshop, burnt copper" },
+  { id: "oasis", name: "لؤلؤة — Lulua", ar: "لؤلؤة للنسائي فقط — لؤلؤ وشامبين وأقواس", en: "Lulua, women only — pearl, champagne, arches" },
+  { id: "atelier", name: "المسرح — The Stage", ar: "المسرح — مجلة أزياء وطباعة عملاقة", en: "The Stage — fashion magazine, giant type" },
   // Premium, Growth-plan only: a new salon starts on the small-plan
   // trial, so Majlis is shown locked here (preview + save live in the
   // studio appearance settings after upgrading).
