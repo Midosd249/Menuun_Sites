@@ -26,7 +26,7 @@ test("majlis key is consistent across picker, wizard, preview list and DB CHECK"
 test("majlis structure: ritual strip, documentary menu, sticky booking bar", () => {
   assert.match(page, /activeTemplate==="majlis" && <section className=\{styles\.majlisRitual\}/);
   for (const n of ["٠١", "٠٢", "٠٣", "01", "02", "03"]) assert.ok(page.includes(`"${n}"`), n);
-  assert.match(read("app/s/[slug]/majlis-bar.tsx"), /styles\.majlisBar/);
+  assert.match(read("app/s/[slug]/mobile-booking-bar.tsx"), /styles\.mobileBar/);
   const layer = css.split("PREMIUM TEMPLATE 4")[1];
   assert.ok(layer, "majlis CSS layer missing");
   assert.match(layer, /\.templateMajlis\{[^}]*--tpl-bg:#F3EEE6/);
@@ -36,13 +36,13 @@ test("majlis structure: ritual strip, documentary menu, sticky booking bar", () 
   assert.match(layer, /\.templateMajlis \.service\{display:grid/);
   assert.match(layer, /\.templateMajlis \.serviceImage\{display:none\}/);
   // Sticky bar only on phones; generic fixed hero actions stood down.
-  assert.match(layer, /\.majlisBar\{display:none\}/);
+  assert.match(layer, /\.mobileBar\{display:none\}/);
   assert.match(layer, /\.templateMajlis \.hero \.heroActions\{position:static/);
-  assert.match(layer, /\.majlisBar\{position:fixed/);
+  assert.match(layer, /\.mobileBar\{position:fixed/);
   // Calm motion with a reduced-motion off switch; 44px+ targets.
   assert.match(layer, /@keyframes majlisRise/);
   assert.match(layer, /prefers-reduced-motion:reduce\)\{\s*\.templateMajlis \.heroCopy/);
-  assert.match(layer, /\.majlisBar a\{[^}]*min-height:52px/);
+  assert.match(layer, /\.mobileBar a\{[^}]*min-height:52px/);
   // Sparse-content empty states are designed, not broken.
   assert.match(layer, /\.templateMajlis \.empty\{/);
   assert.match(layer, /\.templateMajlis \.artCard\{/);
@@ -50,8 +50,14 @@ test("majlis structure: ritual strip, documentary menu, sticky booking bar", () 
 
 test("majlis layer never restyles the three live templates", () => {
   const layer = css.split("PREMIUM TEMPLATE 4")[1];
+  // The shared mobile booking bar skins for the other templates live
+  // after this layer by design (fixes-group); nothing else may.
   for (const other of [".templateAtelier", ".templateOasis", ".templateRose"]) {
-    assert.ok(!layer.includes(other), `majlis layer must not touch ${other}`);
+    for (const line of layer.split("\n")) {
+      if (line.includes(other)) {
+        assert.match(line, /\.mobileBar|\.groupPerson/, `majlis layer restyles ${other}: ${line}`);
+      }
+    }
   }
 });
 
@@ -102,7 +108,7 @@ test("majlis contrast pairs are gated at 4.5:1", () => {
 
 const reviews = read("app/owner/batch8/reviews.tsx");
 const batch8Css = read("app/owner/batch8/batch8.module.css");
-const majlisBar = read("app/s/[slug]/majlis-bar.tsx");
+const majlisBar = read("app/s/[slug]/mobile-booking-bar.tsx");
 const aiAssistant = read("app/s/[slug]/ai-assistant.tsx");
 const aiCss = read("app/s/[slug]/ai-assistant.module.css");
 const bookingForm = read("app/s/[slug]/booking-form.tsx");
@@ -154,11 +160,11 @@ test("sticky bar appears only past the hero; AI launcher always clears it", () =
   assert.match(majlisBar, /useState\(false\)/); // server-rendered hidden, no flash
   assert.match(majlisBar, /tabIndex=\{visible \? 0 : -1\}/);
   assert.match(majlisBar, /<SalonAiAssistant slug=\{slug\} language=\{language\} \/>/);
-  assert.match(page, /<MajlisFloatingBar /);
+  assert.match(page, /<MobileBookingBar /);
   const layer = css.split("PREMIUM TEMPLATE 4")[1];
-  assert.match(layer, /\.majlisBar\{position:fixed[^}]*visibility:hidden/);
-  assert.match(layer, /\.majlisBarVisible\{transform:none;opacity:1;visibility:visible/);
-  assert.match(layer, /\.majlisBar,\.majlisBarVisible\{transition:none\}/);
+  assert.match(layer, /\.mobileBar\{position:fixed[^}]*visibility:hidden/);
+  assert.match(layer, /\.mobileBarVisible\{transform:none;opacity:1;visibility:visible/);
+  assert.match(layer, /\.mobileBar,\.mobileBarVisible\{transition:none\}/);
   // AI launcher: constant 96px phone lift in globals.css clears the
   // 77px bar (measured in QA) and never covers the hero buttons.
   assert.match(globals, /\[class\*="ai-assistant_root"\]\{bottom:calc\(96px/);

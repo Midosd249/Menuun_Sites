@@ -21,7 +21,7 @@ import ToneSettingsPanel, {
 
 const CLIENT_TONE_KEY = "menuun-client-reminder-tone";
 import {
-  ManageError, addDaysToKey, canSelfCancel, canSelfReschedule,
+  ManageError, addDaysToKey, activeGroupParticipants, canSelfCancel, canSelfReschedule,
   createManageAdapter, dayKeyInTz, dayLabelFromKey, displayState,
   hoursUntil, moneyLabel, timeLabel, todayKeyInTz, whatsappUrl,
   type Lang, type ManagedAppointment, type ManagedSlot, type ManageErrorKind,
@@ -240,6 +240,9 @@ export default function ManageBooking({ token, initialLang }: {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [reason, setReason] = useState("");
+  const [cancelSelection, setCancelSelection] = useState<string[]>([]);
+  const [cancelScope, setCancelScope] = useState<"selected" | "all" | null>(null);
+  const [cancelSuccess, setCancelSuccess] = useState("");
   const adapter = useMemo(() => {
     try {
       return createManageAdapter(createSupabaseBrowserClient(), token);
@@ -317,8 +320,23 @@ export default function ManageBooking({ token, initialLang }: {
     if (!adapter || busy) return;
     setBusy(true); setActionError("");
     try {
-      await adapter.cancel(reason);
-      setPanel("cancelled");
+      if (appt?.group) {
+        const active = activeGroupParticipants(appt);
+        const partial = cancelScope === "selected";
+        await adapter.cancelGroup(
+          partial ? cancelSelection : null, reason);
+        setCancelSuccess(partial
+          ? (lang === "en"
+              ? `Cancelled ${cancelSelection.length} of ${active.length} people. The rest of the group stays booked.`
+              : `أُلغي ${cancelSelection.length} من ${active.length} أشخاص. بقية المجموعة ما تزال محجوزة.`)
+          : "");
+        setPanel(partial ? "main" : "cancelled");
+        setCancelSelection([]);
+        setCancelScope(null);
+      } else {
+        await adapter.cancel(reason);
+        setPanel("cancelled");
+      }
       // Batch 7: ping Push dispatch so the salon hears about the freed
       // slot even while the studio is closed. Fire-and-forget.
       if (appt?.salonSlug) {
@@ -341,8 +359,17 @@ export default function ManageBooking({ token, initialLang }: {
     if (!adapter || busy) return;
     setBusy(true); setActionError("");
     try {
-      await adapter.reschedule(startsAtIso);
+      if (appt?.group) await adapter.rescheduleGroup(startsAtIso);
+      else await adapter.reschedule(startsAtIso);
       setPanel("rescheduled");
+      // Ping Push dispatch so the salon hears about the move even
+      // while the studio is closed (same as cancel). Fire-and-forget.
+      if (appt?.salonSlug) {
+        fetch("/api/push/dispatch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug: appt.salonSlug }), keepalive: true,
+        }).catch(() => {});
+      }
       adapter.get().then((fresh) => setPhase({ kind: "ready", appt: fresh })).catch(() => {});
     } catch (e) {
       const kind = e instanceof ManageError ? e.kind : "unknown";
@@ -475,6 +502,70 @@ export default function ManageBooking({ token, initialLang }: {
               <section className={styles.panel} aria-label={t.cancelTitle}>
                 <h2>{t.cancelTitle}</h2>
                 <p className={styles.panelHint}>{t.cancelHint}</p>
+                {appt.group && (
+                  <fieldset className={styles.field}>
+                    <legend>{lang === "en"
+                      ? "What exactly do you want to cancel?"
+                      : "ما الذي تريد إلغاءه بالضبط؟"}</legend>
+                    <label className={styles.cancelScopeRow}>
+                      <input type="radio" name="cancel-scope" value="selected"
+                        checked={cancelScope === "selected"}
+                        onChange={() => setCancelScope("selected")} />
+                      <span>{lang === "en"
+                        ? "Cancel selected people only"
+                        : "إلغاء أشخاص محددين فقط"}</span>
+                    </label>
+                    {activeGroupParticipants(appt).map((person) => (
+                      <label key={person.appointmentId}
+                        className={styles.cancelPersonRow}
+                        data-disabled={cancelScope !== "selected"}>
+                        <input type="checkbox"
+                          disabled={cancelScope !== "selected"}
+                          checked={cancelSelection.includes(person.appointmentId)}
+                          onChange={(e) => setCancelSelection(
+                            e.target.checked
+                              ? [...cancelSelection, person.appointmentId]
+                              : cancelSelection.filter(
+                                  (id) => id !== person.appointmentId))} />
+                        <span>
+                          {person.label
+                            || (person.position === 0
+                              ? (lang === "en" ? "You" : "أنت")
+                              : `${lang === "en" ? "Person" : "الشخص"} ${person.position + 1}`)}
+                          {" · "}
+                          {lang === "ar" ? person.serviceNameAr
+                            : person.serviceNameEn || person.serviceNameAr}
+                          {" · "}{timeLabel(person.startsAt, lang, appt.timezone)}
+                        </span>
+                      </label>
+                    ))}
+                    <label className={styles.cancelScopeRow}>
+                      <input type="radio" name="cancel-scope" value="all"
+                        checked={cancelScope === "all"}
+                        onChange={() => setCancelScope("all")} />
+                      <span>{lang === "en"
+                        ? `Cancel the whole group (${activeGroupParticipants(appt).length} people)`
+                        : `إلغاء المجموعة كلها (${activeGroupParticipants(appt).length} أشخاص)`}</span>
+                    </label>
+                    <p className={styles.panelHint} role="status">
+                      {cancelScope === null
+                        ? (lang === "en"
+                            ? "Choose one option above to continue. Nothing is cancelled yet."
+                            : "اختر خياراً أعلاه للمتابعة. لم يُلغَ شيء بعد.")
+                        : cancelScope === "all"
+                          ? (lang === "en"
+                              ? "Everyone in the group will be cancelled."
+                              : "سيُلغى جميع أفراد المجموعة.")
+                          : cancelSelection.length === 0
+                            ? (lang === "en"
+                                ? "Tick at least one person to cancel."
+                                : "حدّد شخصاً واحداً على الأقل لإلغائه.")
+                            : (lang === "en"
+                                ? `Only the ${cancelSelection.length} selected ${cancelSelection.length === 1 ? "person" : "people"} will be cancelled; the rest stays booked.`
+                                : `سيُلغى المحددون فقط (${cancelSelection.length}) وتبقى بقية المجموعة محجوزة.`)}
+                    </p>
+                  </fieldset>
+                )}
                 <label className={styles.field}>{t.cancelReason}
                   <textarea rows={3} maxLength={500} value={reason}
                     placeholder={t.cancelReasonPlaceholder}
@@ -486,9 +577,20 @@ export default function ManageBooking({ token, initialLang }: {
                     onClick={() => { setPanel("main"); setActionError(""); }}>
                     {t.keepAppointment}
                   </button>
-                  <button type="button" className={styles.btnDanger} disabled={busy}
+                  <button type="button" className={styles.btnDanger}
+                    disabled={busy || (Boolean(appt.group) && (
+                      cancelScope === null
+                      || (cancelScope === "selected"
+                          && cancelSelection.length === 0)))}
                     onClick={() => void doCancel()}>
-                    {busy ? t.cancelling : t.confirmCancel}
+                    {busy ? t.cancelling
+                      : appt.group && cancelScope === "all"
+                        ? (lang === "en" ? "Cancel whole group" : "إلغاء المجموعة كلها")
+                        : appt.group && cancelScope === "selected"
+                          ? (lang === "en"
+                              ? `Cancel selected (${cancelSelection.length})`
+                              : `إلغاء المحددين (${cancelSelection.length})`)
+                          : t.confirmCancel}
                   </button>
                 </div>
               </section>
@@ -496,13 +598,21 @@ export default function ManageBooking({ token, initialLang }: {
               <ReschedulePanel
                 appt={appt} t={t} lang={lang} busy={busy}
                 actionError={actionError}
-                loadSlots={(dateKey) => adapter!.slots(dateKey)}
+                loadSlots={(dateKey) => appt.group
+                  ? adapter!.slotsGroup(dateKey)
+                  : adapter!.slots(dateKey)}
                 onConfirm={doReschedule}
                 onBack={() => { setPanel("main"); setActionError(""); }}
               />
             ) : (
               <section className={styles.panel} aria-label={t.manageTitle}>
                 <h2>{t.manageTitle}</h2>
+                {cancelSuccess && (
+                  <p className={`${styles.notice} ${styles.noticeInfo}`}
+                    role="status" style={{ marginBottom: 14 }}>
+                    ✓ {cancelSuccess}
+                  </p>
+                )}
                 {(canSelfCancel(appt) || canSelfReschedule(appt)) && (
                   <p className={styles.panelHint}>{t.manageHint}</p>
                 )}
@@ -666,13 +776,51 @@ function Ticket({ appt, t, lang, salonName, state }: {
         {specialist && (
           <div><dt>{t.specialist}</dt><dd>{specialist}</dd></div>
         )}
-        {appt.durationMinutes != null && appt.durationMinutes > 0 && (
+        {!appt.group && appt.durationMinutes != null && appt.durationMinutes > 0 && (
           <div><dt>{t.duration}</dt><dd>{appt.durationMinutes} {t.minutes}</dd></div>
         )}
-        {appt.priceSar != null && (
+        {!appt.group && appt.priceSar != null && (
           <div>
             <dt>{t.price}</dt>
             <dd className={styles.price}><bdi>{moneyLabel(appt.priceSar, appt.currency, lang)}</bdi></dd>
+          </div>
+        )}
+        {appt.group && (
+          <div className={styles.detailWide}>
+            <dt>{lang === "en"
+              ? `Group booking (${appt.group.participants.length} people)`
+              : `حجز جماعي (${appt.group.participants.length} أشخاص)`}</dt>
+            <dd>
+              <ul className={styles.serviceList}>
+                {appt.group.participants.map((person) => (
+                  <li key={person.appointmentId}
+                    style={person.status === "cancelled"
+                      ? { opacity: 0.55, textDecoration: "line-through" }
+                      : undefined}>
+                    {person.label
+                      || (person.position === 0
+                        ? (lang === "en" ? "You" : "أنت")
+                        : `${lang === "en" ? "Person" : "الشخص"} ${person.position + 1}`)}
+                    {" · "}
+                    {lang === "ar" ? person.serviceNameAr
+                      : person.serviceNameEn || person.serviceNameAr}
+                    {" · "}{timeLabel(person.startsAt, lang, tz)}
+                    {(lang === "ar" ? person.barberName
+                      : person.barberNameEn || person.barberName)
+                      ? ` · ${lang === "ar" ? person.barberName
+                          : person.barberNameEn || person.barberName}` : ""}
+                    {person.status === "cancelled"
+                      ? (lang === "en" ? " (cancelled)" : " (ملغي)") : ""}
+                  </li>
+                ))}
+              </ul>
+              {appt.group.totalPriceSar != null && (
+                <strong>{lang === "en" ? "Group total: " : "إجمالي المجموعة: "}
+                  <bdi>{moneyLabel(
+                    appt.group.totalPriceSar, appt.currency, lang)}</bdi>
+                </strong>
+              )}
+            </dd>
           </div>
         )}
         {appt.address && (
@@ -784,8 +932,14 @@ function ReschedulePanel({ appt, t, lang, busy, actionError, loadSlots, onConfir
 
   return (
     <section className={styles.panel} aria-label={t.rescheduleTitle}>
-      <h2>{t.rescheduleTitle}</h2>
-      <p className={styles.panelHint}>{t.rescheduleHint}</p>
+      <h2>{appt.group
+        ? (lang === "en" ? "Reschedule everyone" : "إعادة جدولة الجميع")
+        : t.rescheduleTitle}</h2>
+      <p className={styles.panelHint}>{appt.group
+        ? (lang === "en"
+            ? "The new time moves the whole group together. Times show start–end and how you will be scheduled."
+            : "الوقت الجديد ينقل المجموعة كلها معاً. الأوقات تعرض البداية–النهاية وطريقة الترتيب.")
+        : t.rescheduleHint}</p>
 
       <p className={styles.field} style={{ marginBottom: 8 }}>{t.pickDay}</p>
       <div className={styles.dayStrip} ref={stripRef} role="group" aria-label={t.pickDay}>
@@ -823,7 +977,17 @@ function ReschedulePanel({ appt, t, lang, busy, actionError, loadSlots, onConfir
             <button key={slot.startsAt} type="button" className={styles.slotBtn}
               aria-pressed={selected === slot.startsAt}
               onClick={() => setSelected(slot.startsAt)}>
-              <strong>{timeLabel(slot.startsAt, lang, tz)}</strong>
+              <strong>{timeLabel(slot.startsAt, lang, tz)}
+                {slot.endsAt ? ` – ${timeLabel(slot.endsAt, lang, tz)}` : ""}
+              </strong>
+              {slot.modeUsed && <small>{slot.modeUsed === "parallel"
+                ? (lang === "en" ? "Same time, different specialists"
+                   : "نفس الوقت، مختصون مختلفون")
+                : (lang === "en" ? "One after another, same specialist"
+                   : "واحداً بعد الآخر، نفس المختص")}</small>}
+              {slot.totalPriceSar != null && slot.totalPriceSar > 0 && (
+                <small>{moneyLabel(slot.totalPriceSar, appt.currency, lang)}</small>
+              )}
               {slot.specialistName && <small>{slot.specialistName}</small>}
             </button>
           ))}
@@ -842,7 +1006,11 @@ function ReschedulePanel({ appt, t, lang, busy, actionError, loadSlots, onConfir
           onClick={() => {
             void onConfirm(selected).catch(() => { void fetchSlots(day); });
           }}>
-          {busy ? t.rescheduling : t.confirmReschedule}
+          {busy ? t.rescheduling
+            : appt.group
+              ? (lang === "en" ? "Move everyone to this time"
+                 : "نقل الجميع إلى هذا الوقت")
+              : t.confirmReschedule}
         </button>
       </div>
     </section>

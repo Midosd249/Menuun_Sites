@@ -1066,20 +1066,14 @@ main[class*="_templateRose__"] [class*="_footer__"] > a:last-child:hover{
   }
   main[class*="_templateRose__"] [class*="_description__"]{font-size:1.0625rem}
   main[class*="_templateRose__"] [class*="_heroVisual__"]{min-height:min(400px,112vw)}
-  /* شريط حجز سفلي ثابت: أسود بخط نحاسي، أزرار مقصوصة */
+  /* أزرار hero في التدفق؛ الشريط الثابت MobileBookingBar خارج hero */
   main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]{
-    position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;
-    display:flex;gap:10px;
-    padding:12px 14px calc(12px + env(safe-area-inset-bottom));
-    background:rgba(12,13,14,.96);border-top:3px solid var(--blade-copper);
-    box-shadow:0 -12px 34px rgba(0,0,0,.5);
+    position:static;margin-top:30px;display:flex;flex-wrap:wrap;gap:12px;padding:0;background:transparent;border-top:0;box-shadow:none;
   }
   main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]
     [class*="_primaryButton__"]{flex:1 1 auto;min-height:56px;padding-inline:16px}
   main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]
     [class*="_secondaryButton__"]{flex:0 1 auto;min-height:56px;padding-inline:16px}
-  main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]:has(
-    [class*="_primaryButton__"]) [class*="_secondaryButton__"]:last-of-type{display:none}
   main[class*="_templateRose__"] [class*="_section__"],
   main[class*="_templateRose__"] [class*="_teamSection__"],
   main[class*="_templateRose__"] [class*="_gallerySection__"],
@@ -1161,8 +1155,6 @@ main[class*="_templateRose__"] [class*="_footer__"] > a:last-child:hover{
   main[class*="_templateRose__"] [class*="_brand__"]{flex:1 1 100%}
   main[class*="_templateRose__"] [class*="_brand__"] small{display:none}
   main[class*="_templateRose__"] [class*="_brand__"] img{height:64px;max-width:170px}
-  main[class*="_templateRose__"] [class*="_hero__"] [class*="_heroActions__"]
-    [class*="_secondaryButton__"]{display:none}
   main[class*="_templateRose__"] [class*="_teamGrid__"]{
     grid-template-columns:minmax(0,1fr);
   }

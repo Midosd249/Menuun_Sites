@@ -21,7 +21,20 @@ export const metadata: Metadata = {
   },
   referrer: "no-referrer",
   alternates: { canonical: null },
-  openGraph: { title: "موعدي — إدارة الحجز", type: "website" },
+  // Generic platform image only: no token, no salon, no appointment
+  // data ever enters OG (a share_id was rejected — see docs/pwa-og.md).
+  openGraph: {
+    title: "موعدي — إدارة الحجز",
+    description: "إدارة موعدك: عرض التفاصيل، إعادة الجدولة، أو الإلغاء دون حساب.",
+    type: "website",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Menuun" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "موعدي — إدارة الحجز",
+    description: "إدارة موعدك: عرض التفاصيل، إعادة الجدولة، أو الإلغاء دون حساب.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export default async function ManageBookingPage({

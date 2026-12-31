@@ -4,8 +4,8 @@ import { localizeNotification } from "../app/owner/notification-localization.mjs
 
 test("structured booking notification payload renders localized copy", () => {
   const row={kind:"appointment_created",payload:{customer_name:"Fixture Customer",status:"pending"},title:"appointment_created",body:"appointment_created"};
-  assert.deepEqual(localizeNotification(row,"en"),{title:"New booking",body:"A new booking request is waiting for salon confirmation."});
-  assert.deepEqual(localizeNotification(row,"ar"),{title:"حجز جديد",body:"يوجد طلب حجز جديد بانتظار المراجعة."});
+  assert.deepEqual(localizeNotification(row,"en"),{title:"New booking",body:"Fixture Customer — awaiting review."});
+  assert.deepEqual(localizeNotification(row,"ar"),{title:"حجز جديد",body:"Fixture Customer — بانتظار المراجعة."});
 });
 
 test("appointment status updates render the status in the active language", () => {

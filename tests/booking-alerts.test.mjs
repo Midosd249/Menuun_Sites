@@ -107,7 +107,7 @@ test("popup price has no trailing decimal zeros", () => {
   assert.ok(fmtSar(90.5, "en").includes("90.50"));
   const src = readFileSync(
     new URL("../app/owner/new-booking-alerts.tsx", import.meta.url), "utf8");
-  assert.match(src, /fmtSar\(current\.price_sar_snapshot, lang\)/);
+  assert.match(src, /fmtSar\(row\.price_sar_snapshot, lang\)/);
 });
 
 test("Arabic appointment count uses correct plural forms", () => {

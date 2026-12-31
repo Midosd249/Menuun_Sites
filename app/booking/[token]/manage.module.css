@@ -274,3 +274,8 @@
 
 .terminalDetail{margin:18px auto 4px;max-width:520px;text-align:start;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.25);border-radius:14px;padding:16px 18px;line-height:1.9}
 .terminalDetail p{margin:0 0 8px}.terminalDetail p:last-child{margin-bottom:0}
+.cancelScopeRow{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 4px;font-weight:700;cursor:pointer}
+.cancelScopeRow input{width:24px;height:24px;flex:0 0 auto}
+.cancelPersonRow{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;margin-inline-start:34px;border:1px solid rgba(127,127,127,.35);border-radius:12px;cursor:pointer}
+.cancelPersonRow input{width:24px;height:24px;flex:0 0 auto}
+.cancelPersonRow[data-disabled="true"]{opacity:.45;cursor:default}

@@ -10,6 +10,11 @@ import { fmtPublicDate, fmtPublicNum } from "@/lib/public-numbers.mjs";
 import {
   buildAppointmentIcs, buildManageLink, isManageTokenShape,
 } from "@/lib/manage-link.mjs";
+import {
+  GROUP_MAX, GROUP_MIN, formatGroupTimeRange, modeLabel, modeUsedLabel,
+  newIdempotencyKey, parseGroupSlots, validateGroupInput,
+  type GroupSlot,
+} from "@/lib/group-booking.mjs";
 
 type Service = { id: string; name_ar: string; name_en?: string; price_sar: number; duration_minutes: number };
 type Barber = { id: string; display_name: string };
@@ -131,6 +136,25 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [copied, setCopied] = useState(false);
   const [alternatives, setAlternatives] = useState<Slot[]>([]);
+  // Group booking: one responsible person, 2..6 people, one service
+  // each, one manage link. Slots are real plans from the server.
+  const [groupMode, setGroupMode] = useState(false);
+  const [participants, setParticipants] = useState<
+    Array<{ service_id: string; label: string }>>([]);
+  const [groupTiming, setGroupTiming] = useState("fastest");
+  const [groupSlots, setGroupSlots] = useState<GroupSlot[]>([]);
+  const [groupSlot, setGroupSlot] = useState<GroupSlot | null>(null);
+  const [groupUnavailable, setGroupUnavailable] = useState(false);
+  const [groupSummary, setGroupSummary] = useState<string>("");
+  const [groupPeople, setGroupPeople] = useState<Array<{
+    label: string; service: string; barber: string;
+    startsAt: string; price: number;
+  }>>([]);
+  const idempotencyRef = useRef("");
+  const effectiveParticipants = participants.length
+    ? participants
+    : [{ service_id: serviceId, label: "" },
+       { service_id: serviceId, label: "" }];
 
   const slotsCache = useRef(new Map<string,{at:number;slots:Slot[]}>());
   const englishRef = useRef(english); englishRef.current = english;
@@ -165,6 +189,42 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     // Language is deliberately NOT a dependency: switching language
     // must never refetch slots or lose the chosen time/form state.
   }, [slug, serviceId, date, barberId]);
+
+  const participantsKey = effectiveParticipants
+    .map((person) => person.service_id).join(",");
+  useEffect(() => {
+    if (!groupMode || !date) return;
+    if (validateGroupInput(effectiveParticipants)) return;
+    const controller = new AbortController();
+    setLoadingSlots(true);
+    const db = createSupabaseBrowserClient();
+    Promise.resolve(db.rpc("get_public_group_slots", {
+      p_salon_slug: slug,
+      p_participants: effectiveParticipants.map((person) => ({
+        service_id: person.service_id,
+        label: person.label.trim() || null,
+      })),
+      p_mode: groupTiming,
+      p_date: date,
+      p_barber_id: groupTiming === "parallel" ? null : (barberId || null),
+    }).abortSignal(controller.signal)).then(({ data, error }) => {
+      if (controller.signal.aborted) return;
+      if (error) {
+        setGroupSlots([]);
+        // Pre-migration salons: say so honestly, single booking stays.
+        if (error.code === "PGRST202") setGroupUnavailable(true);
+        else setNotice({ kind: "error", text: englishRef.current
+          ? "Could not load group times. Try another date."
+          : "تعذّر تحميل أوقات الحجز الجماعي. جرّب تاريخًا آخر." });
+      } else {
+        setGroupUnavailable(false);
+        setGroupSlots(parseGroupSlots(data));
+      }
+      setLoadingSlots(false);
+    }).catch(() => { if (!controller.signal.aborted) setLoadingSlots(false); });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupMode, slug, date, groupTiming, barberId, participantsKey]);
 
   // Clear the chosen slot only when the slot universe changes.
   const slotUniverse = useRef("");
@@ -205,6 +265,109 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submittingRef.current) return; // synchronous double-submit guard
+    if (groupMode) {
+      if (!groupSlot) {
+        setNotice({ kind: "error", text: english
+          ? "Choose a group time first."
+          : "اختر وقت الحجز الجماعي أولًا." });
+        return;
+      }
+      const formElement = event.currentTarget;
+      const form = new FormData(formElement);
+      const name = String(form.get("customer_name") ?? "").trim();
+      const phone = latinDigits(String(form.get("customer_phone") ?? "").trim());
+      const note = String(form.get("customer_note") ?? "").trim();
+      if (name.length < 2 || name.length > 120
+          || phone.replace(/[^0-9+]/g, "").length < 8
+          || phone.replace(/[^0-9+]/g, "").length > 16
+          || note.length > 1000) {
+        setNotice({ kind: "error", text: english
+          ? "Check your name, phone and notes, then try again."
+          : "راجع الاسم ورقم الجوال والملاحظات ثم حاول مجددًا." });
+        return;
+      }
+      if (!idempotencyRef.current) {
+        idempotencyRef.current = newIdempotencyKey();
+      }
+      submittingRef.current = true;
+      setSubmitting(true);
+      setNotice(null);
+      const db = createSupabaseBrowserClient();
+      const { data, error } = await db.rpc("request_group_appointment", {
+        p_salon_slug: slug,
+        p_participants: effectiveParticipants.map((person) => ({
+          service_id: person.service_id,
+          label: person.label.trim() || null,
+        })),
+        p_mode: groupTiming,
+        p_barber_id: groupTiming === "parallel" ? null : (barberId || null),
+        p_customer_name: name,
+        p_customer_phone: phone,
+        p_starts_at: groupSlot.startsAt,
+        p_customer_note: note || null,
+        p_idempotency_key: idempotencyRef.current,
+      });
+      submittingRef.current = false;
+      setSubmitting(false);
+      if (error || !data) {
+        const failure = bookingErrorMessage(
+          error ?? { message: "BOOKING_FAILED" }, english);
+        if (failure.kind === "idempotency") idempotencyRef.current = "";
+        setNotice({ kind: "error", text: failure.text });
+        setGroupSlot(null);
+        return;
+      }
+      fetch("/api/push/dispatch", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug }), keepalive: true,
+      }).catch(() => {});
+      const row = data as Record<string, unknown>;
+      const parsed = parseBookingResult(row);
+      setAppointmentId(parsed.appointmentId);
+      setGroupSummary(english
+        ? `Group booking for ${num(effectiveParticipants.length)} people · ${modeUsedLabel(String(row.mode_used ?? ""), "en")} · total ${num(Number(row.total_price_sar ?? groupSlot.totalPrice))} ${currency}`
+        : `حجز جماعي لـ${num(effectiveParticipants.length)} أشخاص · ${modeUsedLabel(String(row.mode_used ?? ""), "ar")} · الإجمالي ${num(Number(row.total_price_sar ?? groupSlot.totalPrice))} ${currency === 'SAR' ? 'ر.س' : currency}`);
+      const responseStarts = typeof row.starts_at === "string"
+        ? row.starts_at : groupSlot.startsAt;
+      const responseEnds = typeof row.ends_at === "string"
+        ? row.ends_at : groupSlot.endsAt;
+      const responsePeople = Array.isArray(row.participants)
+        ? row.participants as Array<Record<string, unknown>> : [];
+      setGroupPeople(responsePeople.map((person, index) => {
+        const service = services.find(
+          (item) => item.id === person.service_id);
+        return {
+          label: String(person.label || (index === 0
+            ? (english ? "You" : "أنت")
+            : `${english ? "Person" : "الشخص"} ${index + 1}`)),
+          service: String(english
+            ? (person.service_name_en || service?.name_en
+               || service?.name_ar || "")
+            : (person.service_name_ar || service?.name_ar || "")),
+          barber: String(person.barber_name || ""),
+          startsAt: String(person.starts_at || responseStarts),
+          price: Number(person.price_sar ?? service?.price_sar ?? 0),
+        };
+      }));
+      setConfirmation({
+        ...parsed,
+        startsAt: responseStarts,
+        serviceName: english ? "Group booking" : "حجز جماعي",
+        specialistName: "",
+        durationMinutes: Math.max(15, Math.round(
+          (new Date(responseEnds).getTime()
+           - new Date(responseStarts).getTime()) / 60000)),
+        priceSar: Number(row.total_price_sar ?? groupSlot.totalPrice),
+      });
+      idempotencyRef.current = "";
+      setCopied(false);
+      setNotice({ kind: "success", text: english
+        ? "Your group request was sent and is awaiting salon confirmation. One link manages everyone."
+        : "وصل طلب الحجز الجماعي بنجاح بانتظار تأكيد الصالون. رابط واحد يدير الجميع." });
+      setGroupSlot(null);
+      formElement.reset();
+      return;
+    }
     if (!serviceId || !selectedSlot) {
       setNotice({ kind: "error", text: english ? "Choose a service and time first." : "اختر الخدمة والموعد أولًا." });
       return;
@@ -342,6 +505,21 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
       <span className={styles.successMark}>✓</span><h3>{english ? "Booking request sent" : "تم إرسال طلب الحجز"}</h3><p>{notice.text}</p>
       {confirmation && <div className={styles.confirmSummary}>
         <strong>{confirmation.serviceName}</strong>
+        {groupSummary && <span>{groupSummary}</span>}
+        {groupPeople.length > 0 && (
+          <ul className={styles.groupConfirmList}>
+            {groupPeople.map((person, index) => (
+              <li key={index}>
+                <strong>{person.label}</strong>
+                {" · "}{person.service}
+                {person.barber ? ` · ${person.barber}` : ""}
+                {" · "}{localDateTime(person.startsAt, timezone || "Asia/Riyadh", language)}
+                {" · "}{person.price > 0 ? money(person.price)
+                  : (english ? "Price at the salon" : "السعر عند الصالون")}
+              </li>
+            ))}
+          </ul>
+        )}
         <span>{localDateTime(confirmation.startsAt, timezone || "Asia/Riyadh", language)}{confirmation.specialistName ? ` · ${confirmation.specialistName}` : ""}</span>
         <span>{num(confirmation.durationMinutes)} {english ? "min" : "دقيقة"}{confirmation.priceSar > 0 ? ` · ${money(confirmation.priceSar)}` : ""}</span>
         {(confirmation.bookingCode || appointmentId) && <small>{english ? "Booking code: " : "رقم الحجز: "}{confirmation.bookingCode || appointmentId.slice(0, 8).toUpperCase()}</small>}
@@ -394,12 +572,167 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
         : "يمكن للصالون إرسال رابط خاص لإدارة هذا الموعد؛ احتفظ برقم الحجز حتى يصلك."}</p>}
       <button type="button" className={styles.secondaryButton} onClick={() => { setNotice(null); setAppointmentId(""); setConfirmation(null); slotsCache.current.clear(); setDate(today); window.setTimeout(()=>document.getElementById("booking-service")?.focus({preventScroll:false}),50); }}>{english ? "Request another appointment" : "طلب موعد آخر"}</button>
     </div> : <form className={styles.bookingForm} onSubmit={submit} aria-busy={submitting || loadingSlots}>
-      <div className={styles.bookingFields}>
-        <label>{english ? "Service" : "الخدمة"}<select id="booking-service" value={serviceId} disabled={submitting} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {num(service.duration_minutes)} {english ? "min" : "دقيقة"}{Number(service.price_sar) > 0 ? ` · ${money(Number(service.price_sar))}` : ""}</option>)}</select></label>
-        <label>{english ? "Barber" : "مقدم الخدمة"}<select value={barberId} disabled={submitting} onChange={(event) => setBarberId(event.target.value)}><option value="">{english ? "Any available barber" : "أقرب موعد متاح"}</option>{barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.display_name}</option>)}</select></label>
-        <label>{english ? "Date" : "التاريخ"}<input type="date" disabled={submitting} value={date} min={today} max={maxDate} onChange={(event) => setDate(event.target.value)} required /></label>
+      <div className={styles.groupToggle} role="group"
+        aria-label={english ? "Booking type" : "نوع الحجز"}>
+        <button type="button" aria-pressed={!groupMode}
+          className={!groupMode ? styles.slotSelected : styles.slotButton}
+          onClick={() => { setGroupMode(false); setGroupSlot(null); }}>
+          {english ? "Just me" : "لي وحدي"}
+        </button>
+        <button type="button" aria-pressed={groupMode}
+          className={groupMode ? styles.slotSelected : styles.slotButton}
+          onClick={() => {
+            setGroupMode(true);
+            if (!participants.length) {
+              setParticipants([
+                { service_id: serviceId, label: "" },
+                { service_id: serviceId, label: "" }]);
+            }
+          }}>
+          {english ? "Group (family)" : "حجز جماعي (عائلة)"}
+        </button>
       </div>
-      {selectedService && <div className={styles.selectionSummary} role="status">
+      {groupMode && (
+        <div className={styles.groupEditor}>
+          <p className={styles.bookingHint}>{english
+            ? "Book for yourself and your children or family together: one name, one phone, one manage link. Each person gets their own service."
+            : "احجز لك ولأطفالك أو عائلتك معاً: اسم واحد وجوال واحد ورابط إدارة واحد، ولكل شخص خدمته."}
+            {" "}{english
+              ? `${num(effectiveParticipants.length)} of up to ${num(GROUP_MAX)} people.`
+              : `حالياً ${num(effectiveParticipants.length)} من حد أقصى ${num(GROUP_MAX)} أشخاص.`}</p>
+          {effectiveParticipants.map((person, index) => (
+            <div key={index} className={styles.groupPerson}>
+              <strong>{index === 0
+                ? (english ? "You" : "أنت")
+                : `${english ? "Person" : "الشخص"} ${num(index + 1)}`}</strong>
+              <label>{english ? "Service" : "الخدمة"}
+                <select value={person.service_id} disabled={submitting}
+                  aria-label={english
+                    ? `Service for person ${index + 1}`
+                    : `خدمة الشخص ${num(index + 1)}`}
+                  onChange={(event) => {
+                    const next = [...effectiveParticipants];
+                    next[index] = { ...next[index],
+                      service_id: event.target.value };
+                    setParticipants(next); setGroupSlot(null);
+                  }}>
+                  {services.map((service) => (
+                    <option key={service.id} value={service.id}>
+                      {english ? (service.name_en || service.name_ar)
+                        : service.name_ar}
+                      {" · "}{num(service.duration_minutes)}
+                      {english ? " min" : " دقيقة"}
+                      {Number(service.price_sar) > 0
+                        ? ` · ${money(Number(service.price_sar))}`
+                        : (english ? " · price at the salon"
+                           : " · السعر عند الصالون")}
+                    </option>))}
+                </select></label>
+              <label>{english ? "Label (optional)" : "اسم مختصر (اختياري)"}
+                <input value={person.label} maxLength={60}
+                  aria-label={english
+                    ? `Label for person ${index + 1}`
+                    : `اسم مختصر للشخص ${num(index + 1)}`}
+                  placeholder={index === 0
+                    ? (english ? "e.g. You" : "مثال: أنت")
+                    : (english ? "e.g. my son" : "مثال: ابني")}
+                  onChange={(event) => {
+                    const next = [...effectiveParticipants];
+                    next[index] = { ...next[index],
+                      label: event.target.value };
+                    setParticipants(next);
+                  }} /></label>
+              {effectiveParticipants.length > GROUP_MIN && (
+                <button type="button" className={styles.secondaryButton}
+                  aria-label={english
+                    ? `Remove person ${index + 1}`
+                    : `حذف الشخص ${num(index + 1)}`}
+                  onClick={() => {
+                    setParticipants(effectiveParticipants
+                      .filter((_, i) => i !== index));
+                    setGroupSlot(null);
+                  }}>
+                  {english ? "Remove" : "حذف"}
+                </button>)}
+            </div>
+          ))}
+          <div className={styles.manageActions}>
+            {effectiveParticipants.length < GROUP_MAX && (
+              <button type="button" className={styles.secondaryButton}
+                onClick={() => {
+                  setParticipants([...effectiveParticipants,
+                    { service_id: serviceId, label: "" }]);
+                  setGroupSlot(null);
+                }}>
+                {english ? "+ Add a person" : "+ إضافة شخص"}
+              </button>)}
+            {effectiveParticipants.length >= GROUP_MAX && (
+              <span className={styles.bookingHint} role="note">{english
+                ? `Maximum ${num(GROUP_MAX)} people per group booking.`
+                : `الحد الأقصى ${num(GROUP_MAX)} أشخاص في الحجز الجماعي.`}</span>
+            )}
+            <button type="button" className={styles.secondaryButton}
+              onClick={() => {
+                setParticipants(effectiveParticipants.map((person) => ({
+                  ...person,
+                  service_id: effectiveParticipants[0].service_id })));
+                setGroupSlot(null);
+              }}>
+              {english ? "Same service for everyone"
+                : "نفس الخدمة للجميع"}
+            </button>
+          </div>
+          <fieldset className={styles.groupModes}>
+            <legend>{english ? "How should we schedule you?"
+              : "كيف نرتّب مواعيدكم؟"}</legend>
+            {["parallel", "sequential", "fastest"].map((mode) => (
+              <label key={mode}>
+                <input type="radio" name="group_timing" value={mode}
+                  checked={groupTiming === mode}
+                  onChange={() => { setGroupTiming(mode); setGroupSlot(null); }} />
+                {modeLabel(mode, english ? "en" : "ar")}
+                <small>{mode === "parallel"
+                  ? (english ? "Different specialists, same start"
+                    : "مختصون مختلفون، بداية واحدة")
+                  : mode === "sequential"
+                    ? (english ? "Same specialist, back to back"
+                      : "نفس المختص، واحداً بعد الآخر")
+                    : (english ? "Whichever finishes sooner"
+                      : "ما ينتهي أسرع")}</small>
+              </label>
+            ))}
+          </fieldset>
+          <p className={styles.selectionSummary} role="status">
+            <strong>{english ? "Group total" : "إجمالي المجموعة"}:{" "}
+              {money(effectiveParticipants.reduce((sum, person) => {
+                const found = services.find(
+                  (service) => service.id === person.service_id);
+                return sum + Number(found?.price_sar ?? 0);
+              }, 0))}</strong>
+            {effectiveParticipants.some((person) => {
+              const found = services.find(
+                (service) => service.id === person.service_id);
+              return !found || Number(found.price_sar) <= 0;
+            }) && <span>{english
+              ? "Plus services priced at the salon."
+              : "إضافة إلى خدمات سعرها عند الصالون."}</span>}
+            {deposit?.enabled && <span>{english
+              ? `One deposit of ${money(deposit.amountSar)} for the whole group.`
+              : `عربون واحد بقيمة ${money(deposit.amountSar)} للمجموعة كلها.`}</span>}
+          </p>
+          {groupUnavailable && (
+            <p className={styles.bookingHint} role="note">{english
+              ? "Group booking is not available at this salon yet. You can still book individually."
+              : "الحجز الجماعي غير متاح في هذا الصالون بعد. يمكنك الحجز فردياً."}</p>
+          )}
+        </div>
+      )}
+      <div className={styles.bookingFields}>
+        <label>{english ? "Date" : "التاريخ"}<input type="date" disabled={submitting} value={date} min={today} max={maxDate} onChange={(event) => setDate(event.target.value)} required /></label>
+        {!groupMode && <label>{english ? "Service" : "الخدمة"}<select id="booking-service" value={serviceId} disabled={submitting} onChange={(event) => setServiceId(event.target.value)} required>{services.map((service) => <option key={service.id} value={service.id}>{english ? (service.name_en || service.name_ar) : service.name_ar} · {num(service.duration_minutes)} {english ? "min" : "دقيقة"}{Number(service.price_sar) > 0 ? ` · ${money(Number(service.price_sar))}` : (english ? " · price at the salon" : " · السعر عند الصالون")}</option>)}</select></label>}
+        {(!groupMode || groupTiming !== "parallel") && <label>{english ? "Barber" : "مقدم الخدمة"}<select value={barberId} disabled={submitting} onChange={(event) => setBarberId(event.target.value)}><option value="">{english ? "Any available barber" : "أقرب موعد متاح"}</option>{barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.display_name}</option>)}</select></label>}
+      </div>
+      {!groupMode && selectedService && <div className={styles.selectionSummary} role="status">
         <strong>{english ? (selectedService.name_en || selectedService.name_ar) : selectedService.name_ar}</strong>
         <span>◷ {num(selectedService.duration_minutes)} {english ? "min" : "دقيقة"}</span>
         <span className={styles.selectionPrice}>{Number(selectedService.price_sar) > 0
@@ -407,13 +740,38 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
           : (english ? "Ask the salon for the price" : "السعر عند الصالون")}</span>
         {selectedSlot && <span>{localDateTime(selectedSlot, timezone || "Asia/Riyadh", language)}</span>}
       </div>}
+      {groupMode ? (
+      <div className={styles.slotBlock}><div className={styles.slotHeading}><h3>{english ? "Group times" : "أوقات المجموعة"}</h3><span>{fmtPublicDate(date, language)}</span></div>
+        {loadingSlots && !groupSlots.length
+          ? <p className={styles.bookingHint} role="status">{english ? "Loading group times..." : "جارٍ تحميل أوقات المجموعة..."}</p>
+          : groupSlots.length ? (
+            <div className={styles.slotGrid} aria-busy={loadingSlots}>
+              {groupSlots.map((slot) => (
+                <button key={slot.startsAt + (slot.modeUsed ?? "")} type="button"
+                  className={groupSlot?.startsAt === slot.startsAt
+                    ? styles.slotSelected : styles.slotButton}
+                  aria-pressed={groupSlot?.startsAt === slot.startsAt}
+                  onClick={() => setGroupSlot(slot)}>
+                  <strong>{formatGroupTimeRange(
+                    slot.startsAt, slot.endsAt,
+                    english ? "en" : "ar", timezone || "Asia/Riyadh")}</strong>
+                  <small>{modeUsedLabel(slot.modeUsed ?? "", english ? "en" : "ar")}</small>
+                  <small>{money(slot.totalPrice)}</small>
+                </button>))}
+            </div>)
+          : <p className={styles.bookingHint}>{english
+              ? "No group time fits that day. Try another date or timing."
+              : "لا يوجد وقت يناسب المجموعة في هذا اليوم. جرّب تاريخًا أو ترتيبًا آخر."}</p>}
+      </div>
+      ) : (
       <div className={styles.slotBlock}><div className={styles.slotHeading}><h3>{english ? "Available times" : "الأوقات المتاحة"}</h3><span>{fmtPublicDate(date, language)}</span></div>
         {loadingSlots && !uniqueSlots.length ? <div role="status" aria-label={english ? "Loading available times" : "جارٍ تحميل المواعيد"}><p className={styles.bookingHint}>{english ? "Loading available times..." : "جارٍ تحميل المواعيد..."}</p><div className={styles.slotGrid} aria-hidden="true">{[0,1,2,3,4,5].map(i=><span key={i} className={styles.slotSkeleton} />)}</div></div>
           : uniqueSlots.length ? <div className={styles.slotGrid} style={loadingSlots?{opacity:.45,pointerEvents:"none"}:undefined} aria-busy={loadingSlots}>{uniqueSlots.map((slot) => <button key={slot.starts_at} type="button" className={selectedSlot === slot.starts_at ? styles.slotSelected : styles.slotButton} onClick={() => setSelectedSlot(slot.starts_at)} aria-pressed={selectedSlot === slot.starts_at}><strong>{localDateTime(slot.starts_at, timezone || "Asia/Riyadh", language).split(english ? ", " : "، ").slice(-1)[0]}</strong><small>{slot.barber_name}</small></button>)}</div>
           : <p className={styles.bookingHint}>{english ? "No appointments available that day. Try another date." : "لا توجد مواعيد متاحة في هذا اليوم. جرّب تاريخًا آخر."}</p>}
       </div>
+      )}
       <div className={styles.bookingFields}>
-        <label>{english ? "Full name" : "الاسم الكامل"}<input name="customer_name" autoComplete="name" minLength={2} maxLength={120} required /></label>
+        <label>{english ? (groupMode ? "Your name (responsible)" : "Full name") : (groupMode ? "اسمك (المسؤول عن الحجز)" : "الاسم الكامل")}<input name="customer_name" autoComplete="name" minLength={2} maxLength={120} required /></label>
         <label>{english ? "Phone number" : "رقم الجوال"}<input name="customer_phone" type="tel" autoComplete="tel" inputMode="tel" minLength={8} maxLength={24} placeholder="+966 5X XXX XXXX" required /></label>
         <label className={styles.noteField}>{english ? "Notes (optional)" : "ملاحظات (اختياري)"}<textarea name="customer_note" maxLength={1000} rows={3} placeholder={english ? "Anything that will help us prepare for your visit" : "أي تفاصيل تساعدنا على تجهيز زيارتك"} /></label>
       </div>
@@ -445,7 +803,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
           ? <>By submitting, you agree that the salon receives your name and mobile number to manage this appointment, under the <a href="/privacy/?lang=en" target="_blank" rel="noopener noreferrer">privacy policy</a> and <a href="/terms/?lang=en" target="_blank" rel="noopener noreferrer">terms of use</a>. We do not sell your data.</>
           : <>بإرسال الحجز توافق على وصول اسمك ورقم جوالك إلى الصالون لإدارة موعدك، وفق <a href="/privacy/" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="/terms/" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a>. لا نبيع بياناتك.</>}
       </p>
-      <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || !selectedSlot}>{submitting ? <><span className={styles.spinner} aria-hidden="true" />{english ? "Sending request..." : "جارٍ إرسال الطلب..."}</> : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
+      <button type="submit" className={styles.bookingSubmit} disabled={submitting || loadingSlots || (groupMode ? !groupSlot : !selectedSlot)}>{submitting ? <><span className={styles.spinner} aria-hidden="true" />{english ? "Sending request..." : "جارٍ إرسال الطلب..."}</> : english ? "Submit booking request ↙" : "تأكيد طلب الموعد ↙"}</button>
       {(cancelNoticeHours != null || rescheduleNoticeHours != null) && (
         <p className={styles.policyLine} role="note">
           {english

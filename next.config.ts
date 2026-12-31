@@ -33,6 +33,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Arabic OG fonts are embedded as Base64 text
+  // (lib/og-fonts-data.ts), so no file tracing is needed.
   reactStrictMode: true,
   async headers() {
     return [
