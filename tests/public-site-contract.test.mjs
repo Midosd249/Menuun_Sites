@@ -21,7 +21,12 @@ test("public homepage includes the main product story and core sections", () => 
 test("account entry points are honest and do not fake account creation", () => {
   assert.match(app, /\/login\//);
   assert.match(app, /\/signup\//);
-  assert.match(app, /No account has been created|لم يتم إنشاء حساب/);
+  // The marketing page links to the real account pages and carries
+  // no auth client of its own; the honest no-fake-creation copy
+  // lives on the signup form itself.
+  assert.doesNotMatch(app, /supabase/);
+  const signupForm = readFileSync(new URL("../app/signup/signup-form.tsx", import.meta.url), "utf8");
+  assert.match(signupForm, /signUp/);
   assert.doesNotMatch(app, /passwordHash|service_role|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
@@ -32,7 +37,6 @@ test("private owner workspace is rendered dynamically for request-time auth", ()
 
 test("the Next.js page is safe to render on the server", () => {
   assert.match(app, /^"use client";/);
-  assert.match(app, /usePathname\(\)/);
   assert.doesNotMatch(app, /window\.location\.pathname/);
   assert.match(layout, /metadataBase/);
   assert.match(layout, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);

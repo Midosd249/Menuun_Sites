@@ -156,9 +156,31 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     : [{ service_id: serviceId, label: "" },
        { service_id: serviceId, label: "" }];
 
+  // Slots are fetched only once the booking section approaches the
+  // viewport (or is focused / deep-linked): a visitor who only reads
+  // the menu never pays for the availability RPC, and availability
+  // is fresher when they do reach it. Never cached server-side.
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [nearBooking, setNearBooking] = useState(false);
+  useEffect(() => {
+    if (nearBooking) return;
+    if (window.location.hash === "#booking" || !("IntersectionObserver" in window)) {
+      setNearBooking(true);
+      return;
+    }
+    const el = sectionRef.current;
+    if (!el) { setNearBooking(true); return; }
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((e) => e.isIntersecting)) setNearBooking(true); },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [nearBooking]);
   const slotsCache = useRef(new Map<string,{at:number;slots:Slot[]}>());
   const englishRef = useRef(english); englishRef.current = english;
   useEffect(() => {
+    if (!nearBooking) return;
     if (!serviceId || !date) { setLoadingSlots(false); return; }
     const key = [slug,serviceId,date,barberId].join("|");
     const cached = slotsCache.current.get(key);
@@ -188,12 +210,12 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     return () => controller.abort();
     // Language is deliberately NOT a dependency: switching language
     // must never refetch slots or lose the chosen time/form state.
-  }, [slug, serviceId, date, barberId]);
+  }, [slug, serviceId, date, barberId, nearBooking]);
 
   const participantsKey = effectiveParticipants
     .map((person) => person.service_id).join(",");
   useEffect(() => {
-    if (!groupMode || !date) return;
+    if (!nearBooking || !groupMode || !date) return;
     if (validateGroupInput(effectiveParticipants)) return;
     const controller = new AbortController();
     setLoadingSlots(true);
@@ -224,7 +246,7 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     }).catch(() => { if (!controller.signal.aborted) setLoadingSlots(false); });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupMode, slug, date, groupTiming, barberId, participantsKey]);
+  }, [groupMode, slug, date, groupTiming, barberId, participantsKey, nearBooking]);
 
   // Clear the chosen slot only when the slot universe changes.
   const slotUniverse = useRef("");
@@ -493,10 +515,10 @@ export default function PublicBookingForm({ slug, services, barbers, timezone, l
     : "";
 
   if (!services.length) {
-    return <section className={styles.bookingSection} id="booking"><p className={styles.eyebrow}>{english ? "BOOKING" : "الحجز المباشر"}</p><h2>{english ? "Booking is not available yet." : "الحجز غير متاح حاليًا."}</h2><p className={styles.bookingHint}>{emptyStateMessage("booking", english, hasContact)}</p></section>;
+    return <section ref={sectionRef} className={styles.bookingSection} id="booking"><p className={styles.eyebrow}>{english ? "BOOKING" : "الحجز المباشر"}</p><h2>{english ? "Booking is not available yet." : "الحجز غير متاح حاليًا."}</h2><p className={styles.bookingHint}>{emptyStateMessage("booking", english, hasContact)}</p></section>;
   }
 
-  return <section className={styles.bookingSection} id="booking">
+  return <section ref={sectionRef} onFocus={() => setNearBooking(true)} className={styles.bookingSection} id="booking">
     <div className={styles.sectionHeading}>
       <div><p className={styles.eyebrow}>{english ? "BOOKING" : "الحجز المباشر"}</p><h2>{english ? "Your next appointment, made simple." : "موعدك القادم، بخطوات بسيطة."}</h2></div>
       <p>{english ? "Choose a service and a convenient time. The salon will review your request." : "اختر الخدمة والوقت المناسب. سيصل طلبك إلى الصالون بانتظار التأكيد."}</p>

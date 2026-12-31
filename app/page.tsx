@@ -7,10 +7,8 @@
 // WhatsApp number is absent the activation CTA degrades honestly to signup
 // instead of linking to a fabricated number.
 
-import { Suspense, useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   PLANS, TRIAL_DAYS, MANAGED_SETUP,
   buildActivationWhatsAppMessage, buildPlatformWhatsAppUrl,
@@ -346,106 +344,14 @@ const templateArtClasses = [styles.artForge, styles.artOasis, styles.artAtelier,
 function Logo({ lang }: { lang: Language }) {
   const isArabic = lang === "ar";
   return (
-    <a className={styles.brand} href="/" aria-label={isArabic ? "الصفحة الرئيسية Menuun" : "Menuun home"}>
+    <Link className={styles.brand} href="/" aria-label={isArabic ? "الصفحة الرئيسية Menuun" : "Menuun home"}>
       <img
         src={isArabic ? "/assets/brand/menuun/final/menuun-logo-ar.svg" : "/assets/brand/menuun/final/menuun-logo-en.svg"}
         alt={isArabic ? "شعار Menuun" : "Menuun"}
         width={176}
         height={66}
       />
-    </a>
-  );
-}
-
-/* Slim account entry kept for /login and /signup path handling. */
-function AccountPage({ lang, mode }: { lang: Language; mode: "login" | "signup" }) {
-  const t = copy[lang];
-  const router = useRouter();
-  const params = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [client, setClient] = useState<SupabaseClient | null>(null);
-  const nextPath = params.get("next") || "/owner/";
-  const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/owner/";
-
-  useEffect(() => {
-    try {
-      setClient(createSupabaseBrowserClient());
-    } catch {
-      setNotice(lang === "ar" ? "تعذر تهيئة الاتصال الآمن. تحقق من إعدادات Supabase." : "Supabase is not configured.");
-    }
-  }, [lang]);
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!client) return;
-    setBusy(true);
-    setNotice("");
-    try {
-      if (mode === "login") {
-        const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) throw error;
-        router.replace(safeNext);
-        router.refresh();
-      } else {
-        const { data, error } = await client.auth.signUp({
-          email: email.trim(),
-          password,
-          options: { emailRedirectTo: window.location.origin + "/login/" },
-        });
-        if (error) throw error;
-        setNotice(
-          data.session
-            ? lang === "ar" ? "تم إنشاء الحساب بنجاح. يمكنك الآن تسجيل الدخول." : "Account created successfully. You can now sign in."
-            : lang === "ar" ? "تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول." : "A confirmation email was sent. Confirm your email, then sign in.",
-        );
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      setNotice(
-        lang === "ar"
-          ? message.includes("Invalid login credentials")
-            ? "البريد الإلكتروني أو كلمة المرور غير صحيحة."
-            : "تعذر إكمال العملية. تحقق من بيانات الدخول ثم أعد المحاولة."
-          : message || "Authentication failed.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="account-stage">
-      <Logo lang={lang} />
-      <div className="account-card">
-        <div className="account-icon"><Sparkles size={22} /></div>
-        <p className="eyebrow">{lang === "ar" ? "حسابك في Menuun" : "YOUR MENUUN ACCOUNT"}</p>
-        <h1>{mode === "login" ? t.signInTitle : t.signUpTitle}</h1>
-        <form onSubmit={submit} className="account-form">
-          <label htmlFor="account-email">{lang === "ar" ? "البريد الإلكتروني" : "Email address"}</label>
-          <input id="account-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
-          <label htmlFor="account-password">{lang === "ar" ? "كلمة المرور" : "Password"}</label>
-          <input id="account-password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button className="button button-dark" type="submit" disabled={busy || !client}>
-            {busy
-              ? lang === "ar" ? "جارٍ المعالجة..." : "Please wait..."
-              : mode === "login" ? (lang === "ar" ? "تسجيل الدخول" : "Sign in") : (lang === "ar" ? "إنشاء حساب" : "Create account")}
-          </button>
-        </form>
-        {notice && <p role="status" aria-live="polite" className="muted account-notice">{notice}</p>}
-        <p className="muted">
-          {mode === "signup"
-            ? lang === "ar" ? "لم يتم إنشاء حساب أو إرسال بيانات حتى تضغط زر إنشاء الحساب." : "No account has been created and no data sent until you submit this form."
-            : lang === "ar" ? "ليس لديك حساب؟" : "New to Menuun?"}{" "}
-          <a href={mode === "login" ? "/signup/" : "/login/"}>
-            {mode === "login" ? (lang === "ar" ? "إنشاء حساب" : "Create account") : (lang === "ar" ? "تسجيل الدخول" : "Sign in")}
-          </a>
-        </p>
-        <a className="button button-dark" href="/">{t.backHome}</a>
-      </div>
-    </main>
+    </Link>
   );
 }
 
@@ -453,9 +359,6 @@ function AppContent() {
   const [lang, setLang] = useState<Language>("ar");
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const path = (usePathname() || "/").replace(/\/+$/, "") || "/";
-  const isAccount = path === "/login" || path === "/signup";
-  const mode = path === "/signup" ? "signup" : "login";
   const t = copy[lang];
   const isArabic = lang === "ar";
 
@@ -468,11 +371,9 @@ function AppContent() {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-    document.title = isAccount
-      ? (mode === "login" ? t.signInTitle : t.signUpTitle) + " — Menuun"
-      : isArabic
-        ? "Menuun — صفحة حجز وتقويم مواعيد لصالونات الحلاقة والصالونات النسائية"
-        : "Menuun — Booking page and appointment calendar for barbershops and salons";
+    document.title = isArabic
+      ? "Menuun — صفحة حجز وتقويم مواعيد لصالونات الحلاقة والصالونات النسائية"
+      : "Menuun — Booking page and appointment calendar for barbershops and salons";
     const description = isArabic
       ? `صفحة صالون بهويتك وحجز مباشر وتقويم مواعيد وجدولة مختصين وسجل عملاء محمي. تجربة مجانية ${TRIAL_DAYS} يوماً بلا بطاقة، وأسعار معلنة شاملة الضريبة.`
       : `A branded salon page with direct booking, an appointment calendar, specialist scheduling and a protected client record. ${TRIAL_DAYS}-day free trial, no card, published final pricing.`;
@@ -480,7 +381,7 @@ function AppContent() {
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
     document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
     document.querySelector('meta[property="og:locale"]')?.setAttribute("content", isArabic ? "ar_SA" : "en_US");
-  }, [lang, isAccount, mode, t.signInTitle, t.signUpTitle, isArabic]);
+  }, [lang, isArabic]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -490,8 +391,6 @@ function AppContent() {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
-
-  if (isAccount) return <AccountPage lang={lang} mode={mode} />;
 
   const toggleLang = () => {
     const next: Language = lang === "ar" ? "en" : "ar";
@@ -525,10 +424,10 @@ function AppContent() {
             <button type="button" className={styles.langToggle} onClick={toggleLang} aria-label={t.langLabel}>
               {isArabic ? "EN" : "عربي"}
             </button>
-            <a className={styles.loginLink} href="/login/">{t.login}</a>
-            <a className={`${styles.btnPrimary} ${styles.btnSmall} ${styles.headerCta}`} href="/signup/">
+            <Link className={styles.loginLink} href="/login/">{t.login}</Link>
+            <Link className={`${styles.btnPrimary} ${styles.btnSmall} ${styles.headerCta}`} href="/signup/">
               {t.headerCta}
-            </a>
+            </Link>
             <button
               type="button"
               className={styles.menuButton}
@@ -552,10 +451,10 @@ function AppContent() {
               <h1 id="homepage-title">{t.heroA}<br /><em>{t.heroB}</em></h1>
               <p className={styles.lead}>{t.lead}</p>
               <div className={styles.heroCtas}>
-                <a className={styles.btnPrimary} href="/signup/">{t.primaryCta}<ArrowUpLeft size={18} aria-hidden="true" /></a>
-                <a className={styles.btnGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
+                <Link className={styles.btnPrimary} href="/signup/">{t.primaryCta}<ArrowUpLeft size={18} aria-hidden="true" /></Link>
+                <Link className={styles.btnGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
                   <CirclePlay size={19} aria-hidden="true" />{t.demoCta}
-                </a>
+                </Link>
               </div>
               <ul className={styles.microTrust}>
                 {t.trust.map((item) => (
@@ -676,9 +575,9 @@ function AppContent() {
                   <MessageCircle size={19} aria-hidden="true" />{managedLabel}
                 </a>
               ) : (
-                <a className={styles.btnLime} href="/signup/">
+                <Link className={styles.btnLime} href="/signup/">
                   {managedLabel}<ArrowUpLeft size={18} aria-hidden="true" />
-                </a>
+                </Link>
               )}
             </div>
           </div>
@@ -694,7 +593,7 @@ function AppContent() {
             </div>
             <div className={styles.templateGrid}>
               {t.templateCards.map(([name, text, artLine], index) => (
-                <a
+                <Link
                   className={styles.templateCard}
                   key={name}
                   href="/s/atelier-09"
@@ -711,7 +610,7 @@ function AppContent() {
                     <p>{text}</p>
                     <span className={styles.liveBadge}><i aria-hidden="true" />{t.templateExampleBadge}</span>
                   </div>
-                </a>
+                </Link>
               ))}
             </div>
             <p className={styles.templateNote}>{t.templatesNote}</p>
@@ -765,9 +664,9 @@ function AppContent() {
                         </li>
                       )}
                     </ul>
-                    <a className={featured ? styles.btnPrimary : styles.btnGhost} href="/signup/">
+                    <Link className={featured ? styles.btnPrimary : styles.btnGhost} href="/signup/">
                       {t.planCta}
-                    </a>
+                    </Link>
                   </article>
                 );
               })}
@@ -797,9 +696,9 @@ function AppContent() {
                   <MessageCircle size={19} aria-hidden="true" />{t.activationCta}
                 </a>
               ) : (
-                <a className={styles.btnPrimary} href="/signup/">
+                <Link className={styles.btnPrimary} href="/signup/">
                   {t.activationFallbackCta}<ArrowUpLeft size={18} aria-hidden="true" />
-                </a>
+                </Link>
               )}
             </div>
           </div>
@@ -839,10 +738,10 @@ function AppContent() {
             <h2 id="final-cta-title">{t.finalTitle}</h2>
             <p>{t.finalText}</p>
             <div className={styles.finalCtas}>
-              <a className={styles.btnLime} href="/signup/">{t.finalPrimary}<ArrowUpLeft size={18} aria-hidden="true" /></a>
-              <a className={styles.finalGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
+              <Link className={styles.btnLime} href="/signup/">{t.finalPrimary}<ArrowUpLeft size={18} aria-hidden="true" /></Link>
+              <Link className={styles.finalGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
                 <CirclePlay size={19} aria-hidden="true" />{t.finalSecondary}
-              </a>
+              </Link>
             </div>
           </div>
         </section>
@@ -866,9 +765,9 @@ function AppContent() {
               <a key={href + label} href={href}>{label}</a>
             ))}
             {LEGAL_LINKS.map((link) => (
-              <a key={link.href} href={isArabic ? link.href : `${link.href}?lang=en`}>
+              <Link key={link.href} href={isArabic ? link.href : `${link.href}?lang=en`}>
                 {isArabic ? link.ar : link.en}
-              </a>
+              </Link>
             ))}
           </nav>
           <small className={styles.copyright}>© {new Date().getFullYear()} Menuun</small>
@@ -879,9 +778,5 @@ function AppContent() {
 }
 
 export default function App() {
-  return (
-    <Suspense fallback={<main className="account-stage"><div className="account-card" role="status">Loading Menuun…</div></main>}>
-      <AppContent />
-    </Suspense>
-  );
+  return <AppContent />;
 }

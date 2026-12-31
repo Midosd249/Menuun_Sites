@@ -7,7 +7,7 @@ test("tenant membership is scoped to current user and active membership",async()
 test("owner mutations preserve existing RPC and tenant scope",async()=>{const s=await read("../app/owner/page.tsx");const w=await read("../app/owner/activation-wizard.tsx");assert.match(w,/create_salon_with_owner/);assert.match(s,/from\("services"\)\.insert/);assert.match(s,/from\("barbers"\)\.insert/);assert.match(s,/from\("salons"\)\.update/);assert.match(s,/from\("appointments"\)\.update/)});
 test("workspace supports RTL and narrow mobile layouts",async()=>{const s=await read("../app/owner/page.tsx");const c=await read("../app/globals.css");assert.match(s,/dir=\{lang==="ar"\?"rtl":"ltr"\}/);assert.match(c,/@media\(max-width:360px\)/);assert.match(c,/\.owner-nav/)});
 
-test("login persists Supabase auth through the shared SSR cookie client",async()=>{const s=await read("../app/page.tsx");assert.match(s,/createSupabaseBrowserClient/);assert.doesNotMatch(s,/createClient\(url, key, \{ auth: \{ persistSession: true/)});
+test("login persists Supabase auth through the shared SSR cookie client",async()=>{const s=await read("../app/login/login-form.tsx");assert.match(s,/createSupabaseBrowserClient/);assert.doesNotMatch(s,/createClient\(url, key, \{ auth: \{ persistSession: true/)});
 test("Supabase public env vars are statically referenced for Next.js browser bundling",async()=>{const s=await read("../lib/supabase/config.ts");assert.ok(s.includes("process.env.NEXT_PUBLIC_SUPABASE_URL"));assert.ok(s.includes("process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"));assert.doesNotMatch(s,/env: NodeJS\.ProcessEnv = process\.env/)});
 
 test("owner QR uses the canonical origin and customer-facing sharing actions",async()=>{

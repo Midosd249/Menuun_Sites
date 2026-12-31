@@ -12,6 +12,7 @@ import type { Lang } from "./types";
 import { appointmentsToCsv, compareSummaries, reportSummaryToCsv } from "@/lib/reports.mjs";
 import { studioErrorMessage } from "@/lib/studio-errors.mjs";
 import { phoneDigits } from "@/lib/phone-digits.mjs";
+import { requestSalonRevalidate } from "@/lib/revalidate-salon-client";
 
 type AnyRow = Record<string, any>;
 export type GrowthAppointment = {
@@ -363,6 +364,7 @@ function Reviews(props: Props) {
                   onChange={(e) => setReplies({ ...replies, [r.id]: e.target.value })} />
                 <button type="button" className={styles.btn} disabled={busy} onClick={() => act(async () => {
                   await rpc("reply_to_review", { p_salon_id: salonId, p_review_id: r.id, p_reply: replies[r.id] || "" });
+                  requestSalonRevalidate({ salonId });
                   await load(); return ar ? "نُشر ردك تحت التقييم." : "Your reply is published under the review.";
                 })}>{ar ? "نشر الرد" : "Publish reply"}</button>
               </div>
@@ -374,12 +376,14 @@ function Reviews(props: Props) {
                     onChange={(e) => setHideReasons({ ...hideReasons, [r.id]: e.target.value })} />
                   <button type="button" className={styles.btnDanger} disabled={busy} onClick={() => act(async () => {
                     await rpc("set_review_visibility", { p_salon_id: salonId, p_review_id: r.id, p_hidden: true, p_reason: hideReasons[r.id] || "" });
+                    requestSalonRevalidate({ salonId });
                     await load(); return ar ? "أُخفي التقييم بسبب موثق؛ عدده يبقى معلناً." : "Review hidden with a documented reason; its count stays public.";
                   })}>{ar ? "إخفاء" : "Hide"}</button>
                 </div>
               ) : (
                 <button type="button" className={styles.btnGhost} disabled={busy} onClick={() => act(async () => {
                   await rpc("set_review_visibility", { p_salon_id: salonId, p_review_id: r.id, p_hidden: false, p_reason: null });
+                  requestSalonRevalidate({ salonId });
                   await load(); return ar ? "أُعيد إظهار التقييم." : "Review is visible again.";
                 })}>{ar ? "إعادة إظهار" : "Unhide"}</button>
               )}

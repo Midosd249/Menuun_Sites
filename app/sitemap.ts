@@ -1,8 +1,10 @@
 import type { MetadataRoute } from "next";
 import { getMenuunPublicOrigin } from "@/lib/public-origin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 
-export const dynamic = "force-dynamic";
+// Regenerated at most hourly; /api/revalidate-salon also busts it
+// on publish/unpublish. Anonymous client: no cookies, cacheable.
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = getMenuunPublicOrigin();
@@ -12,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 1,
   }];
   try {
-    const db = await createSupabaseServerClient();
+    const db = createSupabasePublicClient();
     const { data } = await db
       .from("salons")
       .select("slug,updated_at")

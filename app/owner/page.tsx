@@ -4,7 +4,7 @@
 //
 // Deep links: ?tab=&section=&filter=&edit=&focus= parsed with
 // @/lib/owner-tabs.mjs and written back with ownerTabHref via
-// router.push/replace; popstate re-parses so back/forward stay in sync.
+// history.pushState/replaceState; popstate re-parses so back/forward stay in sync.
 // A tab the member's role may not see (see @/lib/roles.mjs visibleTabs)
 // falls back to overview.
 //
@@ -22,36 +22,92 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CalendarDays, Check, Clock3, Copy, Eye, Languages, LogOut, MessageCircle,
   Phone, Plus, QrCode, RefreshCw, Scissors, Settings2, Star, Users, X,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { requestSalonRevalidate, requestSalonRevalidateVerified } from "@/lib/revalidate-salon-client";
 import { isReservedSlug } from "@/lib/reserved-slugs.mjs";
 import { canEditContent, canManageTeam, canRecordPayment, canViewRevenue, visibleTabs } from "@/lib/roles.mjs";
 import { ownerTabHref, parseOwnerTab } from "@/lib/owner-tabs.mjs";
 import { evaluatePublishReadiness } from "@/lib/publish-readiness.mjs";
-import SalonQrCard from "./qr-card";
-import PublishPanel from "./publish-panel";
-import TemplatePicker from "./template-picker";
-import SalonMediaEditor from "./media-editor";
-import HeroVideoEditor from "./hero-video-editor";
-import NotificationsStats from "./notifications-stats";
-import PushPanel from "./push-panel";
-import TeamAccess from "./team-access";
 import FeaturedServicesBar, { useFeaturedServices } from "./featured-services";
 import { useOwnerLocale } from "./locale-context";
-import AppointmentsWorkspace from "./appointments";
 import NewBookingAlerts from "./new-booking-alerts";
-import SpecialistSchedule from "./specialist-schedule";
-import ClientRecord from "./client-record";
-import { BookingPolicySettings, DueRemindersPanel } from "./reminders";
-import { DepositSettings } from "./deposit-settings";
-import ActivationWizard from "./activation-wizard";
 import SubscriptionPanel, { SubscriptionBanner } from "./subscription-panel";
+
+// Heavy tab/section components load on first use, not in the studio's
+// First Load JS: the default overview paints with only the shell,
+// alerts and banner. Each shows a light skeleton while its chunk
+// arrives, and nav hover/focus preloads the tab's chunks so the
+// click itself feels instant.
+function OwnerTabSkeleton({ minHeight = 220 }: { minHeight?: number }) {
+  return (
+    <section className="owner-panel" role="status" aria-label="جارٍ التحميل" style={{ minHeight, display: "grid", placeItems: "center" }}>
+      <span className="owner-spinner" />
+    </section>
+  );
+}
+// Each dynamic panel gets a skeleton matched to its real height, so
+// the page below it does not jump when the chunk lands.
+const panelSkeleton = (minHeight: number) =>
+  function PanelSkeleton() { return <OwnerTabSkeleton minHeight={minHeight} />; };
+const SalonQrCard = dynamic(() => import("./qr-card"), { loading: panelSkeleton(340), ssr: false });
+const PublishPanel = dynamic(() => import("./publish-panel"), { loading: panelSkeleton(420), ssr: false });
+const TemplatePicker = dynamic(() => import("./template-picker"), { loading: panelSkeleton(520), ssr: false });
+const SalonMediaEditor = dynamic(() => import("./media-editor"), { loading: panelSkeleton(640), ssr: false });
+const HeroVideoEditor = dynamic(() => import("./hero-video-editor"), { loading: panelSkeleton(420), ssr: false });
+const NotificationsStats = dynamic(() => import("./notifications-stats"), { loading: panelSkeleton(460), ssr: false });
+const PushPanel = dynamic(() => import("./push-panel"), { loading: panelSkeleton(230), ssr: false });
+const TeamAccess = dynamic(() => import("./team-access"), { loading: panelSkeleton(520), ssr: false });
+const AppointmentsWorkspace = dynamic(() => import("./appointments"), { loading: panelSkeleton(640), ssr: false });
+const SpecialistSchedule = dynamic(() => import("./specialist-schedule"), { loading: panelSkeleton(520), ssr: false });
+const ClientRecord = dynamic(() => import("./client-record"), { loading: panelSkeleton(480), ssr: false });
+const BookingPolicySettings = dynamic(() => import("./reminders").then((m) => m.BookingPolicySettings), { loading: panelSkeleton(560), ssr: false });
+const DueRemindersPanel = dynamic(() => import("./reminders").then((m) => m.DueRemindersPanel), { loading: panelSkeleton(240), ssr: false });
+const DepositSettings = dynamic(() => import("./deposit-settings").then((m) => m.DepositSettings), { loading: panelSkeleton(520), ssr: false });
+const ActivationWizard = dynamic(() => import("./activation-wizard"), { loading: panelSkeleton(640), ssr: false });
+const Batch8Studio = dynamic(() => import("./batch8/studio"), { loading: panelSkeleton(560), ssr: false });
+
+const TAB_PRELOADS: Record<string, Array<() => Promise<unknown>>> = {
+  // Overview panels are dynamic too: preload them like every tab so
+  // the default view never waits on a chunk after data paints.
+  overview: [
+    () => import("./reminders"), () => import("./push-panel"),
+    () => import("./notifications-stats"),
+  ],
+  appointments: [() => import("./appointments"), () => import("./client-record")],
+  team: [() => import("./specialist-schedule"), () => import("./team-access")],
+  growth: [() => import("./batch8/studio")],
+  settings: [
+    () => import("./media-editor"), () => import("./template-picker"),
+    () => import("./hero-video-editor"), () => import("./publish-panel"),
+    () => import("./qr-card"), () => import("./deposit-settings"),
+    () => import("./reminders"),
+  ],
+};
+const SECTION_PRELOADS: Record<string, Array<() => Promise<unknown>>> = {
+  "appointments:list": [() => import("./appointments")],
+  "appointments:clients": [() => import("./client-record")],
+  "team:schedule": [() => import("./specialist-schedule")],
+  "team:members": [() => import("./team-access")],
+  "team:invitations": [() => import("./team-access")],
+  "settings:media": [
+    () => import("./media-editor"), () => import("./template-picker"),
+    () => import("./hero-video-editor"),
+  ],
+  "settings:links": [() => import("./media-editor")],
+  "settings:policies": [() => import("./reminders"), () => import("./deposit-settings")],
+  "settings:slug": [() => import("./publish-panel"), () => import("./qr-card")],
+};
+function preloadTab(tab: string, section?: string | null) {
+  const loads = (section && SECTION_PRELOADS[tab + ":" + section]) || TAB_PRELOADS[tab] || [];
+  for (const load of loads) void load().catch(() => {});
+}
 import { limitErrorKind, limitErrorMessage } from "./batch5-contract.mjs";
-import Batch8Studio from "./batch8/studio";
 import { studioErrorMessage } from "@/lib/studio-errors.mjs";
 import {
   LEGAL_LINKS, SUPPORT_HOURS, SUPPORT_WHATSAPP_DISPLAY,
@@ -179,6 +235,7 @@ const copy = {
     paymentTitle: "تسجيل الدفع", paymentMethod: "طريقة الدفع", paymentAmount: "المبلغ (ر.س)",
     cash: "نقداً", card: "بطاقة", transfer: "تحويل", recordPayment: "تسجيل الدفع", paid: "مدفوع",
     paymentUnavailable: "تسجيل الدفع غير مفعّل بعد — فعّل الدفعة 2. حالة الدفع الحالية غير متاحة للعرض.",
+    paymentLoading: "جارٍ تحميل حالة الدفع…",
     paymentSaved: "تم تسجيل الدفع.",
     close: "إغلاق", dismiss: "إخفاء",
     featuredStar: "تثبيت في المختارة", featuredUnstar: "إزالة من المختارة",
@@ -247,6 +304,7 @@ const copy = {
     paymentTitle: "Record payment", paymentMethod: "Payment method", paymentAmount: "Amount (SAR)",
     cash: "Cash", card: "Card", transfer: "Transfer", recordPayment: "Record payment", paid: "Paid",
     paymentUnavailable: "Recording payments is not enabled yet — activate batch 2. Current payment status cannot be shown.",
+    paymentLoading: "Loading payment status…",
     paymentSaved: "Payment recorded.",
     close: "Close", dismiss: "Dismiss",
     featuredStar: "Pin to featured", featuredUnstar: "Remove from featured",
@@ -321,6 +379,10 @@ export default function OwnerPage() {
   const [hasMembership, setHasMembership] = useState(false);
   const [extras, setExtras] = useState<SalonExtras>({ tagline_ar: null, tagline_en: null, description_ar: null, description_en: null, address_en: null });
   const [extrasAvailable, setExtrasAvailable] = useState(true);
+  // Extras/payments load after the core studio data paints; the
+  // profile forms wait for extrasReadyFor so they never mount with
+  // blank tagline/description and risk saving over real values.
+  const [extrasReadyFor, setExtrasReadyFor] = useState<string | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -329,6 +391,10 @@ export default function OwnerPage() {
   // has actually answered (loadPayments), never on assumption.
   const [paymentsAvailable, setPaymentsAvailable] = useState(false);
   const [businessHours, setBusinessHours] = useState<BusinessHour[]>([]);
+  // Deferred payments load after core paint: until the RPC answers,
+  // the UI shows an honest loading state — never a false
+  // "not enabled" claim.
+  const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -358,11 +424,18 @@ export default function OwnerPage() {
 
   const navigate = useCallback((patch: Partial<RouteState>, mode: "push" | "replace" = "push") => {
     const next = { ...routeRef.current, ...patch };
+    // Every navigation entry point (nav, stat cards, chips, banners)
+    // starts fetching the destination chunk immediately, even on
+    // touch devices where hover/focus preload never fires.
+    preloadTab(next.tab, next.section);
     setRoute(next);
     const href = hrefFor(next);
-    if (mode === "replace") router.replace(href, { scroll: false });
-    else router.push(href, { scroll: false });
-  }, [router]);
+    // Tab switches are pure client state: history.pushState updates
+    // the deep link without a router round-trip / RSC refetch of the
+    // whole studio. popstate below re-parses on back/forward.
+    if (mode === "replace") window.history.replaceState(window.history.state, "", href);
+    else window.history.pushState(window.history.state, "", href);
+  }, []);
 
   // Initial deep link + browser back/forward.
   useEffect(() => {
@@ -405,22 +478,36 @@ export default function OwnerPage() {
     return () => window.clearTimeout(timer);
   }, [route.focus, route.tab, route.section, loading]);
 
+  // Overview is the default tab: warm its panel chunks while the
+  // core studio data loads, so they paint with the shell.
+  useEffect(() => {
+    const warm = () => preloadTab("overview");
+    const idle = (window as any).requestIdleCallback as
+      | ((cb: () => void, opts?: { timeout: number }) => number) | undefined;
+    if (idle) { const id = idle(warm, { timeout: 1500 }); return () => (window as any).cancelIdleCallback?.(id); }
+    const timer = window.setTimeout(warm, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     try { setDb(createSupabaseBrowserClient()); }
     catch { setNotice("Supabase configuration is missing."); setLoading(false); }
   }, []);
 
   const loadPayments = useCallback(async (client: SupabaseClient, salonId: string, rows: Appointment[]) => {
-    const ids = rows.map((a) => a.id);
-    if (!ids.length) { setPayments({}); setPaymentsAvailable(false); return; }
-    const { data, error } = await client.rpc("get_appointment_payments", { p_salon_id: salonId, p_appointment_ids: ids });
-    if (error) {
-      // Pre-migration (or no permission): payment state is honestly unknown.
-      setPayments({});
-      setPaymentsAvailable(false);
-      return;
-    }
-    setPaymentsAvailable(true);
+    setPaymentsLoading(true);
+    try {
+      const ids = rows.map((a) => a.id);
+      // Even with no appointments, probe the RPC: availability must
+      // be proven by an answer, not assumed false.
+      const { data, error } = await client.rpc("get_appointment_payments", { p_salon_id: salonId, p_appointment_ids: ids });
+      if (error) {
+        // Pre-migration (or no permission): payment state is honestly unknown.
+        setPayments({});
+        setPaymentsAvailable(false);
+        return;
+      }
+      setPaymentsAvailable(true);
     const map: Record<string, Payment> = {};
     const list = Array.isArray(data) ? data : data ? [data] : [];
     for (const row of list as Record<string, unknown>[]) {
@@ -433,10 +520,17 @@ export default function OwnerPage() {
         paidAt: typeof row.paid_at === "string" ? row.paid_at : null,
       };
     }
-    setPayments(map);
+      setPayments(map);
+    } finally {
+      setPaymentsLoading(false);
+    }
   }, []);
 
   const loadExtras = useCallback(async (client: SupabaseClient, salonId: string) => {
+    try { await loadExtrasInner(client, salonId); }
+    finally { setExtrasReadyFor(salonId); }
+  }, []);
+  const loadExtrasInner = useCallback(async (client: SupabaseClient, salonId: string) => {
     // Separate query: the new English columns may not be granted before the
     // batch-2 migration. Degrade to the Arabic fields + an honest message.
     const full = await client.from("salons")
@@ -564,14 +658,18 @@ export default function OwnerPage() {
     setAppointments(appointmentRows);
     setAppointmentsTruncated(Boolean((appts as any).truncated));
     setBusinessHours((h.data || []) as BusinessHour[]);
-    // Non-fatal, separate loads: new columns and payments degrade honestly.
-    // Specialists never see payment data, so it is not fetched for them.
-    await Promise.all([
+    // Non-fatal, separate loads: new columns and payments degrade
+    // honestly. They run AFTER the core data above is painted (the
+    // studio shell shows as soon as services/team/appointments/hours
+    // arrive) instead of holding the loading screen for two more
+    // round-trips. Specialists never see payment data, so it is not
+    // fetched for them.
+    void Promise.all([
       loadExtras(client, active.id),
       canRecordPayment(active.role)
         ? loadPayments(client, active.id, appointmentRows)
-        : Promise.resolve(setPayments({})),
-    ]);
+        : Promise.resolve().then(() => { setPayments({}); setPaymentsAvailable(false); setPaymentsLoading(false); }),
+    ]).catch(() => {});
   }, [router, loadExtras, loadPayments]);
 
   useEffect(() => {
@@ -585,11 +683,20 @@ export default function OwnerPage() {
     return () => { live = false; subscription.unsubscribe(); };
   }, [db, load, router]);
 
-  const run = async (fn: () => Promise<void>) => {
+  // Central save wrapper: after a successful mutation, bust the
+  // public salon page cache so visitors see the change now, not
+  // after the 300s/60s data-cache windows. Pure loads pass
+  // { revalidate: false }.
+  const run = async (fn: () => Promise<void>, opts?: { revalidate?: boolean }) => {
     if (busy) return;
     setBusy(true);
     setNotice("");
-    try { await fn(); }
+    try {
+      await fn();
+      if (opts?.revalidate !== false && salon?.id) {
+        requestSalonRevalidate({ salonId: salon.id });
+      }
+    }
     catch (e: any) { setNotice(studioErrorMessage(e, lang)); }
     finally { setBusy(false); }
   };
@@ -801,7 +908,7 @@ export default function OwnerPage() {
       if (error) throw error;
       router.replace("/login/");
       router.refresh();
-    });
+    }, { revalidate: false });
   }
 
   const patchSalon = (patch: Partial<Salon>) => {
@@ -811,7 +918,7 @@ export default function OwnerPage() {
   };
 
   const appointmentListProps = {
-    lang, t, tz, payments, paymentsAvailable, canPay, barberName,
+    lang, t, tz, payments, paymentsAvailable, paymentsLoading, canPay, barberName,
     onConfirm: (a: Appointment) => void updateStatus(a, "confirmed"),
     onComplete: (a: Appointment) => setDialog({ type: "complete", appointment: a }),
     onCancel: (a: Appointment) => setDialog({ type: "cancel", appointment: a }),
@@ -863,6 +970,8 @@ export default function OwnerPage() {
               className={route.tab === n.id ? "owner-nav active" : "owner-nav"}
               aria-current={route.tab === n.id ? "page" : undefined}
               aria-label={n.badge ? `${n.label} (${n.badge})` : n.label}
+              onMouseEnter={() => preloadTab(n.id)}
+              onFocus={() => preloadTab(n.id)}
               onClick={() => navigate({ tab: n.id, section: null, edit: null, focus: null, filter: n.id === "appointments" ? route.filter : null })}
             >
               <n.icon size={18} aria-hidden="true" />
@@ -899,7 +1008,7 @@ export default function OwnerPage() {
                   const selected = salons.find((s) => s.id === e.target.value) || null;
                   selectedSalonIdRef.current = selected?.id || null;
                   try { if (selected) sessionStorage.setItem("menuun-owner-selected-salon", selected.id); } catch { /* ignore */ }
-                  void run(() => load(db!, selected));
+                  void run(() => load(db!, selected), { revalidate: false });
                 }}
               >
                 {salons.map((s) => <option key={s.id} value={s.id}>{s.name_ar || s.name_en || s.slug}</option>)}
@@ -924,7 +1033,7 @@ export default function OwnerPage() {
             >
               <Languages size={18} aria-hidden="true" /><span>{t.language}</span>
             </button>
-            <button className="owner-icon-button" onClick={() => db && run(() => load(db, salon))} aria-label={t.refresh}>
+            <button className="owner-icon-button" onClick={() => db && run(() => load(db, salon), { revalidate: false })} aria-label={t.refresh}>
               <RefreshCw size={17} aria-hidden="true" />
             </button>
           </div>
@@ -951,7 +1060,7 @@ export default function OwnerPage() {
               <p>{t.permission}</p>
             </section>
           ) : (
-            db ? <ActivationWizard db={db} lang={lang} onCreated={() => { if (db) void run(() => load(db)); }} /> : null
+            db ? <ActivationWizard db={db} lang={lang} onCreated={() => { if (db) void run(() => load(db), { revalidate: false }); }} /> : null
           )
         ) : (
           <>
@@ -981,7 +1090,7 @@ export default function OwnerPage() {
                       <Eye size={14} aria-hidden="true" />{t.preview}
                     </a>
                     {allowedTabs.includes("settings") && (
-                      <button type="button" className="owner-small-primary" onClick={() => navigate({ tab: "settings", section: "slug", edit: null, focus: "publish" })}>
+                      <button type="button" className="owner-small-primary" onMouseEnter={() => preloadTab("settings", "slug")} onFocus={() => preloadTab("settings", "slug")} onClick={() => navigate({ tab: "settings", section: "slug", edit: null, focus: "publish" })}>
                         <QrCode size={14} aria-hidden="true" />{t.qr}
                       </button>
                     )}
@@ -994,7 +1103,7 @@ export default function OwnerPage() {
                     <h2>{t.pendingTitle}</h2>
                     {pendingRows.length > 0 && <span className="owner-nav-badge">{pendingRows.length}</span>}
                     {pendingRows.length > 3 && allowedTabs.includes("appointments") && (
-                      <button type="button" className="owner-small-primary owner-section-head-action" onClick={() => navigate({ tab: "appointments", filter: "pending", focus: null, edit: null })}>
+                      <button type="button" className="owner-small-primary owner-section-head-action" onMouseEnter={() => preloadTab("appointments")} onFocus={() => preloadTab("appointments")} onClick={() => navigate({ tab: "appointments", filter: "pending", focus: null, edit: null })}>
                         {t.viewAll}
                       </button>
                     )}
@@ -1030,13 +1139,13 @@ export default function OwnerPage() {
                 )}
                 <div className="owner-stat-grid">
                   <StatLink icon={CalendarDays} label={t.today} value={todayRows.length}
-                    onClick={allowedTabs.includes("appointments") ? () => navigate({ tab: "appointments", filter: null, focus: "today", edit: null }) : undefined} />
+                    onPreload={() => preloadTab("appointments")} onClick={allowedTabs.includes("appointments") ? () => navigate({ tab: "appointments", filter: null, focus: "today", edit: null }) : undefined} />
                   <StatLink icon={Clock3} label={t.pending} value={pendingRows.length}
-                    onClick={allowedTabs.includes("appointments") ? () => navigate({ tab: "appointments", filter: "pending", focus: null, edit: null }) : undefined} />
+                    onPreload={() => preloadTab("appointments")} onClick={allowedTabs.includes("appointments") ? () => navigate({ tab: "appointments", filter: "pending", focus: null, edit: null }) : undefined} />
                   <StatLink icon={Scissors} label={t.servicesCount} value={services.filter((s) => s.is_active).length}
                     onClick={allowedTabs.includes("services") ? () => navigate({ tab: "services", section: null, edit: null }) : undefined} />
                   <StatLink icon={Users} label={t.teamCount} value={barbers.filter((b) => b.is_active).length}
-                    onClick={allowedTabs.includes("team") ? () => navigate({ tab: "team", section: "profiles", edit: null }) : undefined} />
+                    onPreload={() => preloadTab("team")} onClick={allowedTabs.includes("team") ? () => navigate({ tab: "team", section: "profiles", edit: null }) : undefined} />
                 </div>
 
                 {readiness && (!salon.is_published || !readiness.canPublish) && (
@@ -1050,7 +1159,7 @@ export default function OwnerPage() {
                       {readiness.blockers.length > 0 && <> ({readiness.blockers.length} {t.missingItems})</>}
                     </p>
                     {allowedTabs.includes("settings") && (
-                      <button type="button" className="owner-primary" onClick={() => navigate({ tab: "settings", section: "slug", edit: null, focus: "publish" })}>
+                      <button type="button" className="owner-primary" onMouseEnter={() => preloadTab("settings", "slug")} onFocus={() => preloadTab("settings", "slug")} onClick={() => navigate({ tab: "settings", section: "slug", edit: null, focus: "publish" })}>
                         {t.goPublish}
                       </button>
                     )}
@@ -1070,7 +1179,7 @@ export default function OwnerPage() {
                     {t.apptList}
                   </button>
                   <button type="button" className={apptSection === "clients" ? "owner-chip is-active" : "owner-chip"} aria-pressed={apptSection === "clients"}
-                    onClick={() => navigate({ section: "clients", edit: null, focus: null, filter: null })}>
+                    onMouseEnter={() => preloadTab("appointments", "clients")} onFocus={() => preloadTab("appointments", "clients")} onClick={() => navigate({ section: "clients", edit: null, focus: null, filter: null })}>
                     {t.clients}
                   </button>
                 </div>
@@ -1096,6 +1205,7 @@ export default function OwnerPage() {
                   businessHours={businessHours}
                   canPay={canPay}
                   paymentsAvailable={paymentsAvailable}
+                  paymentsLoading={paymentsLoading}
                   payments={payments}
                   initialFilter={route.filter}
                   focusToday={route.focus === "today"}
@@ -1181,17 +1291,17 @@ export default function OwnerPage() {
                     {t.profiles}
                   </button>
                   <button type="button" className={teamSection === "schedule" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "schedule"}
-                    onClick={() => navigate({ section: "schedule", edit: null, focus: null })}>
+                    onMouseEnter={() => preloadTab("team", "schedule")} onFocus={() => preloadTab("team", "schedule")} onClick={() => navigate({ section: "schedule", edit: null, focus: null })}>
                     {t.schedule}
                   </button>
                   <button type="button" className={teamSection === "members" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "members"}
                     disabled={!canTeam} title={!canTeam ? t.accessDenied : undefined}
-                    onClick={() => navigate({ section: "members", edit: null, focus: "members" })}>
+                    onMouseEnter={() => preloadTab("team", "members")} onFocus={() => preloadTab("team", "members")} onClick={() => navigate({ section: "members", edit: null, focus: "members" })}>
                     {t.members}
                   </button>
                   <button type="button" className={teamSection === "invitations" ? "owner-chip is-active" : "owner-chip"} aria-pressed={teamSection === "invitations"}
                     disabled={!canTeam} title={!canTeam ? t.accessDenied : undefined}
-                    onClick={() => navigate({ section: "invitations", edit: null, focus: "invitations" })}>
+                    onMouseEnter={() => preloadTab("team", "invitations")} onFocus={() => preloadTab("team", "invitations")} onClick={() => navigate({ section: "invitations", edit: null, focus: "invitations" })}>
                     {t.invitations}
                   </button>
                 </div>
@@ -1284,6 +1394,7 @@ export default function OwnerPage() {
                     <button key={section} type="button"
                       className={settingsSection === section ? "owner-chip is-active" : "owner-chip"}
                       aria-pressed={settingsSection === section}
+                      onMouseEnter={() => preloadTab("settings", section)} onFocus={() => preloadTab("settings", section)}
                       onClick={() => { setShowSubscription(false); navigate({ section, edit: null, focus: section === "links" ? "social" : null }); }}>
                       {t.sections[section]}
                     </button>
@@ -1303,7 +1414,10 @@ export default function OwnerPage() {
                   <p className="owner-readonly-reason" role="status">{t.readonlyReason}</p>
                 )}
 
-                {!showSubscription && settingsSection === "profile" && (
+                {!showSubscription && settingsSection === "profile" && extrasReadyFor !== salon.id && (
+                  <OwnerTabSkeleton />
+                )}
+                {!showSubscription && settingsSection === "profile" && extrasReadyFor === salon.id && (
                   <>
                     <IdentitySection
                       key={salon.id + ":identity:" + String(extrasAvailable)}
@@ -1434,6 +1548,7 @@ export default function OwnerPage() {
           busy={busy}
           canPay={canPay}
           paymentsAvailable={paymentsAvailable}
+          paymentsLoading={paymentsLoading}
           onClose={() => setDialog(null)}
           onCancelAppointment={(a, reason) => void updateStatus(a, "cancelled", reason)}
           onCompleteOnly={(a) => void updateStatus(a, "completed")}
@@ -1445,7 +1560,7 @@ export default function OwnerPage() {
   );
 }
 
-function StatLink({ icon: Icon, label, value, onClick }: { icon: any; label: string; value: number; onClick?: () => void }) {
+function StatLink({ icon: Icon, label, value, onClick, onPreload }: { icon: any; label: string; value: number; onClick?: () => void; onPreload?: () => void }) {
   const body = (
     <>
       <span className="owner-stat-icon"><Icon size={19} aria-hidden="true" /></span>
@@ -1454,7 +1569,7 @@ function StatLink({ icon: Icon, label, value, onClick }: { icon: any; label: str
     </>
   );
   return onClick ? (
-    <button type="button" className="owner-stat owner-stat-link" onClick={onClick}>{body}</button>
+    <button type="button" className="owner-stat owner-stat-link" onClick={onClick} onMouseEnter={onPreload} onFocus={onPreload}>{body}</button>
   ) : (
     <article className="owner-stat">{body}</article>
   );
@@ -1509,8 +1624,8 @@ function PaymentFields({ lang, t, amount, setAmount, method, setMethod }: {
   );
 }
 
-function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, onClose, onCancelAppointment, onCompleteOnly, onCompleteAndPay, onRecordPayment }: {
-  dialog: NonNullable<DialogState>; lang: Lang; t: Copy; busy: boolean; canPay: boolean; paymentsAvailable: boolean;
+function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, paymentsLoading, onClose, onCancelAppointment, onCompleteOnly, onCompleteAndPay, onRecordPayment }: {
+  dialog: NonNullable<DialogState>; lang: Lang; t: Copy; busy: boolean; canPay: boolean; paymentsAvailable: boolean; paymentsLoading?: boolean;
   onClose: () => void;
   onCancelAppointment: (a: Appointment, reason: string) => void;
   onCompleteOnly: (a: Appointment) => void;
@@ -1560,6 +1675,8 @@ function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, o
         <p>{canPay ? t.completeBody : (lang === "ar" ? "تأكيد إكمال هذا الموعد؟" : "Mark this appointment as completed?")}</p>
         {canPay && (paymentsAvailable ? (
           <PaymentFields lang={lang} t={t} amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} />
+        ) : paymentsLoading ? (
+          <p className="owner-notice" role="status" aria-busy="true">{t.paymentLoading}</p>
         ) : (
           <p className="owner-notice" role="status">{t.paymentUnavailable}</p>
         ))}
@@ -1567,7 +1684,7 @@ function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, o
           <button type="button" className={canPay ? "owner-small-primary" : "owner-primary"} onClick={() => onCompleteOnly(a)} disabled={busy}>{canPay ? t.completeOnly : t.complete}</button>
           {canPay && (
             <button type="button" className="owner-primary" disabled={busy || !paymentsAvailable || !amountValid}
-              title={!paymentsAvailable ? t.paymentUnavailable : undefined}
+              title={!paymentsAvailable ? (paymentsLoading ? t.paymentLoading : t.paymentUnavailable) : undefined}
               onClick={() => onCompleteAndPay(a, method, amountValue)}>
               {t.completeAndPay}
             </button>
@@ -1584,6 +1701,8 @@ function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, o
         <p className="owner-notice" role="status">{t.permission}</p>
       ) : paymentsAvailable ? (
         <PaymentFields lang={lang} t={t} amount={amount} setAmount={setAmount} method={method} setMethod={setMethod} />
+      ) : paymentsLoading ? (
+        <p className="owner-notice" role="status" aria-busy="true">{t.paymentLoading}</p>
       ) : (
         <p className="owner-notice" role="status">{t.paymentUnavailable}</p>
       )}
@@ -1591,7 +1710,7 @@ function AppointmentDialog({ dialog, lang, t, busy, canPay, paymentsAvailable, o
         <button type="button" className="owner-small-primary" onClick={onClose} disabled={busy}>{t.cancel}</button>
         {canPay && (
           <button type="button" className="owner-primary" disabled={busy || !paymentsAvailable || !amountValid}
-            title={!paymentsAvailable ? t.paymentUnavailable : undefined}
+            title={!paymentsAvailable ? (paymentsLoading ? t.paymentLoading : t.paymentUnavailable) : undefined}
             onClick={() => onRecordPayment(a, method, amountValue)}>
             {t.recordPayment}
           </button>
@@ -1610,9 +1729,9 @@ function whatsappHref(phone: string): string | null {
   return "https://wa.me/" + normalized;
 }
 
-function AppointmentList({ rows, lang, t, tz, payments, paymentsAvailable, canPay, barberName, emptyText, grouped, dayKey, todayKey, highlightId, highlightLabel, onConfirm, onComplete, onCancel, onRecordPayment }: {
+function AppointmentList({ rows, lang, t, tz, payments, paymentsAvailable, paymentsLoading, canPay, barberName, emptyText, grouped, dayKey, todayKey, highlightId, highlightLabel, onConfirm, onComplete, onCancel, onRecordPayment }: {
   rows: Appointment[]; lang: Lang; t: Copy; tz: string;
-  payments: Record<string, Payment>; paymentsAvailable: boolean; canPay: boolean;
+  payments: Record<string, Payment>; paymentsAvailable: boolean; paymentsLoading?: boolean; canPay: boolean;
   barberName: (id: string | null) => string | null;
   emptyText: string;
   grouped?: boolean;
@@ -1671,7 +1790,11 @@ function AppointmentList({ rows, lang, t, tz, payments, paymentsAvailable, canPa
             <button type="button" className="owner-small-danger" onClick={() => onCancel(a)}>{t.cancel}</button>
           )}
           {a.status === "completed" && canPay && (
-            !paymentsAvailable ? (
+            paymentsLoading && !paymentsAvailable ? (
+              <span className="owner-payment-unavailable" role="status" aria-busy="true" title={t.paymentLoading}>
+                {lang === "ar" ? "الدفع: جارٍ التحميل…" : "Payment: loading…"}
+              </span>
+            ) : !paymentsAvailable ? (
               <span className="owner-payment-unavailable" title={t.paymentUnavailable}>
                 {lang === "ar" ? "الدفع: غير مفعّل بعد" : "Payment: not enabled yet"}
               </span>
@@ -1830,11 +1953,25 @@ function SlugSection({ db, salon, lang, t, isOwner, onSlugChanged, notify }: {
     setBusy(true);
     setLocalNotice("");
     try {
+      const previousSlug = salon.slug;
       const { error } = await db.rpc("change_salon_slug", { p_salon_id: salon.id, p_new_slug: slug });
       if (error) throw error;
+      // Bust BOTH links before claiming success: the old slug's
+      // cached page (visitors/QR must redirect, not see stale
+      // content) and the new slug's possible cached 404. The
+      // endpoint verifies previousSlug against salon_slug_redirects
+      // + membership server-side.
+      const busted = await requestSalonRevalidateVerified({
+        salonId: salon.id, slug, previousSlug,
+      });
       onSlugChanged(slug);
       setConfirming(false);
       notify(t.slugSaved);
+      if (!busted) {
+        setLocalNotice(lang === "ar"
+          ? "تغيّر الرابط، لكن تعذر تأكيد مسح النسخة المخزنة مؤقتاً؛ قد يبقى الرابط القديم يعرض الصفحة أو الجديد غير ظاهر حتى ٥ دقائق."
+          : "The slug changed, but clearing the cached copy could not be confirmed; the old link may keep showing the page, or the new one may stay hidden, for up to 5 minutes.");
+      }
     } catch (e: any) {
       const message = e?.message || "";
       setLocalNotice(

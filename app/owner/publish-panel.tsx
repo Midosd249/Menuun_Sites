@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CheckCircle2, CircleAlert, Eye, EyeOff } from "lucide-react";
 import { evaluatePublishReadiness } from "@/lib/publish-readiness.mjs";
+import { requestSalonRevalidateVerified } from "@/lib/revalidate-salon-client";
 import { PUBLISH_NOTICES, localizeNotice, publishErrorNotice, type BilingualNotice } from "@/lib/publish-notice.mjs";
 
 type SalonLike = {
@@ -67,8 +68,12 @@ export default function PublishPanel({
         p_media_consent: consent,
       });
       if (error) throw error;
+      // Wait for the cache invalidation to be confirmed before
+      // claiming success: a cached 404 would otherwise keep the
+      // freshly published page invisible.
+      const busted = await requestSalonRevalidateVerified({ slug: salon.slug });
       onChanged(true);
-      setNotice(PUBLISH_NOTICES.published);
+      setNotice(busted ? PUBLISH_NOTICES.published : PUBLISH_NOTICES.publishedCacheWarning);
     } catch (error) {
       setNotice(publishErrorNotice((error as { message?: string })?.message || ""));
     } finally {
@@ -87,8 +92,13 @@ export default function PublishPanel({
     try {
       const { error } = await db.rpc("unpublish_salon_site", { p_salon_id: salon.id });
       if (error) throw error;
+      // Unpublish must take effect for visitors immediately: await
+      // the invalidation and verify it before showing success. If it
+      // cannot be confirmed, say so honestly — the cached page may
+      // stay visible until it expires (up to 5 minutes).
+      const busted = await requestSalonRevalidateVerified({ slug: salon.slug });
       onChanged(false);
-      setNotice(PUBLISH_NOTICES.unpublished);
+      setNotice(busted ? PUBLISH_NOTICES.unpublished : PUBLISH_NOTICES.unpublishedCacheWarning);
     } catch (error) {
       setNotice(publishErrorNotice((error as { message?: string })?.message || ""));
     } finally {

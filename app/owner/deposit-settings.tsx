@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Lang } from "./appointments-data";
+import { requestSalonRevalidate } from "@/lib/revalidate-salon-client";
 
 type Settings = {
   enabled: boolean; amount_sar: number; hold_hours: number;
@@ -85,6 +86,8 @@ export function DepositSettings({ db, salonId, lang, canEdit }: {
       });
     setBusy(false);
     if (rpcError || !data) { setError(t.error); return; }
+    // Deposit shows on the public booking form (volatile cache).
+    requestSalonRevalidate({ salonId });
     setNotice(t.saved);
     void load();
   }
