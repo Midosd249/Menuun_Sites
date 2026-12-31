@@ -22,7 +22,7 @@ export async function GET(
     const db = await createSupabaseServerClient();
     const { data: salon } = await db
       .from("salons")
-      .select("logo_url")
+      .select("logo_url,primary_color")
       .eq("slug", slug)
       .eq("is_active", true)
       .eq("is_published", true)
@@ -34,22 +34,31 @@ export async function GET(
       if (!error && data?.signedUrl
           && isAllowedOgImageUrl(
                data.signedUrl, process.env.NEXT_PUBLIC_SUPABASE_URL)) {
-        // Square processed icon: logo contained with padding on a
-        // split dark/cream background (white and dark logos both
-        // stay visible), always PNG 512x512 for the manifest.
+        // Square processed icon: full-bleed salon colour (matches the
+        // per-salon manifest background/theme, so splash is seamless)
+        // with the logo centred on an ivory rounded plate — dark and
+        // light logos both stay visible, no floating split square.
+        const primary = salon?.primary_color || "";
+        const theme = /^#[0-9a-fA-F]{6}$/.test(primary)
+          ? primary : "#102A22";
         return new ImageResponse(
           (
             <div style={{
               width: "100%", height: "100%", display: "flex",
               alignItems: "center", justifyContent: "center",
-              background:
-                "linear-gradient(180deg, #102A22 50%, #F6F1E7 50%)",
-              padding: 56,
+              background: theme,
+              padding: 64,
             }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={data.signedUrl} alt="" width={400} height={400}
-                style={{ width: "100%", height: "100%",
-                         objectFit: "contain" }} />
+              <div style={{
+                width: "100%", height: "100%", display: "flex",
+                alignItems: "center", justifyContent: "center",
+                background: "#F6F1E7", borderRadius: 84, padding: 36,
+              }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={data.signedUrl} alt="" width={312} height={312}
+                  style={{ width: "100%", height: "100%",
+                           objectFit: "contain" }} />
+              </div>
             </div>
           ),
           { width: 512, height: 512,
