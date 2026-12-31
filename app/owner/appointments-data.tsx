@@ -75,6 +75,10 @@ export type AppointmentRow = {
   deposit_amount_sar?: number | null;
   deposit_deadline?: string | null;
   deposit_decided_at?: string | null;
+  // Group booking (fixes-group migration; absent before it).
+  group_id?: string | null;
+  group_position?: number | null;
+  participant_label?: string | null;
 };
 
 export type AppointmentEvent = {
@@ -344,7 +348,7 @@ export type PageResult = {
 };
 
 const EXTENDED_COLUMNS =
-  "id,salon_id,service_id,barber_id,customer_name,customer_phone,customer_note,starts_at,ends_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,duration_minutes_snapshot,source,created_at,updated_at,booking_code,internal_note,cancellation_reason,archived_at,deposit_status,deposit_amount_sar,deposit_deadline,deposit_decided_at";
+  "id,salon_id,service_id,barber_id,customer_name,customer_phone,customer_note,starts_at,ends_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,duration_minutes_snapshot,source,created_at,updated_at,booking_code,internal_note,cancellation_reason,archived_at,deposit_status,deposit_amount_sar,deposit_deadline,deposit_decided_at,group_id,group_position,participant_label";
 const LEGACY_COLUMNS =
   "id,salon_id,service_id,barber_id,customer_name,customer_phone,customer_note,starts_at,ends_at,status,service_name_ar_snapshot,service_name_en_snapshot,price_sar_snapshot,duration_minutes_snapshot,source,created_at,updated_at";
 // After the batch-3 migration customer_phone is RPC-only (specialist
@@ -496,6 +500,24 @@ export function createAppointmentsAdapter(db: SupabaseClient, salonId: string, r
       },
       degraded: eventsRes.error ? "events-unavailable" : undefined,
     };
+  }
+
+  async function transitionGroup(groupId: string, status: ApptStatus) {
+    // Confirm the whole group at once from the alert popup, through
+    // the same status RPC per child (role checks + notifications).
+    // The deposit guard still blocks confirming while a group
+    // deposit is awaiting its one-tap decision.
+    const { data, error } = await db.from("appointments")
+      .select("id")
+      .eq("salon_id", salonId).eq("group_id", groupId)
+      .in("status", ["pending", "reschedule_requested"])
+      .order("group_position");
+    if (error) throw error;
+    if (!data?.length) throw new Error("APPOINTMENT_NOT_FOUND");
+    for (const row of data as Array<{ id: string }>) {
+      await transition(row.id, status);
+    }
+    return data.length;
   }
 
   async function transition(
@@ -690,7 +712,7 @@ export function createAppointmentsAdapter(db: SupabaseClient, salonId: string, r
   }
 
   return {
-    listPage, listRange, detail, transition, decideDeposit, checkAvailability,
+    listPage, listRange, detail, transition, transitionGroup, decideDeposit, checkAvailability,
     reschedule, saveInternalNotes, createManual, collectPayment, archiveFinished, subscribeAlerts,
   };
 }

@@ -29,7 +29,7 @@ test("owner statistics refresh for appointment changes and include collection/so
   // tone panel (every studio tab); the panel is hosted here.
   assert.match(stats, /ToneSettingsPanel/);
   const alerts = readFileSync(new URL("../app/owner/new-booking-alerts.tsx", import.meta.url), "utf8");
-  assert.match(alerts, /notificationInsertIsNewBooking/);
+  assert.match(alerts, /notificationInsertAlert/);
   const tonePanel = readFileSync(new URL("../app/components/tone-settings.tsx", import.meta.url), "utf8");
   assert.match(tonePanel, /localStorage/);
   assert.match(stats, /This month/);

@@ -16,14 +16,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CalendarCheck, Check, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX2, Check, X } from "lucide-react";
 import { enqueueAlert } from "@/lib/alert-tones.mjs";
 import {
   advancePollCursor, selectBookingAlert,
 } from "@/lib/booking-alerts.mjs";
 import { fmtSar } from "./batch8/format.mjs";
 import { playAlertTone } from "@/app/components/tone-settings";
-import { notificationInsertIsNewBooking } from "./notification-sound.mjs";
+import { notificationInsertAlert } from "./notification-sound.mjs";
 import {
   createAppointmentsAdapter, dayKeyInTz, dayLabel, timeLabel,
   type AppointmentRow, type Lang, type Specialist,
@@ -53,7 +53,14 @@ export default function NewBookingAlerts(props: {
   const adapter = useMemo(
     () => createAppointmentsAdapter(db, salonId, props.role),
     [db, salonId, props.role]);
-  const [queue, setQueue] = useState<AppointmentRow[]>([]);
+  type AlertItem = {
+    id: string; // notification id (dedupe key); poll fallback: appt id
+    variant: "booking" | "cancelled" | "rescheduled";
+    row: AppointmentRow;
+    oldStartsAt?: string | null;
+    newStartsAt?: string | null;
+  };
+  const [queue, setQueue] = useState<AlertItem[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const seenRef = useRef<Set<string>>(new Set());
@@ -61,43 +68,67 @@ export default function NewBookingAlerts(props: {
 
   const t = ar ? {
     title: "حجز جديد",
+    titleCancelled: "ألغى العميل موعده",
+    titleRescheduled: "غيّر العميل موعده",
+    wasTime: "الوقت السابق", newTime: "الوقت الجديد",
     service: "الخدمة", client: "العميل", time: "الوقت",
     specialist: "المختص", price: "السعر", unassigned: "غير مُسند بعد",
-    confirm: "تأكيد الحجز", open: "فتح الموعد", close: "إغلاق",
+    confirm: "تأكيد الحجز", confirmGroup: "تأكيد المجموعة كلها", open: "فتح الموعد", close: "إغلاق",
     confirming: "جارٍ التأكيد…",
     queued: (n: number) => `و${n} ${n === 1 ? "حجز آخر" : "حجوزات أخرى"} في الانتظار`,
     confirmError: "تعذر تأكيد الحجز. افتح الموعد وحاول من هناك.",
   } : {
     title: "New booking",
+    titleCancelled: "Client cancelled",
+    titleRescheduled: "Client rescheduled",
+    wasTime: "Previous time", newTime: "New time",
     service: "Service", client: "Client", time: "Time",
     specialist: "Specialist", price: "Price", unassigned: "Not assigned yet",
-    confirm: "Confirm booking", open: "Open appointment", close: "Close",
+    confirm: "Confirm booking", confirmGroup: "Confirm whole group", open: "Open appointment", close: "Close",
     confirming: "Confirming…",
     queued: (n: number) => `and ${n} more booking${n === 1 ? "" : "s"} waiting`,
     confirmError: "Could not confirm. Open the appointment and try there.",
   };
 
-  const announce = useCallback((row: AppointmentRow) => {
-    if (!row?.id || row.status !== "pending") return;
-    // Staff-created manual bookings are not "new requests" to announce.
-    if (row.source && row.source !== "public_web") return;
-    if (seenRef.current.has(row.id)) return;
-    seenRef.current.add(row.id);
-    // Dedupe already done via seenRef above; enqueueAlert's own queue
-    // check is the second guard (passing seenRef here would reject the
-    // very row we just marked seen).
-    setQueue((prev) => enqueueAlert(prev, row));
-    // Sound is best-effort (browser may still be locked); the popup is
-    // the guarantee while the studio is open.
-    void playAlertTone(STUDIO_TONE_KEY);
+  const announce = useCallback((item: AlertItem) => {
+    const row = item.row;
+    if (!row?.id) return;
+    if (item.variant === "booking") {
+      if (row.status !== "pending") return;
+      // Staff-created manual bookings are not "new requests".
+      if (row.source && row.source !== "public_web") return;
+    }
+    // Dedupe by NOTIFICATION id: booking, cancel and reschedule for
+    // the same appointment each alert exactly once.
+    if (seenRef.current.has(item.id)) return;
+    seenRef.current.add(item.id);
+    setQueue((prev) => enqueueAlert(prev, item));
+    void playAlertTone(STUDIO_TONE_KEY, item.variant);
   }, []);
 
-  const fetchAndAnnounce = useCallback(async (appointmentId: string) => {
-    if (seenRef.current.has(appointmentId)) return;
+  const announceBookingRow = useCallback((row: AppointmentRow) => {
+    announce({ id: "appt:" + row.id, variant: "booking", row });
+  }, [announce]);
+
+  const fetchAndAnnounce = useCallback(async (alert: {
+    variant: AlertItem["variant"]; notificationId: string;
+    appointmentId: string; payload: Record<string, unknown>;
+  }) => {
+    if (seenRef.current.has(alert.notificationId)) return;
     const { data } = await selectBookingAlert((columns) =>
       db.from("appointments").select(columns)
-        .eq("salon_id", salonId).eq("id", appointmentId).maybeSingle());
-    if (data) announce(data as unknown as AppointmentRow);
+        .eq("salon_id", salonId).eq("id", alert.appointmentId).maybeSingle());
+    if (data) {
+      announce({
+        id: alert.notificationId,
+        variant: alert.variant,
+        row: data as unknown as AppointmentRow,
+        oldStartsAt: typeof alert.payload.old_starts_at === "string"
+          ? alert.payload.old_starts_at : null,
+        newStartsAt: typeof alert.payload.new_starts_at === "string"
+          ? alert.payload.new_starts_at : null,
+      });
+    }
   }, [db, salonId, announce]);
 
   useEffect(() => {
@@ -105,10 +136,8 @@ export default function NewBookingAlerts(props: {
       .on("postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: "salon_id=eq." + salonId },
         (payload) => {
-          if (notificationInsertIsNewBooking(payload, salonId)) {
-            const row = payload.new as { appointment_id?: string };
-            if (row.appointment_id) void fetchAndAnnounce(row.appointment_id);
-          }
+          const alert = notificationInsertAlert(payload, salonId);
+          if (alert) void fetchAndAnnounce(alert as never);
         })
       .subscribe();
     const poll = window.setInterval(() => {
@@ -125,14 +154,30 @@ export default function NewBookingAlerts(props: {
           // Full page: advance past it or bookings beyond the first
           // POLL_LIMIT would starve behind already-seen rows forever.
           startedAtRef.current = advancePollCursor(cursor, rows, POLL_LIMIT);
-          for (const row of rows) announce(row);
+          for (const row of rows) announceBookingRow(row);
+        });
+      // Fallback for client cancel/reschedule if Realtime drops:
+      // notifications created after mount, deduped by notification id.
+      void db.from("notifications")
+        .select("id,kind,appointment_id,payload,created_at")
+        .eq("salon_id", salonId)
+        .in("kind", ["appointment_client_cancelled",
+                     "appointment_client_rescheduled"])
+        .gt("created_at", startedAtRef.current)
+        .order("created_at", { ascending: true }).limit(POLL_LIMIT)
+        .then(({ data }) => {
+          for (const n of (data || []) as Record<string, unknown>[]) {
+            const alert = notificationInsertAlert(
+              { new: { ...n, salon_id: salonId } }, salonId);
+            if (alert) void fetchAndAnnounce(alert as never);
+          }
         });
     }, 15000);
     return () => {
       window.clearInterval(poll);
       void db.removeChannel(channel);
     };
-  }, [db, salonId, fetchAndAnnounce, announce]);
+  }, [db, salonId, fetchAndAnnounce, announceBookingRow]);
 
   const current = queue[0] || null;
 
@@ -141,13 +186,18 @@ export default function NewBookingAlerts(props: {
     setError("");
   }
 
-  async function confirm(row: AppointmentRow) {
+  async function confirm(item: AlertItem) {
+    const row = item.row;
     if (busyId) return;
-    setBusyId(row.id);
+    setBusyId(item.id);
     setError("");
     try {
-      await adapter.transition(row.id, "confirmed");
-      dismiss(row.id);
+      if (row.group_id) {
+        await adapter.transitionGroup(row.group_id, "confirmed");
+      } else {
+        await adapter.transition(row.id, "confirmed");
+      }
+      dismiss(item.id);
       props.onChanged();
     } catch {
       setError(t.confirmError);
@@ -158,27 +208,37 @@ export default function NewBookingAlerts(props: {
 
   if (!current) return null;
 
-  const specialist = props.specialists.find((s) => s.id === current.barber_id);
+  const row = current.row;
+  const specialist = props.specialists.find((s) => s.id === row.barber_id);
   const service = ar
-    ? current.service_name_ar_snapshot || current.service_name_en_snapshot
-    : current.service_name_en_snapshot || current.service_name_ar_snapshot;
-  const when = `${dayLabel(dayKeyInTz(current.starts_at, tz), lang, tz, "short")} · ${timeLabel(current.starts_at, lang, tz)}`;
+    ? row.service_name_ar_snapshot || row.service_name_en_snapshot
+    : row.service_name_en_snapshot || row.service_name_ar_snapshot;
+  const fmtWhen = (iso: string) =>
+    `${dayLabel(dayKeyInTz(iso, tz), lang, tz, "short")} · ${timeLabel(iso, lang, tz)}`;
+  const when = fmtWhen(row.starts_at);
+  const title = current.variant === "cancelled" ? t.titleCancelled
+    : current.variant === "rescheduled" ? t.titleRescheduled : t.title;
+  const TitleIcon = current.variant === "cancelled" ? CalendarX2
+    : current.variant === "rescheduled" ? CalendarClock : CalendarCheck;
 
   return (
     <div className={styles.wrap} dir={ar ? "rtl" : "ltr"}>
       <section className={styles.card} role="alert" aria-live="assertive"
-        aria-label={t.title}>
+        aria-label={title}>
         <div className={styles.head}>
-          <strong><CalendarCheck size={18} aria-hidden /> {t.title}</strong>
+          <strong><TitleIcon size={18} aria-hidden /> {title}</strong>
           <button type="button" className={styles.close} aria-label={t.close}
             onClick={() => dismiss(current.id)}>
             <X size={17} aria-hidden />
           </button>
         </div>
         <dl className={styles.details}>
-          <div><dt>{t.client}</dt><dd>{current.customer_name}</dd></div>
+          <div><dt>{t.client}</dt><dd>{row.customer_name}</dd></div>
           <div><dt>{t.service}</dt><dd>{service || "—"}</dd></div>
-          <div><dt>{t.time}</dt><dd>{when}</dd></div>
+          {current.variant === "rescheduled" && current.oldStartsAt ? <>
+          <div><dt>{t.wasTime}</dt><dd>{fmtWhen(current.oldStartsAt)}</dd></div>
+          <div><dt>{t.newTime}</dt><dd>{fmtWhen(current.newStartsAt || row.starts_at)}</dd></div>
+        </> : <div><dt>{t.time}</dt><dd>{when}</dd></div>}
           <div>
             <dt>{t.specialist}</dt>
             <dd>{specialist
@@ -187,8 +247,8 @@ export default function NewBookingAlerts(props: {
           </div>
           <div>
             <dt>{t.price}</dt>
-            <dd>{current.price_sar_snapshot != null
-              ? fmtSar(current.price_sar_snapshot, lang) : "—"}</dd>
+            <dd>{row.price_sar_snapshot != null
+              ? fmtSar(row.price_sar_snapshot, lang) : "—"}</dd>
           </div>
         </dl>
         {queue.length > 1 && (
@@ -196,11 +256,13 @@ export default function NewBookingAlerts(props: {
         )}
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} disabled={busyId === current.id}
-            onClick={() => void confirm(current)}>
-            <Check size={16} aria-hidden />
-            {busyId === current.id ? t.confirming : t.confirm}
-          </button>
+          {current.variant === "booking" && (
+            <button type="button" className={styles.primary} disabled={busyId === current.id}
+              onClick={() => void confirm(current)}>
+              <Check size={16} aria-hidden />
+              {busyId === current.id ? t.confirming : row.group_id ? t.confirmGroup : t.confirm}
+            </button>
+          )}
           <button type="button" className={styles.secondary}
             onClick={() => { dismiss(current.id); props.onOpen(); }}>
             {t.open}

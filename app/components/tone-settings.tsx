@@ -187,8 +187,31 @@ async function playCustom(storageKey: string, volume: number): Promise<boolean> 
  * muted) or when the browser still blocks audio (no gesture yet) — the
  * caller keeps its visual alert either way.
  */
-export async function playAlertTone(storageKey: string): Promise<boolean> {
+// Distinct patterns so staff can tell events apart without looking:
+// booking = the configured tone; cancelled = descending pair;
+// rescheduled = rising shift. Variants respect enabled/muted/volume
+// and never use the custom file (that stays the booking sound).
+const VARIANT_NOTES: Record<string, { hz: number; at: number; dur: number; type: OscillatorType }[]> = {
+  cancelled: [
+    { hz: 659.25, at: 0, dur: 0.22, type: "sine" },
+    { hz: 440, at: 0.2, dur: 0.34, type: "sine" },
+  ],
+  rescheduled: [
+    { hz: 523.25, at: 0, dur: 0.18, type: "triangle" },
+    { hz: 783.99, at: 0.16, dur: 0.18, type: "triangle" },
+    { hz: 523.25, at: 0.34, dur: 0.26, type: "triangle" },
+  ],
+};
+
+export async function playAlertTone(
+  storageKey: string,
+  variant: "booking" | "cancelled" | "rescheduled" = "booking",
+): Promise<boolean> {
   const settings = loadToneSettings(storageKey);
+  if (variant !== "booking") {
+    if (!settings.enabled || settings.muted || settings.volume <= 0) return false;
+    return playBuiltIn(VARIANT_NOTES[variant], settings.volume);
+  }
   const hasCustom = settings.toneId === CUSTOM_TONE_ID
     ? Boolean(await idbGet(storageKey)) : false;
   const chosen = resolvePlayableTone(settings, hasCustom);

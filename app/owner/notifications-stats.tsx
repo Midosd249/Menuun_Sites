@@ -75,6 +75,8 @@ export default function NotificationsStats({ salonId, lang, showRevenue = true, 
   // fallback with generic localized copy.
   const localized = (item: Notice) => {
     const known = item.kind === "appointment_created" ||
+      item.kind === "appointment_client_cancelled" ||
+      item.kind === "appointment_client_rescheduled" ||
       item.kind === "team_invitation_accepted" ||
       item.kind === "team_role_changed" ||
       item.kind === "slug_changed" ||

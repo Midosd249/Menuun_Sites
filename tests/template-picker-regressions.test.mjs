@@ -30,6 +30,6 @@ test("hero video is isolated in the new public-video bucket", async () => {
   const source = await readFile(new URL("../app/owner/hero-video-editor.tsx", import.meta.url), "utf8");
   assert.match(source, /salon-public-video/);
   assert.match(source, /hero_mode/);
-  assert.match(source, /kind:"hero_video"/);
-  assert.match(source, /100 \* 1024 \* 1024/);
+  assert.match(source, /kind:\s*"hero_video"/);
+  assert.match(source, /validateVideoPick/); // 25MB cap in lib/media-errors.mjs
 });

@@ -85,6 +85,15 @@ const copy = {
 } as const;
 type Copy = (typeof copy)["ar"];
 type View = "day" | "week" | "list";
+function groupBadge(a: AppointmentRow, lang: Lang): string {
+  if (!a.group_id) return "";
+  const who = a.participant_label
+    || (a.group_position === 0
+      ? (lang === "en" ? "responsible" : "المسؤول")
+      : `${lang === "en" ? "person" : "شخص"} ${(a.group_position ?? 0) + 1}`);
+  return ` · ${lang === "en" ? "Group" : "مجموعة"}: ${who}`;
+}
+
 type Alert = { key: string; kind: "new" | "cancelled"; appointment: AppointmentRow };
 
 const STATUS_FILTERS = ["all", "pending", "confirmed", "reschedule_requested", "completed", "cancelled", "no_show", "expired"];
@@ -390,7 +399,7 @@ export default function AppointmentsWorkspace(props: {
                 style={{ top: Math.max(0, (start - open) * pxPerMinute), height }}
                 onClick={() => setSelected(a)}
                 aria-label={`${a.customer_name} · ${serviceName(a, lang)} · ${timeLabel(a.starts_at, lang, tz)}`}>
-                <strong><span dir="ltr">{timeLabel(a.starts_at, lang, tz)}</span> · {a.customer_name}</strong>
+                <strong><span dir="ltr">{timeLabel(a.starts_at, lang, tz)}</span> · {a.customer_name}{groupBadge(a, lang)}</strong>
                 <span>{serviceName(a, lang)} · {STATUS_LABELS[displayStatus(a)]?.[lang]}</span>
                 <span dir="ltr">{bookingCode(a)}</span>
               </button>
@@ -413,7 +422,7 @@ export default function AppointmentsWorkspace(props: {
               aria-label={`${a.customer_name} · ${serviceName(a, lang)} · ${timeLabel(a.starts_at, lang, tz)}`}>
               <span className="appt-agenda-time" dir="ltr">{timeLabel(a.starts_at, lang, tz)}</span>
               <span className="appt-agenda-main">
-                <strong>{a.customer_name}</strong>
+                <strong>{a.customer_name}{groupBadge(a, lang)}</strong>
                 <span>{serviceName(a, lang)} · {durationOf(a)} {lang === "ar" ? "دقيقة" : "min"}</span>
               </span>
               <span className="appt-agenda-side">
@@ -489,7 +498,7 @@ export default function AppointmentsWorkspace(props: {
                     <button key={a.id} type="button"
                       className={"appt-week-block appt-block-" + displayStatus(a)}
                       onClick={() => setSelected(a)}>
-                      <strong><span dir="ltr">{timeLabel(a.starts_at, lang, tz)}</span> · {a.customer_name}</strong>
+                      <strong><span dir="ltr">{timeLabel(a.starts_at, lang, tz)}</span> · {a.customer_name}{groupBadge(a, lang)}</strong>
                       <span>{serviceName(a, lang)} · {specialistName(specialists, a.barber_id, lang) || t.unassigned}</span>
                       <span>{STATUS_LABELS[displayStatus(a)]?.[lang]} · <span dir="ltr">{bookingCode(a)}</span></span>
                     </button>
@@ -507,7 +516,7 @@ export default function AppointmentsWorkspace(props: {
     return (
       <article key={a.id} className="owner-appointment appt-card">
         <div className="owner-appointment-title">
-          <strong>{a.customer_name}</strong>
+          <strong>{a.customer_name}{groupBadge(a, lang)}</strong>
           {statusChip(a)}
           <span className="appt-code" dir="ltr">{bookingCode(a)}</span>
         </div>

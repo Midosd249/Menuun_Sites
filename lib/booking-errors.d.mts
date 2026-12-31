@@ -1,5 +1,5 @@
 export type BookingErrorKind =
-  | "conflict" | "outside_hours" | "salon_unavailable" | "service_unavailable"
+  | "conflict" | "outside_hours" | "salon_unavailable" | "service_unavailable" | "idempotency"
   | "barber_unavailable" | "invalid_name" | "invalid_phone" | "note_too_long"
   | "invalid_request" | "subscription_inactive" | "rate_limited"
   | "network" | "server";

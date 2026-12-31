@@ -94,6 +94,7 @@ export async function POST(request: NextRequest) {
           kind: row.kind,
           salonName: sub.locale === "en" ? row.salon_name_en : row.salon_name_ar,
           locale: sub.locale === "en" ? "en" : "ar",
+          eventKey: row.outbox_id,
         });
         const outcome = await sendWebPush(
           { endpoint: valid.endpoint, p256dh: valid.p256dh, auth: valid.auth },

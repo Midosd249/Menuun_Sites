@@ -777,18 +777,11 @@
   .price{font-size:1.125rem}
   .workItem figcaption{font-size:.8125rem}
   .footer{font-size:.8125rem}
-  /* sticky booking bar reuses the existing hero actions structure */
   .site{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
-  .heroActions{position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;
-    display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
-    background:var(--tpl-surface);border-top:1px solid var(--tpl-line);
-    box-shadow:0 -8px 28px rgba(16,22,19,.18)}
-  .heroActions .primaryButton{flex:1}
-  .heroActions .secondaryButton{flex:0 1 auto}
+  .heroActions{position:static;margin-top:30px}
 }
 @media(max-width:360px){
   .shareButton{font-size:.8125rem;padding:10px 12px}
-  .heroActions .secondaryButton{display:none}
 }
 @media(prefers-reduced-motion:reduce){
   .site *, .site *::before, .site *::after{
@@ -807,14 +800,11 @@
       info shared a grid row); give the card one column with explicit rows. */
 .templateAtelier .service{padding-inline:18px;overflow:hidden}
 @media(max-width:640px){
-  .heroActions{position:static;inset-inline:auto;bottom:auto;z-index:auto;margin-top:30px;
-    display:flex;gap:12px;padding:0;background:transparent;border-top:0;box-shadow:none}
-  .hero .heroActions{position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;
-    display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
-    background:var(--tpl-surface);border-top:1px solid var(--tpl-line);
-    box-shadow:0 -8px 28px rgba(16,22,19,.18)}
-  .hero .heroActions .primaryButton{flex:1}
-  .hero .heroActions .secondaryButton{flex:0 1 auto}
+  /* Ahmed fixes 2026-12-31: hero actions stay IN FLOW for every
+     template. The fixed bar is MobileBookingBar, rendered outside
+     the hero (a fixed element inside the transformed heroCopy was
+     trapped/clipped over quickFacts in Blade). */
+  .hero .heroActions{position:static;inset-inline:auto;bottom:auto;z-index:auto;margin-top:30px;display:flex;gap:12px;flex-wrap:wrap;padding:0;background:transparent;border-top:0;box-shadow:none}
   .templateRose .service{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto}
   .templateRose .serviceIndex{grid-column:1;grid-row:1;padding:16px 18px 0}
   .templateRose .serviceInfo{grid-column:1;grid-row:2}
@@ -1150,7 +1140,7 @@
 .templateMajlis .footer>a:last-child:hover{color:var(--majlis-copper)}
 /* Sticky booking bar (majlis-only JSX): replaces the generic fixed hero
    actions on phones with a calmer name + book bar; hidden on desktop. */
-.majlisBar{display:none}
+.mobileBar{display:none}
 @keyframes majlisRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(max-width:900px){
   .templateMajlis .hero{grid-template-columns:1fr;align-items:start}
@@ -1182,10 +1172,10 @@
   .templateMajlis .serviceAction{flex:1}
   .templateMajlis{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   /* Hidden until the hero is scrolled past (IntersectionObserver in
-     majlis-bar.tsx adds .majlisBarVisible): over the hero it would
+     majlis-bar.tsx adds .mobileBarVisible): over the hero it would
      duplicate the hero's own booking buttons. Server-rendered hidden,
      so no flash; visibility keeps it out of the tab order. */
-  .majlisBar{position:fixed;inset-inline:0;bottom:0;z-index:40;
+  .mobileBar{position:fixed;inset-inline:0;bottom:0;z-index:40;
     display:flex;align-items:center;gap:14px;
     transform:translateY(110%);opacity:0;visibility:hidden;pointer-events:none;
     transition:transform .28s ease,opacity .28s ease,visibility 0s .28s;
@@ -1193,25 +1183,25 @@
     background:rgba(36,56,46,.97);color:#F3EEE6;
     border-top:1px solid rgba(200,155,106,.55);
     box-shadow:0 -10px 32px rgba(20,32,26,.28)}
-  .majlisBarText{min-width:0;flex:1}
-  .majlisBarText strong{display:block;font-family:var(--tpl-heading);font-weight:600;
+  .mobileBarText{min-width:0;flex:1}
+  .mobileBarText strong{display:block;font-family:var(--tpl-heading);font-weight:600;
     font-size:1rem;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .majlisBarText small{display:block;color:#D9D2BF;font-size:.8125rem;line-height:1.6;
+  .mobileBarText small{display:block;color:#D9D2BF;font-size:.8125rem;line-height:1.6;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .majlisBar a{display:inline-flex;align-items:center;justify-content:center;min-height:52px;
+  .mobileBar a{display:inline-flex;align-items:center;justify-content:center;min-height:52px;
     padding:12px 24px;background:#F3EEE6;color:#24382E;border-radius:2px;
     font-size:1rem;font-weight:800;white-space:nowrap}
-  .majlisBarVisible{transform:none;opacity:1;visibility:visible;pointer-events:auto;
+  .mobileBarVisible{transform:none;opacity:1;visibility:visible;pointer-events:auto;
     transition:transform .28s ease,opacity .28s ease}
 }
 @media(max-width:360px){
   .templateMajlis .hero h1{font-size:2.375rem}
-  .majlisBarText small{display:none}
-  .majlisBar a{padding-inline:18px}
+  .mobileBarText small{display:none}
+  .mobileBar a{padding-inline:18px}
 }
 @media(prefers-reduced-motion:reduce){
   .templateMajlis .heroCopy,.templateMajlis .heroVisual{animation:none}
-  .majlisBar,.majlisBarVisible{transition:none}
+  .mobileBar,.mobileBarVisible{transition:none}
 }
 
 /* ==========================================================================
@@ -1332,8 +1322,8 @@
   .templateMajlis .heroCopy{padding-top:38svh}
   .templateMajlis .service{grid-template-columns:none}
   .templateMajlis .serviceIndex,.templateMajlis .serviceInfo,.templateMajlis .price,.templateMajlis .serviceActions{grid-column:auto;grid-row:auto}
-  .majlisBar{background:rgba(8,16,11,.96);border-top-color:rgba(200,155,106,.6)}
-  .majlisBar a{background:#C89B6A;color:#14100A;border-radius:999px;font-weight:900}
+  .mobileBar{background:rgba(8,16,11,.96);border-top-color:rgba(200,155,106,.6)}
+  .mobileBar a{background:#C89B6A;color:#14100A;border-radius:999px;font-weight:900}
 }
 @media(prefers-reduced-motion:reduce){
   .majlisMarquee span{animation:none}
@@ -1408,3 +1398,49 @@
 .templateMajlis .majlisMasthead{padding-inline:0}
 .templateMajlis .majlisLogoPlate{width:100%;border-radius:0}
 .templateMajlis [class*="ai-assistant_root__"] button{background:#24382E;color:#F3E9D2}
+
+/* MobileBookingBar per-template skin (all templates, phones only).
+   The bar lives OUTSIDE the hero; heroActions are in-flow. */
+@media(max-width:640px){
+  .site{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .templateRose .mobileBar{background:rgba(12,13,14,.97);border-top:3px solid #FF6A26;color:#F5EFE6}
+  .templateRose .mobileBar a{background:#FF6A26;color:#0C0D0E;border-radius:0}
+  .templateRose .mobileBarText small{color:#C9BBA8}
+  .templateOasis .mobileBar{background:rgba(255,251,246,.97);border-top:1px solid #E4D5C4;color:#3E2F28;box-shadow:0 -10px 32px rgba(62,47,40,.16)}
+  .templateOasis .mobileBar a{background:#405C46;color:#FFFDF8;border-radius:999px}
+  .templateOasis .mobileBarText small{color:#7A6A5E}
+  .templateAtelier .mobileBar{background:var(--stage-paper,#F6F1E7);border-top:3px solid var(--stage-ink,#141414);color:var(--stage-ink,#141414)}
+  .templateAtelier .mobileBar a{background:var(--stage-ink,#141414);color:var(--stage-paper,#F6F1E7);border-radius:0}
+  .templateAtelier .mobileBarText small{color:#5A5548}
+}
+
+.demoBadge{position:relative;z-index:5;display:flex;justify-content:center;padding:7px 16px;background:#FB5817;color:#1F2022;font-size:.8125rem;font-weight:800;text-align:center}
+
+/* Group booking */
+.groupToggle{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.groupEditor{display:grid;gap:12px;margin-bottom:14px}
+.groupPerson{display:grid;gap:8px;padding:12px;border:1px solid var(--line,#ddd);border-radius:14px}
+.groupPerson label{display:grid;gap:6px;font-size:.92rem}
+.groupModes{display:grid;gap:8px;border:1px solid var(--line,#ddd);border-radius:14px;padding:12px}
+.groupModes label{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.groupModes small{opacity:.75}
+
+/* Group booking round-2 polish: 16px fields (no iOS zoom), 44px+
+   touch targets, readable slot data, theme-neutral person cards. */
+.groupToggle button{min-height:48px;padding:10px 20px;font-size:15px;font-weight:700}
+.groupPerson{background:rgba(127,127,127,.07);color:inherit}
+.groupPerson label{font-size:14px}
+.groupPerson select,.groupPerson input{box-sizing:border-box;width:100%;min-height:48px;padding:10px 12px;font-size:16px;color:inherit;background:rgba(127,127,127,.10);border:1px solid rgba(127,127,127,.45);border-radius:10px}
+.groupPerson button{min-height:44px}
+.groupModes label{min-height:44px;padding:8px 4px;font-size:15px;cursor:pointer}
+.groupModes input[type=radio]{width:22px;height:22px;flex:0 0 auto}
+.groupModes small{font-size:13px}
+.slotGrid .slotButton small,.slotGrid .slotSelected small{font-size:13px}
+.slotButton,.slotSelected{min-height:52px}
+.groupConfirmList{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px;text-align:start;font-size:14px;line-height:1.9}
+.templateOasis .groupPerson select,.templateOasis .groupPerson input{background:#fff;color:#252c25}
+
+/* Booking bar: salon name wraps (never ellipsis-truncated). */
+.mobileBarText strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:.9375rem;line-height:1.45}
+.mobileBarText small{white-space:normal;overflow:visible;text-overflow:clip}
+.demoBadgeInline{display:inline-block;margin:10px 0;padding:6px 12px;border-radius:999px;background:#FB5817;color:#fff;font-size:13px;font-weight:700}

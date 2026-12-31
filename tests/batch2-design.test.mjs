@@ -146,5 +146,6 @@ test("salon templates carry their identity tokens and featured badge", () => {
   assert.match(layer, /\.templateAtelier\{[^}]*--tpl-bg:#211D19/);
   assert.match(layer, /\.templateAtelier\{[^}]*--tpl-accent:#E0A878/);
   assert.match(layer, /\.featuredBadge\{/);
-  assert.match(layer, /\.heroActions\{position:fixed/, "mobile sticky booking bar missing");
+  assert.match(salon, /\.mobileBar\{position:fixed/, "mobile booking bar missing");
+  assert.doesNotMatch(salon, /\.hero \.heroActions\{position:fixed/, "hero actions must stay in flow");
 });

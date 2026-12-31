@@ -25,7 +25,7 @@ test("sound+popup live in the global alerts component; panel enables audio by ge
   // Detection: notifications Realtime + 15s visible-tab poll fallback,
   // only bookings created after mount, deduped by appointment id.
   assert.match(alertsSource, /postgres_changes/);
-  assert.match(alertsSource, /notificationInsertIsNewBooking/);
+  assert.match(alertsSource, /notificationInsertAlert/);
   assert.match(alertsSource, /startedAtRef/);
   assert.match(alertsSource, /15000/);
   assert.match(alertsSource, /seenRef/);

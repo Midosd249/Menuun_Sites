@@ -4,11 +4,20 @@ import { Facebook, Globe, ImagePlus, Instagram, MapPin, Trash2, Upload, Youtube 
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resolveMediaUrls } from "@/lib/media-url.mjs";
 import { buildDirections, parseCoordinatesInput, validCoordinates } from "@/lib/maps.mjs";
+import {
+  ConsentBar, ConsentSheet, ConfirmSheet, MediaToast,
+  scheduleDeferredDelete, useMediaConsent, useMediaToast,
+} from "./media-shared";
+import {
+  GALLERY_LIMIT, mediaErrorMessage, validateImagePick,
+} from "@/lib/media-errors.mjs";
 
 const BUCKET = "salon-public-media";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ACCEPTED_IMAGES = "image/jpeg,image/png,image/webp,image/avif";
-type MediaAsset = { id: string; kind: string; storage_path: string; public_url: string | null; alt_ar: string | null; alt_en: string | null; sort_order: number };
+// HEIC is pickable on purpose: the owner then gets an Arabic
+// explanation + conversion steps instead of a silently greyed file.
+const ACCEPTED_IMAGES = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif";
+type MediaAsset = { id: string; kind: string; storage_path: string; public_url: string | null; alt_ar: string | null; alt_en: string | null; sort_order: number; mime_type?: string; byte_size?: number; is_active?: boolean; is_public?: boolean; created_by?: string | null };
 type ServiceAsset = { id: string; name_ar: string; image_url?: string | null; price_sar: number; duration_minutes: number; is_active?: boolean };
 type BarberAsset = { id: string; display_name: string; image_url?: string | null; bio_ar: string | null; is_active?: boolean };
 type SocialLinks = { instagram_url: string; tiktok_url: string; snapchat_url: string; facebook_url: string; google_maps_url: string; website_url: string; x_url: string; youtube_url: string };
@@ -16,8 +25,8 @@ const EMPTY_LINKS: SocialLinks = { instagram_url: "", tiktok_url: "", snapchat_u
 
 function safeName(name: string) { return name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-90) || "image"; }
 function validateImage(file: File) {
-  if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) throw new Error("استخدم صورة بصيغة JPG أو PNG أو WebP أو AVIF.");
-  if (file.size > MAX_FILE_SIZE) throw new Error("الحد الأقصى لحجم الصورة 10 ميجابايت.");
+  const problem = validateImagePick(file, "ar");
+  if (problem) throw new Error(problem);
 }
 function normalizeUrl(value: string) {
   const trimmed = value.trim();
@@ -67,7 +76,25 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // Explicit consent before any photo is uploaded for public display.
-  const [mediaConsent, setMediaConsent] = useState(false);
+  // Shared across every editor copy + the video editor (one gate).
+  const [mediaConsent, setMediaConsent] = useMediaConsent(salonId);
+  const { toasts, show: showToast, dismiss: dismissToast } = useMediaToast();
+  const [consentSheet, setConsentSheet] = useState(false);
+  const [pendingInput, setPendingInput] = useState<HTMLInputElement | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    title: string; body: string; confirmLabel: string;
+    thumbUrl?: string | null; itemName?: string | null;
+    run: () => Promise<void>;
+  } | null>(null);
+  // Upload labels stay tappable without consent: the tap explains
+  // itself via the consent sheet instead of doing nothing silently.
+  const guardConsent = (event: { preventDefault: () => void; currentTarget: HTMLElement }) => {
+    if (mediaConsent || !canEdit) return;
+    event.preventDefault();
+    setPendingInput(
+      event.currentTarget.querySelector<HTMLInputElement>('input[type="file"]'));
+    setConsentSheet(true);
+  };
   const [signedUrls, setSignedUrls] = useState<Map<string, string>>(new Map());
   const displayUrl = (url: string | null) => (url ? signedUrls.get(url) || url : url);
   useEffect(() => {
@@ -85,7 +112,14 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     }).then(resolved => { if (live) setSignedUrls(resolved); }).catch(() => {});
     return () => { live = false; };
   }, [db, logoUrl, heroMedia, locationMedia, media, services, barbers]);
-  const [notice, setNotice] = useState("");
+  const [, setNoticeState] = useState("");
+  const setNotice = (
+    text: string, undo?: (() => void) | null,
+    kind: "success" | "error" = "success",
+  ) => {
+    setNoticeState(text);
+    if (text) showToast(text, undo, kind);
+  };
 
   async function load() {
     // Fault-isolated: each query settles on its own. One failing query
@@ -93,7 +127,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     // inactive services/profiles stay visible here so their photos can
     // still be managed. Errors surface as a notice, not as fake emptiness.
     const [mediaResult, serviceResult, barberResult, socialResult, coordsResult] = await Promise.all([
-      db.from("media_assets").select("id,kind,storage_path,public_url,alt_ar,alt_en,sort_order").eq("salon_id", salonId).in("kind", ["gallery", "hero_poster", "location_image"]).order("sort_order"),
+      db.from("media_assets").select("id,kind,storage_path,public_url,alt_ar,alt_en,sort_order,mime_type,byte_size,is_active,is_public,created_by").eq("salon_id", salonId).in("kind", ["gallery", "hero_poster", "location_image"]).order("sort_order"),
       db.from("services").select("id,name_ar,image_url,price_sar,duration_minutes,is_active").eq("salon_id", salonId).order("sort_order"),
       db.from("barbers").select("id,display_name,image_url,bio_ar,is_active").eq("salon_id", salonId).order("sort_order"),
       db.from("salons").select("id,instagram_url,tiktok_url,snapchat_url,facebook_url,google_maps_url,website_url,x_url,youtube_url").eq("id", salonId).maybeSingle(),
@@ -161,7 +195,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     if (failures.length) setNotice((lang === "ar" ? "تعذر تحميل بعض بيانات الصور: " : "Some photo data failed to load: ") + failures.join(" · "));
   }
 
-  useEffect(() => { setLogoUrl(initialLogoUrl); let live = true; load().catch(e => live && setNotice(e?.message || "تعذر تحميل الصور.")); return () => { live = false; }; }, [salonId, initialLogoUrl]);
+  useEffect(() => { setLogoUrl(initialLogoUrl); let live = true; load().catch(e => live && setNotice(mediaErrorMessage(e, lang), null, "error")); return () => { live = false; }; }, [salonId, initialLogoUrl]);
 
   async function uploadLogo(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget, file = input.files?.[0]; input.value = "";
@@ -177,39 +211,94 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
       const url = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
       const { data, error } = await db.from("salons").update({ logo_url: url }).eq("id", salonId).select("id").maybeSingle();
       if (error || !data) { await db.storage.from(BUCKET).remove([path]); if (error) throw error; throw new Error("لا توجد صلاحية لتعديل هذا الصالون."); }
-      setLogoUrl(url); setNotice("تم تحديث شعار الصالون.");
-    } catch (e: any) { setNotice(e?.message || "تعذر رفع الشعار."); }
-    finally { setBusy(false); }
-  }
-
-  async function removeLogo() {
-    if (busy || !logoUrl || !window.confirm("هل تريد إزالة شعار الصالون؟")) return;
-    setBusy(true); setNotice("");
-    try {
-      const { data, error } = await db.from("salons").update({ logo_url: null }).eq("id", salonId).select("id").maybeSingle();
-      if (error) throw error;
-      if (!data) throw new Error("لا توجد صلاحية لتعديل هذا الصالون.");
       const oldPath = pathFromPublicUrl(logoUrl);
-      if (oldPath) await db.storage.from(BUCKET).remove([oldPath]);
-      setLogoUrl(null); setNotice("تمت إزالة الشعار.");
-    } catch (e: any) { setNotice(e?.message || "تعذر إزالة الشعار."); }
+      setLogoUrl(url); setNotice("تم تحديث شعار الصالون.");
+      if (oldPath && oldPath !== path) void db.storage.from(BUCKET).remove([oldPath]);
+    } catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
     finally { setBusy(false); }
   }
 
-  async function removeTargetImage(kind: "services" | "barbers", item: ServiceAsset | BarberAsset) {
-    if (busy || !window.confirm("هل تريد إزالة الصورة الحالية؟")) return;
-    setBusy(true); setNotice("");
-    try {
-      const table = kind === "services" ? "services" : "barbers";
-      const { data, error } = await db.from(table).update({ image_url: null }).eq("id", item.id).eq("salon_id", salonId).select("id").maybeSingle();
-      if (error) throw error;
-      if (!data) throw new Error("لا توجد صلاحية لتعديل هذا العنصر.");
-      const oldPath = pathFromPublicUrl(item.image_url ?? null);
-      if (oldPath) await db.storage.from(BUCKET).remove([oldPath]);
-      await load();
-      setNotice("تمت إزالة الصورة وسيظهر بديل مناسب في الصفحة.");
-    } catch (e: any) { setNotice(e?.message || "تعذر إزالة الصورة."); }
-    finally { setBusy(false); }
+  // Deferred storage cleanup: the file survives the undo window.
+  function deferStorageDelete(path: string | null) {
+    if (!path) return () => {};
+    // Registry flushes on pagehide so closing the tab does not
+    // orphan the file (best effort; see media-shared).
+    return scheduleDeferredDelete(() => {
+      void db.storage.from(BUCKET).remove([path]);
+    });
+  }
+
+  function removeLogo() {
+    if (busy || !logoUrl) return;
+    const snapshot = logoUrl;
+    setPendingDelete({
+      thumbUrl: displayUrl(snapshot), itemName: "شعار الصالون",
+      title: "إزالة شعار الصالون؟",
+      body: "سيختفي الشعار من صفحة صالونك فوراً ويظهر بديل نصي. يمكنك التراجع خلال ٣٠ ثانية بعد الإزالة.",
+      confirmLabel: "إزالة الشعار",
+      run: async () => {
+        setBusy(true);
+        try {
+          const { data, error } = await db.from("salons").update({ logo_url: null }).eq("id", salonId).select("id").maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("لا توجد صلاحية لتعديل هذا الصالون.");
+          setLogoUrl(null);
+          const cancelDelete = deferStorageDelete(pathFromPublicUrl(snapshot));
+          setNotice("تمت إزالة الشعار.", () => {
+            cancelDelete();
+            void db.from("salons").update({ logo_url: snapshot })
+              .eq("id", salonId).is("logo_url", null).select("id")
+              .then(({ data }) => {
+                if (data?.length) {
+                  setLogoUrl(snapshot); setNotice("تمت استعادة الشعار.");
+                } else {
+                  setNotice("لم تُستعد: يوجد شعار أحدث الآن.", null, "error");
+                }
+              });
+          });
+        } catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
+        finally { setBusy(false); }
+      },
+    });
+  }
+
+  function removeTargetImage(kind: "services" | "barbers", item: ServiceAsset | BarberAsset) {
+    if (busy) return;
+    const snapshot = item.image_url ?? null;
+    setPendingDelete({
+      thumbUrl: displayUrl(snapshot),
+      itemName: kind === "services"
+        ? (item as ServiceAsset).name_ar
+        : (item as BarberAsset).display_name,
+      title: "إزالة الصورة الحالية؟",
+      body: "ستختفي الصورة من صفحة صالونك فوراً ويظهر بديل مناسب. يمكنك التراجع خلال ٣٠ ثانية بعد الإزالة.",
+      confirmLabel: "إزالة الصورة",
+      run: async () => {
+        setBusy(true);
+        try {
+          const table = kind === "services" ? "services" : "barbers";
+          const { data, error } = await db.from(table).update({ image_url: null }).eq("id", item.id).eq("salon_id", salonId).select("id").maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("لا توجد صلاحية لتعديل هذا العنصر.");
+          await load();
+          const cancelDelete = deferStorageDelete(pathFromPublicUrl(snapshot));
+          setNotice("تمت إزالة الصورة وسيظهر بديل مناسب في الصفحة.", () => {
+            cancelDelete();
+            void db.from(table).update({ image_url: snapshot })
+              .eq("id", item.id).eq("salon_id", salonId)
+              .is("image_url", null).select("id")
+              .then(async ({ data }) => {
+                await load();
+                setNotice(data?.length
+                  ? "تمت استعادة الصورة."
+                  : "لم تُستعد: توجد صورة أحدث الآن.",
+                  null, data?.length ? "success" : "error");
+              });
+          });
+        } catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
+        finally { setBusy(false); }
+      },
+    });
   }
 
   async function uploadGallery(event: ChangeEvent<HTMLInputElement>) {
@@ -218,6 +307,9 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     try {
+      if (media.length + files.length > GALLERY_LIMIT) {
+        throw new Error(`وصل معرض الصور إلى الحد الأقصى (${GALLERY_LIMIT} صورة). احذف صورة قديمة أولاً ثم أضف الجديدة.`);
+      }
       for (const file of files) validateImage(file);
       const { data: { user } } = await db.auth.getUser();
       for (const [index, file] of files.entries()) {
@@ -229,7 +321,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
         if (error) { await db.storage.from(BUCKET).remove([path]); throw error; }
       }
       await load(); setNotice("تم رفع الصور وإضافتها إلى معرض الصالون.");
-    } catch (e: any) { setNotice(e?.message || "تعذر رفع الصور."); }
+    } catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
     finally { setBusy(false); }
   }
 
@@ -277,20 +369,26 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
         throw new Error("لا توجد صلاحية لحفظ الصورة.");
       }
       if (current) {
-        const { error: deleteError } = await db.from("media_assets").delete().eq("id", current.id).eq("salon_id", salonId);
-        if (deleteError) throw deleteError;
+        // Atomic-feeling replace: old row deactivated + unpublished
+        // first (public page only reads active+public), file removed
+        // after; a failure leaves the new image live, never the old.
+        const { error: deactivateError } = await db.from("media_assets")
+          .update({ is_active: false, is_public: false })
+          .eq("id", current.id).eq("salon_id", salonId);
+        if (deactivateError) throw deactivateError;
         const oldPath = pathFromPublicUrl(current.public_url);
         if (oldPath) await db.storage.from(BUCKET).remove([oldPath]);
+        await db.from("media_assets").delete().eq("id", current.id).eq("salon_id", salonId);
       }
       await load();
       setNotice(isHero ? "تم تحديث الصورة الرئيسية." : "تم تحديث صورة الموقع.");
-    } catch (e: any) { setNotice(e?.message || "تعذر رفع الصورة."); }
+    } catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
     finally { setBusy(false); }
   }
 
   async function saveAltText(item: MediaAsset, field: "alt_ar" | "alt_en", value: string) {
     const { error } = await db.from("media_assets").update({ [field]: value.trim() || null }).eq("id", item.id).eq("salon_id", salonId);
-    if (error) { setNotice(error.message || "تعذر حفظ النص البديل."); return; }
+    if (error) { setNotice(mediaErrorMessage(error, lang), null, "error"); return; }
     await load();
     setNotice("تم حفظ النص البديل للصورة.");
   }
@@ -301,7 +399,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     try { await uploadTargetImage(file, "services", service.id, service.image_url ?? null); await load(); setNotice("تم تحديث صورة الخدمة: " + service.name_ar); }
-    catch (e: any) { setNotice(e?.message || "تعذر رفع صورة الخدمة."); }
+    catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
     finally { setBusy(false); }
   }
 
@@ -311,23 +409,53 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     if (!mediaConsent) { setNotice("أكّد أولاً أن لديك حق نشر الصور المرفوعة."); return; }
     setBusy(true); setNotice("");
     try { await uploadTargetImage(file, "barbers", barber.id, barber.image_url ?? null); await load(); setNotice("تم تحديث صورة الحلاق: " + barber.display_name); }
-    catch (e: any) { setNotice(e?.message || "تعذر رفع صورة الحلاق."); }
+    catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
     finally { setBusy(false); }
   }
 
-  async function removeImage(item: MediaAsset) {
-    if (busy || !window.confirm("هل تريد حذف هذه الصورة من معرض الصالون؟")) return;
-    setBusy(true); setNotice("");
-    try {
-      const { data, error } = await db.from("media_assets").delete().eq("id", item.id).eq("salon_id", salonId).select("id").maybeSingle();
-      if (error) throw error;
-      if (!data) throw new Error("لا توجد صلاحية لحذف هذه الصورة.");
-      const ownedPath = pathFromPublicUrl(item.public_url);
-      const { error: storageError } = ownedPath ? await db.storage.from(BUCKET).remove([ownedPath]) : { error: null };
-      await load();
-      setNotice(storageError ? "أزيلت الصورة من الصفحة، لكن تعذر تنظيف ملف التخزين." : "تم حذف الصورة.");
-    } catch (e: any) { setNotice(e?.message || "تعذر حذف الصورة."); }
-    finally { setBusy(false); }
+  function removeImage(item: MediaAsset) {
+    if (busy) return;
+    setPendingDelete({
+      thumbUrl: displayUrl(item.public_url),
+      itemName: item.alt_ar || item.storage_path.split("/").pop() || null,
+      title: item.kind === "gallery" ? "حذف هذه الصورة من المعرض؟" : "حذف هذه الصورة؟",
+      body: "ستختفي الصورة من صفحة صالونك فوراً. يمكنك التراجع خلال ٣٠ ثانية بعد الحذف، وبعدها يُحذف الملف نهائياً.",
+      confirmLabel: "حذف الصورة",
+      run: async () => {
+        setBusy(true);
+        try {
+          const { data, error } = await db.from("media_assets").delete().eq("id", item.id).eq("salon_id", salonId).select("id").maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("لا توجد صلاحية لحذف هذه الصورة.");
+          await load();
+          const cancelDelete = deferStorageDelete(pathFromPublicUrl(item.public_url));
+          setNotice("تم حذف الصورة.", () => {
+            cancelDelete();
+            if (item.kind === "gallery" && media.length >= GALLERY_LIMIT) {
+              setNotice("لم تُستعد: المعرض ممتلئ الآن.", null, "error");
+              return;
+            }
+            void db.from("media_assets").insert({
+              id: item.id, salon_id: salonId, kind: item.kind,
+              storage_path: item.storage_path, public_url: item.public_url,
+              mime_type: item.mime_type || "image/jpeg",
+              byte_size: item.byte_size || 1,
+              alt_ar: item.alt_ar, alt_en: item.alt_en,
+              sort_order: item.sort_order,
+              is_active: item.is_active ?? true,
+              is_public: item.is_public ?? true,
+              created_by: item.created_by ?? null,
+            }).then(async ({ error: undoError }) => {
+              await load();
+              setNotice(undoError
+                ? "تعذرت الاستعادة التلقائية؛ ارفع الصورة من جديد."
+                : "تمت استعادة الصورة.");
+            });
+          });
+        } catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
+        finally { setBusy(false); }
+      },
+    });
   }
 
   function extractCoordinates() {
@@ -403,7 +531,7 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
         : extendedDropped
         ? (lang === "ar" ? "حُفظت الروابط، عدا X وYouTube: فعّل الدفعة 2 (تحديث قاعدة البيانات) لحفظهما." : "Links saved except X and YouTube: activate batch 2 (database update) to save those.")
         : (lang === "ar" ? "تم حفظ روابط التواصل والموقع والإحداثيات." : "Social links, location and coordinates saved."));
-    } catch (e: any) { setNotice(e?.message || "تعذر حفظ الروابط."); }
+    } catch (e: any) { setNotice(mediaErrorMessage(e, lang), null, "error"); }
     finally { setBusy(false); }
   }
 
@@ -411,17 +539,14 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}><ImagePlus size={19}/><h2 style={{margin:0}}>صور وهوية الصالون</h2></div>
     <p style={{fontSize:12,color:"#5f6459",lineHeight:1.9,marginTop:0}}>أدر صور الهوية والخدمات والفريق ومعرض الأعمال وصورة الموقع من هنا. الصور لا تظهر للزوار إلا بعد نشر الصفحة، وعند إلغاء النشر تتوقف روابطها عن العمل.</p>
     {!canEdit && <p className="owner-readonly-reason" role="status">{lang === "ar" ? "دورك الحالي للاطّلاع على الصور والروابط فقط؛ تحرير المحتوى للمالك أو المدير." : "Your current role can view photos and links only; content editing is for the owner or manager."}</p>}
-    <label style={{display:"flex",gap:10,alignItems:"center",minHeight:48,fontSize:13,lineHeight:1.9,margin:"0 0 18px",cursor:"pointer"}}>
-      <input type="checkbox" checked={mediaConsent} disabled={!canEdit} onChange={e=>setMediaConsent(e.target.checked)} style={{width:26,height:26,flex:"0 0 auto",accentColor:"#245443"}} />
-      <span>أؤكد أن لدي حق نشر الصور التي أرفعها، بما فيها موافقة الأشخاص الظاهرين فيها. لن تُفعَّل أزرار الرفع قبل هذا التأكيد.</span>
-    </label>
-    <div className="menuun-media-logo">{logoUrl?<img src={displayUrl(logoUrl) || undefined} alt="شعار الصالون الحالي"/>:<div className="menuun-media-placeholder">لا يوجد شعار بعد</div>}<div><strong>شعار الصالون — يملأ أعلى صفحتك بالكامل</strong><small>JPG أو PNG أو WebP أو AVIF — حتى 10 ميجابايت</small><small style={{lineHeight:1.9}}>إرشادات الشعار: المقاس المثالي أفقي عريض 1600×600 بكسل على الأقل (أو مربع 1200×1200)، ويفضّل PNG بخلفية شفافة لشعار نصي. صورتك ستملأ لوحة الهوية كاملة في كل القوالب وتُقصّ من الأطراف عند اختلاف المقاس، فضع الشعار/الوجه في المنتصف واترك هامشاً حوله. المعاينة بجانبها تُظهر كيف ستملأ اللوحة فعلياً. / Logo guide: wide 1600×600px or square 1200×1200, transparent PNG preferred; it always fills the identity plate and is cropped at the edges, so keep the subject centred.</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{busy?"جارٍ العمل…":"رفع / استبدال الشعار"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={uploadLogo}/></label>{logoUrl&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={removeLogo}><Trash2 size={14}/> إزالة الشعار</button>}</div></div>
+    <ConsentBar lang={lang} consent={mediaConsent} canEdit={canEdit} onChange={setMediaConsent} />
+    <div className="menuun-media-logo">{logoUrl?<img src={displayUrl(logoUrl) || undefined} alt="شعار الصالون الحالي"/>:<div className="menuun-media-placeholder">لا يوجد شعار بعد</div>}<div><strong>شعار الصالون — يملأ أعلى صفحتك بالكامل</strong><small>JPG أو PNG أو WebP أو AVIF — حتى 10 ميجابايت</small><small style={{lineHeight:1.9}}>إرشادات الشعار: المقاس المثالي أفقي عريض 1600×600 بكسل على الأقل (أو مربع 1200×1200)، ويفضّل PNG بخلفية شفافة لشعار نصي. صورتك ستملأ لوحة الهوية كاملة في كل القوالب وتُقصّ من الأطراف عند اختلاف المقاس، فضع الشعار/الوجه في المنتصف واترك هامشاً حوله. المعاينة بجانبها تُظهر كيف ستملأ اللوحة فعلياً. / Logo guide: wide 1600×600px or square 1200×1200, transparent PNG preferred; it always fills the identity plate and is cropped at the edges, so keep the subject centred.</small><label className="owner-small-primary menuun-upload-button" onClick={guardConsent}><Upload size={14}/>{busy?"جارٍ العمل…":"رفع / استبدال الشعار"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!canEdit} onChange={uploadLogo}/></label>{logoUrl&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={removeLogo}><Trash2 size={14}/> إزالة الشعار</button>}</div></div>
 
     <div className="menuun-owner-media-grid" style={{marginTop:20}}>
       {([{kind:"hero_poster",title:"الصورة الرئيسية",item:heroMedia},{kind:"location_image",title:"صورة الموقع",item:locationMedia}] as const).map(slot=><article className="menuun-owner-media-card" key={slot.kind}>
         {slot.item?.public_url?<img src={displayUrl(slot.item.public_url) || undefined} alt={slot.item.alt_ar||slot.title}/>:<div className="menuun-media-placeholder">{slot.title}</div>}
         <div><strong>{slot.title}</strong><small>{slot.kind==="hero_poster"?"تظهر في واجهة الصالون الرئيسية.":"تظهر في نهاية الصفحة بجوار معلومات الموقع."}</small>
-          <label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{slot.item?"استبدال الصورة":"إضافة صورة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={e=>uploadSpecialImage(e,slot.kind,slot.item)}/></label>
+          <label className="owner-small-primary menuun-upload-button" onClick={guardConsent}><Upload size={14}/>{slot.item?"استبدال الصورة":"إضافة صورة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!canEdit} onChange={e=>uploadSpecialImage(e,slot.kind,slot.item)}/></label>
           {slot.item&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeImage(slot.item!)}><Trash2 size={14}/> حذف الصورة</button>}
           {slot.item&&<><label>النص البديل بالعربية<input defaultValue={slot.item.alt_ar||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(slot.item!,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={slot.item.alt_en||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(slot.item!,"alt_en",e.currentTarget.value)}/></label></>}
         </div>
@@ -431,19 +556,19 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الخدمات</h3>
       {!serviceImagesAvailable && <p role="status" className="owner-notice">تحديث قاعدة البيانات مطلوب لحفظ صور الخدمات. الصور الاسترشادية ستبقى ظاهرة إلى حين تطبيق التحديث.</p>}
-      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={displayUrl(service.image_url) || undefined} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س{service.is_active === false ? " · غير نشطة" : ""}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!serviceImagesAvailable||!canEdit} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      <div className="menuun-owner-media-grid">{services.map(service=><article className="menuun-owner-media-card" key={service.id}>{service.image_url?<img src={displayUrl(service.image_url) || undefined} alt={service.name_ar}/>:<div className="menuun-media-placeholder">صورة الخدمة<br/>{service.name_ar}</div>}<div><strong>{service.name_ar}</strong><small>{service.duration_minutes} دقيقة · {service.price_sar} ر.س{service.is_active === false ? " · غير نشطة" : ""}</small><label className="owner-small-primary menuun-upload-button" onClick={guardConsent}><Upload size={14}/>{service.image_url?"تغيير الصورة":"رفع صورة الخدمة"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!serviceImagesAvailable||!canEdit} onChange={e=>uploadServiceImage(e,service)}/></label>{service.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("services",service)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
       {!loaded && services.length===0 && <p className="empty" role="status">جارٍ تحميل الخدمات…</p>}
       {loaded && services.length===0 && <p className="empty">أضف الخدمات أولًا، ثم ارفع صورة لكل خدمة.</p>}
     </div>
 
     <div style={{marginTop:26}}>
       <h3 style={{fontSize:15,margin:"0 0 12px"}}>صور الحلاقين وفريق العمل</h3>
-      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={displayUrl(barber.image_url) || undefined} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}{barber.is_active === false ? " · غير نشط" : ""}</small><label className="owner-small-primary menuun-upload-button"><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
+      <div className="menuun-owner-media-grid">{barbers.map(barber=><article className="menuun-owner-media-card" key={barber.id}>{barber.image_url?<img src={displayUrl(barber.image_url) || undefined} alt={barber.display_name}/>:<div className="menuun-media-placeholder">صورة الفريق<br/>{barber.display_name}</div>}<div><strong>{barber.display_name}</strong><small>{barber.bio_ar||"أضف نبذة عن خبرة الحلاق من إعدادات الفريق."}{barber.is_active === false ? " · غير نشط" : ""}</small><label className="owner-small-primary menuun-upload-button" onClick={guardConsent}><Upload size={14}/>{barber.image_url?"تغيير الصورة":"رفع صورة الحلاق"}<input type="file" accept={ACCEPTED_IMAGES} disabled={busy||!canEdit} onChange={e=>uploadBarberImage(e,barber)}/></label>{barber.image_url&&<button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeTargetImage("barbers",barber)}><Trash2 size={14}/> إزالة الصورة</button>}</div></article>)}</div>
       {!loaded && barbers.length===0 && <p className="empty" role="status">جارٍ تحميل فريق العمل…</p>}
       {loaded && barbers.length===0 && <p className="empty">أضف أعضاء الفريق من تبويب «فريق العمل» ثم ارفع صورهم من هنا.</p>}
     </div>
 
-    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginTop:28,marginBottom:12,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:15}}>معرض الصور ({media.length})</h3><label className="owner-primary menuun-upload-button"><ImagePlus size={15}/>إضافة صور<input type="file" multiple accept={ACCEPTED_IMAGES} disabled={busy||!mediaConsent||!canEdit} onChange={uploadGallery}/></label></div>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginTop:28,marginBottom:12,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:15}}>معرض الصور ({media.length})</h3><label className="owner-primary menuun-upload-button" onClick={guardConsent}><ImagePlus size={15}/>إضافة صور<input type="file" multiple accept={ACCEPTED_IMAGES} disabled={busy||!canEdit} onChange={uploadGallery}/></label></div>
     <div className="menuun-gallery-grid">{media.map(item=><article className="menuun-gallery-item" key={item.id}>{item.public_url&&<img src={displayUrl(item.public_url) || undefined} alt={item.alt_ar||"صورة من الصالون"}/>}<span>{item.alt_ar||"صورة الصالون"}</span><label>النص البديل بالعربية<input defaultValue={item.alt_ar||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(item,"alt_ar",e.currentTarget.value)}/></label><label>Alt text in English<input defaultValue={item.alt_en||""} maxLength={250} disabled={!canEdit} onBlur={e=>saveAltText(item,"alt_en",e.currentTarget.value)}/></label><button type="button" className="owner-small-danger" disabled={busy||!canEdit} onClick={()=>removeImage(item)} aria-label="حذف الصورة"><Trash2 size={14}/> حذف</button></article>)}</div>
 
     <form onSubmit={saveSocialLinks} className="menuun-social-form" id="owner-focus-social">
@@ -508,6 +633,25 @@ export default function SalonMediaEditor({ salonId, initialLogoUrl, lang = "ar",
       {socialLinksAvailable && !extendedLinksAvailable && <p role="status" className="owner-notice">{lang === "ar" ? "روابط X وYouTube تُفعَّل مع الدفعة 2 (تحديث قاعدة البيانات)." : "X and YouTube links activate with batch 2 (database update)."}</p>}
       <button type="submit" className="owner-primary" disabled={busy||!socialLinksAvailable||!canEdit}>{busy?(lang === "ar" ? "جارٍ الحفظ…" : "Saving…"):(lang === "ar" ? "حفظ روابط التواصل" : "Save social links")}</button>
     </form>
-    {notice&&<p role="status" className="owner-notice" style={{marginTop:14}}>{notice}</p>}
+    <MediaToast toasts={toasts} lang={lang} onDismiss={dismissToast} />
+    <ConsentSheet open={consentSheet} lang={lang}
+      onClose={() => { setConsentSheet(false); setPendingInput(null); }}
+      onConfirm={() => {
+        setMediaConsent(true);
+        setConsentSheet(false);
+        const input = pendingInput;
+        setPendingInput(null);
+        window.setTimeout(() => input?.click(), 50);
+      }} />
+    <ConfirmSheet open={Boolean(pendingDelete)} lang={lang}
+      title={pendingDelete?.title || ""} body={pendingDelete?.body || ""}
+      confirmLabel={pendingDelete?.confirmLabel || ""} busy={busy}
+      thumbUrl={pendingDelete?.thumbUrl} itemName={pendingDelete?.itemName}
+      onClose={() => setPendingDelete(null)}
+      onConfirm={() => {
+        const action = pendingDelete;
+        setPendingDelete(null);
+        if (action) void action.run();
+      }} />
   </section>;
 }

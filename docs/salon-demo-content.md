@@ -25,3 +25,41 @@ The fallback image URLs in the content module use `images.unsplash.com` photo UR
 - Additional reference implementation reviewed for patterns only: https://github.com/Ekwugha/barberShop — verify the repository's current LICENSE before copying any code.
 
 No third-party source code was copied into this implementation. Theme-specific styling and existing Supabase booking logic remain part of this repository.
+
+## Atelier 09 Pexels set (2026-12-31, preview before seeding)
+
+Licensed Pexels photos (Pexels License: free commercial/personal
+use, attribution not required; https://www.pexels.com/license/).
+Downloaded, visually checked, converted to WebP (1200px, q80) and
+committed as Base64 text assets (`.webp.b64`, decoded by the seed
+script) under `public/assets/demo/atelier-09/` — the snapshot
+push channel is text-only.
+Photographer names could not be retrieved from the photo pages, so
+attribution is by photo URL. Two frames show a visible "WAHL"
+barber cape logo (3998402, 3998404) — trademark stays with its
+owner; replace those two if a brand-free set is preferred.
+
+| Role | Pexels ID | Local file |
+| --- | --- | --- |
+| Hero | [4625620](https://www.pexels.com/photo/4625620/) | hero-4625620.webp |
+| Location | [13138476](https://www.pexels.com/photo/13138476/) | location-13138476.webp |
+| Services 1–6 | 4351726, 7697280, 12302334, 7697486, 7447123, 7576013 | service-N-<id>.webp |
+| Our work 1–8 | 4625626, 4625632, 7697286, 10003357, 4422102, 9992816, 5853394, 10317439 | work-N-<id>.webp |
+| Team 1–3 | 19664892, 7697268, 30298229 | team-N-<id>.webp |
+
+### Seeding (NOT applied — preview first)
+
+`scripts/seed-atelier-demo-media.mjs` is dry-run by default: it
+inventories the demo salon's current media/services/team and prints
+the plan, writing nothing. Applying requires Ahmed's preview
+approval plus `MENUUN_DEMO_SEED_CONFIRM=atelier-09` and a
+service-role key in the environment. It uploads the WebP files,
+updates `image_url` only on services/barbers (by sort order),
+inserts hero/location/gallery `media_assets` with alt
+"صورة توضيحية تجريبية" / "Illustrative demo photo", deactivates old
+rows of those kinds (never deletes rows or files), and never
+touches appointments/bookings.
+
+The public page shows a small visible demo badge for `atelier-09`
+("صالون تجريبي — صور توضيحية"); unfinished-copy filtering
+(`isUnfinishedCopy`) is unchanged.

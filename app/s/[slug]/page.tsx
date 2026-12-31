@@ -5,9 +5,6 @@ import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import PublicSalonView from "./public-salon-view";
 import { getMenuunPublicOrigin } from "@/lib/public-origin";
-import PublicBookingForm from "./booking-form";
-import SalonAiAssistant from "./ai-assistant";
-import MajlisFloatingBar from "./majlis-bar";
 import { fmtPublicClock, fmtPublicIndex, fmtPublicMoney, fmtPublicNum } from "@/lib/public-numbers.mjs";
 import SalonImage from "./salon-image";
 import LocaleCookieSync from "./locale-cookie-sync";
@@ -28,7 +25,7 @@ type Salon = { id:string; slug:string; name_ar:string; name_en:string|null; tagl
 type Service = { id:string; name_ar:string; name_en?:string|null; description_ar:string|null; description_en?:string|null; price_sar:number; duration_minutes:number; sort_order:number; image_url:string|null };
 type Barber = { id:string; display_name:string; display_name_en?:string|null; title_ar?:string|null; title_en?:string|null; bio_ar:string|null; bio_en?:string|null; specialties_ar?:string|null; specialties_en?:string|null; availability_ar?:string|null; availability_en?:string|null; booking_url?:string|null; image_url:string|null; sort_order:number };
 type Hours = { weekday:number; opens_at:string|null; closes_at:string|null; is_closed:boolean };
-type Media = { id:string; kind:string; public_url:string|null; alt_ar:string|null; alt_en?:string|null; sort_order:number };
+type Media = { id:string; kind:string; public_url:string|null; alt_ar:string|null; alt_en?:string|null; sort_order:number; created_at?:string };
 const weekdays = ["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 const money = (value:number,currency:string,english:boolean) => fmtPublicMoney(value,currency,english ? "en" : "ar");
 const time = (value:string|null,english:boolean) => value ? fmtPublicClock(value,english ? "en" : "ar") : "—";
@@ -62,7 +59,7 @@ const getSalon = cache(async (slug:string) => {
   const [br,hr,mr] = await Promise.all([
     db.from("barbers").select("id,display_name,display_name_en,title_ar,title_en,bio_ar,bio_en,specialties_ar,specialties_en,availability_ar,availability_en,booking_url,image_url,sort_order").eq("salon_id",salon.id).eq("is_active",true).order("sort_order"),
     db.from("business_hours").select("weekday,opens_at,closes_at,is_closed").eq("salon_id",salon.id).order("weekday"),
-    db.from("media_assets").select("id,kind,public_url,alt_ar,alt_en,sort_order").eq("salon_id",salon.id).eq("is_public",true).eq("is_active",true).order("sort_order")
+    db.from("media_assets").select("id,kind,public_url,alt_ar,alt_en,sort_order,created_at").eq("salon_id",salon.id).eq("is_public",true).eq("is_active",true).order("sort_order")
   ]);
   if (sr.error || br.error || hr.error || mr.error) return null;
   // Featured services, booking policy/state and verified reviews in
@@ -121,12 +118,61 @@ export async function generateMetadata({params,searchParams}:{params:Promise<{sl
   const locale = search.lang === "en" || (!search.lang && cookieStore.get("menuun-locale")?.value === "en") ? "en" : "ar";
   const salonName = locale === "en" ? metadataNames.nameEn : metadataNames.nameAr;
   const title = salonName;
-  const rawDescription = result.salon.description_ar;
-  const topServices = result.services.slice(0, 3).map(service => service.name_ar).filter(Boolean);
-  const neutralDescription = [`خدمات ${salonName}`, result.salon.city ? `في ${result.salon.city}` : null, topServices.length ? `تشمل ${topServices.join("، ")}` : "للعناية الشخصية والحجز والتواصل"].filter(Boolean).join("، ") + ".";
-  const description = isUnfinishedCopy(rawDescription) || !rawDescription?.trim() ? neutralDescription : rawDescription.trim();
+  const rawDescription = locale === "en" ? result.salon.description_en : result.salon.description_ar;
+  const topServices = result.services.slice(0, 3)
+    .map(service => locale === "en" ? (service.name_en || service.name_ar) : service.name_ar)
+    .filter(Boolean);
+  const neutralDescription = locale === "en"
+    ? [`${salonName} services`, result.salon.city ? `in ${result.salon.city}` : null,
+       topServices.length ? `including ${topServices.join(", ")}` : "grooming, booking and contact"]
+        .filter(Boolean).join(", ") + "."
+    : [`خدمات ${salonName}`, result.salon.city ? `في ${result.salon.city}` : null,
+       topServices.length ? `تشمل ${topServices.join("، ")}` : "للعناية الشخصية والحجز والتواصل"]
+        .filter(Boolean).join("، ") + ".";
+  const description = isUnfinishedCopy(rawDescription) || !rawDescription?.trim()
+    ? neutralDescription : rawDescription.trim().slice(0, 200);
   const canonical = getMenuunPublicOrigin()+"/s/"+result.salon.slug;
-  return {title,description,alternates:{canonical},openGraph:{type:"website",title,description,url:canonical},robots:{index:true,follow:true}};
+  // Cache-busting hash over everything the OG image shows, so a new
+  // logo/name/city busts social caches while unchanged salons keep
+  // the long CDN cache.
+  const heroRef = result.media.find(x=>x.kind==="hero_poster")?.public_url || "";
+  const ogHashSource = [result.salon.name_ar, result.salon.city || "",
+    result.salon.logo_url || "", heroRef].join("|");
+  let ogHash = 0;
+  for (let i = 0; i < ogHashSource.length; i++) {
+    ogHash = ((ogHash << 5) - ogHash + ogHashSource.charCodeAt(i)) | 0;
+  }
+  const ogImage = canonical + "/opengraph-image?v=" + (ogHash >>> 0).toString(36);
+  return {
+    title, description,
+    alternates: { canonical },
+    manifest: "/s/" + result.salon.slug + "/manifest.webmanifest",
+    icons: {
+      icon: [{ url: "/s/" + result.salon.slug + "/icon" }],
+      apple: [{ url: "/s/" + result.salon.slug + "/icon" }],
+    },
+    appleWebApp: { capable: true, title: salonName, statusBarStyle: "default" },
+    openGraph: {
+      type: "website", title, description, url: canonical,
+      siteName: "Menuun",
+      locale: locale === "en" ? "en_US" : "ar_SA",
+      images: [{ url: ogImage, width: 1200, height: 630, alt: salonName }],
+    },
+    twitter: {
+      card: "summary_large_image", title, description,
+      images: [ogImage],
+    },
+    robots: { index: true, follow: true },
+  };
+}
+
+export async function generateViewport({params}:{params:Promise<{slug:string}>}) {
+  const {slug} = await params;
+  const result = await getSalon(slug);
+  const color = result?.salon.primary_color;
+  return {
+    themeColor: color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#102A22",
+  };
 }
 
 export default async function PublicSalonPage({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{lang?:string;template?:string;service?:string}>}) {
@@ -206,7 +252,10 @@ export default async function PublicSalonPage({params,searchParams}:{params:Prom
     .map(barber => ({ ...barber, bio_ar: isUnfinishedCopy(barber.bio_ar) ? null : barber.bio_ar }));
   const gallery = media.filter(x=>x.kind==="gallery" && x.public_url);
   const heroImage = media.find(x=>x.kind==="hero_poster" && x.public_url) || null;
-  const heroVideo = salon.hero_mode === "video" ? media.find(x=>x.kind==="hero_video" && x.public_url) || null : null;
+  const heroVideo = salon.hero_mode === "video"
+    ? media.filter(x=>x.kind==="hero_video" && x.public_url)
+        .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))[0] || null
+    : null;
   const locationPhoto = media.find(x=>x.kind==="location_image" && x.public_url) || null;
   const bookingServices = services.map(service=>{const clean=cleanService(service);return {...clean,name_en:clean.name_en || undefined};});
   const waHref = (message:string) => "https://wa.me/"+wa+"?text="+encodeURIComponent(message);
@@ -259,6 +308,7 @@ export default async function PublicSalonPage({params,searchParams}:{params:Prom
     locationPhotoUrl: mediaUrl(locationPhoto?.public_url),
     locationAltAr: locationPhoto?.alt_ar || null, locationAltEn: locationPhoto?.alt_en || null,
     bookingServices, publicOrigin: getMenuunPublicOrigin(),
+    isDemo: salon.slug === "atelier-09",
   };
   return <><LocaleCookieSync lang={search?.lang}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g,"\\u003c")}} /><PublicSalonView data={data} /></>;
 }

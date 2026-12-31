@@ -72,9 +72,28 @@ export type ManagedAppointment = {
   depositAmountSar: number | null;
   depositDeadline: string | null;
   depositInstructions: string | null;
+  /** Present only for group bookings (one link manages everyone). */
+  group: ManagedGroup | null;
 };
 
-export type ManagedSlot = { startsAt: string; specialistName: string | null };
+export type ManagedSlot = {
+  startsAt: string; specialistName: string | null;
+  endsAt?: string | null; modeUsed?: string | null;
+  totalPriceSar?: number | null;
+};
+
+export type ManagedGroupParticipant = {
+  appointmentId: string; position: number; label: string | null;
+  status: string; startsAt: string; endsAt: string | null;
+  serviceNameAr: string | null; serviceNameEn: string | null;
+  priceSar: number | null; barberName: string | null;
+  barberNameEn: string | null;
+};
+export type ManagedGroup = {
+  groupId: string; mode: string; modeUsed: string | null;
+  participantCount: number; totalPriceSar: number | null;
+  participants: ManagedGroupParticipant[];
+};
 
 export type ManageErrorKind =
   | "invalid"        // token unknown / malformed
@@ -232,7 +251,48 @@ export function normalizeManagedAppointment(data: unknown): ManagedAppointment |
     depositAmountSar: num(row, "deposit_amount_sar"),
     depositDeadline: str(row, "deposit_deadline"),
     depositInstructions: str(row, "deposit_instructions"),
+    group: normalizeManagedGroup(row.group),
   };
+}
+
+export function normalizeManagedGroup(data: unknown): ManagedGroup | null {
+  const row = asRow(data);
+  if (!row || !Array.isArray(row.participants)) return null;
+  const participants: ManagedGroupParticipant[] = [];
+  for (const item of row.participants) {
+    const p = asRow(item);
+    if (!p) continue;
+    const appointmentId = str(p, "appointment_id");
+    const startsAt = str(p, "starts_at");
+    if (!appointmentId || !startsAt) continue;
+    participants.push({
+      appointmentId,
+      position: num(p, "position") ?? participants.length,
+      label: str(p, "label"),
+      status: (str(p, "status") || "pending").toLowerCase(),
+      startsAt,
+      endsAt: str(p, "ends_at"),
+      serviceNameAr: str(p, "service_name_ar_snapshot"),
+      serviceNameEn: str(p, "service_name_en_snapshot"),
+      priceSar: num(p, "price_sar_snapshot"),
+      barberName: str(p, "barber_name"),
+      barberNameEn: str(p, "barber_name_en"),
+    });
+  }
+  if (participants.length < 2) return null;
+  return {
+    groupId: str(row, "group_id") || "",
+    mode: str(row, "mode") || "fastest",
+    modeUsed: str(row, "mode_used"),
+    participantCount: num(row, "participant_count") ?? participants.length,
+    totalPriceSar: num(row, "total_price_sar"),
+    participants: participants.sort((a, b) => a.position - b.position),
+  };
+}
+
+export function activeGroupParticipants(a: ManagedAppointment) {
+  return (a.group?.participants ?? [])
+    .filter((p) => ACTIVE_STATUSES.includes(p.status));
 }
 
 export function normalizeManagedSlots(data: unknown): ManagedSlot[] {
@@ -251,6 +311,9 @@ export function normalizeManagedSlots(data: unknown): ManagedSlot[] {
     out.push({
       startsAt,
       specialistName: row ? str(row, "barber_name", "specialist_name") : null,
+      endsAt: row ? str(row, "ends_at") : null,
+      modeUsed: row ? str(row, "mode_used") : null,
+      totalPriceSar: row ? num(row, "total_price_sar") : null,
     });
   }
   return out.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -270,12 +333,23 @@ export function withinPolicy(startsAt: string, noticeHours: number, now = Date.n
 }
 
 export function canSelfCancel(a: ManagedAppointment, now = Date.now()): boolean {
+  const active = activeGroupParticipants(a);
+  if (a.group && active.length) {
+    const earliest = active.map((p) => p.startsAt).sort()[0];
+    return withinPolicy(earliest, a.cancelNoticeHours, now);
+  }
   if (!ACTIVE_STATUSES.includes(a.status)) return false;
   if (a.canCancel != null) return a.canCancel;
   return withinPolicy(a.startsAt, a.cancelNoticeHours, now);
 }
 
 export function canSelfReschedule(a: ManagedAppointment, now = Date.now()): boolean {
+  const active = activeGroupParticipants(a);
+  if (a.group && active.length) {
+    if (!a.salonAvailable) return false;
+    const earliest = active.map((p) => p.startsAt).sort()[0];
+    return withinPolicy(earliest, a.rescheduleNoticeHours, now);
+  }
   if (!ACTIVE_STATUSES.includes(a.status)) return false;
   if (a.canReschedule != null) return a.canReschedule;
   return withinPolicy(a.startsAt, a.rescheduleNoticeHours, now);
@@ -284,6 +358,9 @@ export function canSelfReschedule(a: ManagedAppointment, now = Date.now()): bool
 /** Display state for terminal / past appointments. */
 export function displayState(a: ManagedAppointment, now = Date.now()):
   "active" | "cancelled" | "completed" | "no_show" | "expired" {
+  // Group link stays active while any participant is still booked,
+  // even if the root child itself was cancelled partially.
+  if (activeGroupParticipants(a).length) return "active";
   if (a.status === "cancelled" && a.cancellationCode === "expired_unconfirmed") return "expired";
   if (a.status === "cancelled") return "cancelled";
   if (a.status === "completed") return "completed";
@@ -353,6 +430,26 @@ export function createManageAdapter(db: SupabaseClient, token: string) {
     async cancel(reason: string): Promise<void> {
       await call("cancel_managed_appointment", {
         p_token: token, p_reason: reason.trim() || null,
+      });
+    },
+    async slotsGroup(dateKey: string): Promise<ManagedSlot[]> {
+      const data = await call<unknown>("get_managed_group_slots", {
+        p_token: token, p_date: dateKey,
+      });
+      return normalizeManagedSlots(data);
+    },
+    async cancelGroup(
+      appointmentIds: string[] | null, reason: string,
+    ): Promise<void> {
+      await call("cancel_managed_group", {
+        p_token: token,
+        p_appointment_ids: appointmentIds,
+        p_reason: reason.trim() || null,
+      });
+    },
+    async rescheduleGroup(startsAtIso: string): Promise<void> {
+      await call("reschedule_managed_group", {
+        p_token: token, p_starts_at: startsAtIso,
       });
     },
     async reschedule(startsAtIso: string): Promise<void> {
