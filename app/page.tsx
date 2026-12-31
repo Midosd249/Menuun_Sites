@@ -18,11 +18,25 @@ import {
   supportMessage, supportWhatsAppUrl,
 } from "@/lib/support.mjs";
 import {
-  ArrowUpLeft, BadgeCheck, BellRing, CalendarDays, Check, ChevronDown,
-  CirclePlay, Globe2, Link2, Menu, MessageCircle, QrCode, Scissors,
-  BarChart3, ShieldCheck, Sparkles, Star, Users, Wallet, X,
+  ArrowUpLeft, BadgeCheck, BellRing, CalendarDays, Check,
+  Link2, MessageCircle, Scissors,
+  Sparkles, Users,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import styles from "./marketing.module.css";
+
+// Below-the-fold interactive sections load as a separate client chunk
+// (ssr: false) so the marketing first load stays lean; headings, copy
+// and CTAs around them still server-render, and fixed-height
+// placeholders prevent layout shift while the chunk arrives.
+const BookingSimulation = dynamic(
+  () => import("./home-lazy").then((m) => m.BookingSimulation),
+  { ssr: false, loading: () => <div style={{ minHeight: 560 }} aria-hidden="true" /> },
+);
+const TemplateShowcase = dynamic(
+  () => import("./home-lazy").then((m) => m.TemplateShowcase),
+  { ssr: false, loading: () => <div style={{ minHeight: 640 }} aria-hidden="true" /> },
+);
 
 type Language = "ar" | "en";
 
@@ -34,6 +48,7 @@ const copy = {
   ar: {
     templateNames: ["المسرح", "لؤلؤة", "النصل", "المجلس"],
     nav: [
+      ["جرّب الحجز", "#try-booking"],
       ["المميزات", "#features"],
       ["القوالب", "#templates"],
       ["الأسعار", "#pricing"],
@@ -72,15 +87,29 @@ const copy = {
       ["العناية باللحية", "٣٠ دقيقة"],
     ],
     proof: [
-      "صفحة صالون + حجز مباشر",
-      "تقويم وجدولة مختصين",
+      "حجز جماعي من شخصين إلى ستة",
+      "رابط إدارة آمن للعميل",
+      "إشعارات Push بالحجوزات الجديدة",
+      "ولاء يكافئ عودة عملائك",
+      "تقييمات موثقة من زيارات حقيقية",
+      "تقارير وعمولات على المحصّل فعلياً",
+      "لوحة دور للشاشة بلا أرقام هواتف",
       "رابط ورمز QR للمشاركة",
-      "تذكيرات واتساب يدوية بضغطة واحدة",
+    ],
+    heroChips: ["حجز جماعي · ٤ أشخاص", "Push: حجز جديد وصل", "لوحة الدور: التالي جاهز"],
+    switchLabel: "بدّل القالب وشاهد الهاتف يتشكّل فوراً",
+    previewNow: "المعاينة الحالية",
+    previewTap: "اضغط لمعاينة هذا القالب",
+    templatePreview: [
+      ["ATELIER 09", "صالون رجالي", "احجز موعدك في دقيقة", "اختر الخدمة والمختص والوقت المناسب لك.", "احجز الآن", [["قص الشعر", "٤٥ دقيقة"], ["العناية باللحية", "٣٠ دقيقة"]]],
+      ["LULUA", "صالون نسائي", "وقتكِ للعناية يبدأ هنا", "شعر وبشرة وأظافر بخصوصية كاملة.", "احجزي موعدك", [["قص وتصفيف", "٦٠ دقيقة"], ["عناية بالبشرة", "٤٥ دقيقة"]]],
+      ["THE STAGE", "صالون · حضور جريء", "إطلالتك على المسرح", "قصّات عصرية وتصفيف يليق بمن يحب التميّز.", "احجز إطلالتك", [["قص عصري", "٤٠ دقيقة"], ["تصفيف مناسبات", "٥٠ دقيقة"]]],
+      ["المجلس", "ضيافة ووقت يُحترم", "أهلاً بك في المجلس", "خدمات واضحة بالسعر والمدة، بلا انتظار.", "احجز موعدك", [["قص الشعر", "٤٥ دقيقة"], ["حلاقة كلاسيكية", "٣٠ دقيقة"]]],
     ],
     featuresKicker: "مميزات حقيقية، مبنية ومجرّبة",
     featuresTitle: "كل ما يحتاجه صالونك ليعمل بهدوء",
     featuresLead:
-      "لا وعود مستقبلية هنا: هذه هي الأدوات العاملة اليوم في Menuun، من صفحة الحجز التي يراها عميلك إلى تقويمك وسجل عملائك.",
+      "لا وعود مستقبلية: أدوات عاملة اليوم، من صفحة الحجز إلى تقويمك وسجل عملائك.",
     features: [
       ["صفحة صالون وحجز مباشر", "صفحة تحمل هوية صالونك: خدمات وأسعار ومدد وفريق وصور وساعات عمل وموقع، وحجز يختار فيه العميل الخدمة والمختص والوقت."],
       ["تقويم مواعيد وإجراءات كاملة", "راجع طلبات الحجز، أكّد أو أعد الجدولة أو ألغِ، وتابع حالة كل موعد من تقويم واحد واضح."],
@@ -92,6 +121,9 @@ const copy = {
       ["ولاء يكافئ العودة", "نقاط لكل زيارة مكتملة أو لكل ريال، بمكافأة تحددها سلفاً واستبدال لا يتم إلا بقرارك — النقاط مجاملة وليست مالاً، ولا يتغيّر أي سعر تلقائياً."],
       ["تقييمات موثقة من زيارات حقيقية", "بعد كل موعد مكتمل يصل عميلك رابط تقييم آمن مرة واحدة، ولا يظهر متوسط علني قبل 3 تقييمات موثقة. تردّ على عملائك من الاستوديو."],
       ["تقارير وعمولات ونسخة احتياطية", "تقارير بفترات ومقارنة وتصدير CSV على المحصّل فعلياً، وعمولات لكل مختص يرى كشفه وحده، ونسخة احتياطية كاملة من بيانات صالونك بضغطة."],
+      ["حجز جماعي من شخصين إلى ستة", "موعد واحد لمجموعة من شخصين إلى ستة، بلا مكالمات تنسيق."],
+      ["إشعارات Push فورية", "إشعار على جهازك عند وصول حجز جديد، فلا يفوتك طلب."],
+      ["لوحة دور لشاشة الانتظار", "ترتيب الدور على شاشة الصالون برمز أو اسم أول فقط — بلا أرقام هواتف ولا أسماء كاملة — مع نداء التالي وتقدير الانتظار."],
     ],
     reminderHonest: "يدوية بضغطة — ليست تلقائية",
     howKicker: "من التسجيل إلى أول حجز",
@@ -161,6 +193,8 @@ const copy = {
       ["كيف يلغي العميل أو يعيد جدولة موعده؟", "عبر رابط إدارة آمن خاص بموعدِه يصله عند الحجز؛ يلغي أو يعيد الجدولة بنفسه ضمن سياسة الإلغاء والمهلة التي تحددها أنت في إعدادات صالونك."],
       ["من يستطيع رؤية بيانات عملائي؟", "أنت ومن تدعوه من فريقك فقط، وبحسب دوره: المالك والمدير والاستقبال والمختص لكلٍّ صلاحياته، وسجل العملاء محمي بهذه الصلاحيات."],
       ["هل تدعم المنصة العربية والإنجليزية؟", "نعم، تجربة عربية كاملة باتجاه RTL وتجربة إنجليزية باتجاه LTR في صفحة صالونك ومساحة عملك."],
+      ["هل يستطيع العملاء الحجز كمجموعة؟", "نعم، الحجز الجماعي يستوعب من شخصين إلى ستة أشخاص في موعد واحد، ويظهر في تقويمك كمجموعة واحدة بدل مواعيد متفرقة."],
+      ["ماذا تعرض لوحة الدور لعملائي؟", "ترتيب الانتظار فقط، برمز قصير أو اسم أول إن فعّلت ذلك — لا أرقام هواتف ولا أسماء كاملة ولا أسعار على الشاشة العامة."],
     ],
     finalTitle: "صالونك يستحق صفحة تليق به، ويوماً أهدأ في إدارته.",
     finalText: `ابدأ تجربتك المجانية لمدة ${TRIAL_DAYS} يوماً بلا بطاقة، أو شاهد المثال الحي أولاً لترى ما سيراه عملاؤك.`,
@@ -183,163 +217,13 @@ const copy = {
     backHome: "العودة إلى الصفحة الرئيسية",
     whatsappManagedMessage: "مرحباً Menuun، أرغب في طلب عرض للإعداد المُدار لصالوني.",
   },
-  en: {
-    templateNames: ["المسرح", "لؤلؤة", "النصل", "المجلس"],
-    nav: [
-      ["Features", "#features"],
-      ["Templates", "#templates"],
-      ["Pricing", "#pricing"],
-      ["FAQs", "#faq"],
-    ],
-    login: "Sign in",
-    headerCta: "Start your free trial",
-    badge: "For barbershops first — and women's salons too",
-    heroA: "A booking page for your salon,",
-    heroB: "and a calendar that runs your day.",
-    lead: "Menuun gives your salon a branded page customers book from, plus an appointment calendar, specialist scheduling and a protected client record — all in one workspace, in Arabic and English.",
-    primaryCta: `Start your ${TRIAL_DAYS}-day free trial`,
-    demoCta: "See a live example",
-    trust: [
-      `${TRIAL_DAYS}-day trial, no card required`,
-      "Published final prices, nothing added",
-      "Arabic RTL and English LTR",
-    ],
-    stageLabel: "Example preview with sample content",
-    stageNote: "This preview is illustrative and contains no real salon data.",
-    studio: "Owner workspace",
-    studioTitle: "Today's appointment calendar",
-    tabs: ["appointments", "services", "team"],
-    appts: [
-      ["Haircut + beard", "Confirmed", true],
-      ["Classic shave", "Awaiting confirmation", false],
-      ["Styling & colour", "Confirmed", true],
-    ] as Array<[string, string, boolean]>,
-    phoneKicker: "BARBERSHOP",
-    phoneTitle: "Book your appointment in a minute",
-    phoneText: "Choose your service, specialist and time.",
-    phoneCta: "Book now",
-    phoneServices: "Services",
-    phoneRows: [
-      ["Haircut", "45 min"],
-      ["Beard care", "30 min"],
-    ],
-    proof: [
-      "Salon page + direct booking",
-      "Calendar & specialist scheduling",
-      "Shareable link and QR code",
-      "Manual one-tap WhatsApp reminders",
-    ],
-    featuresKicker: "Real features, built and in use",
-    featuresTitle: "Everything your salon needs to run calmly",
-    featuresLead:
-      "No future promises here: these are the tools working in Menuun today, from the booking page your customer sees to your calendar and client record.",
-    features: [
-      ["Salon page & direct booking", "A page that carries your identity — services, prices, durations, team, photos, opening-hours and location — with booking by service, specialist and time."],
-      ["Appointment calendar, full actions", "Review booking requests, confirm, reschedule or cancel, and follow every appointment's status from one clear calendar."],
-      ["Specialist scheduling", "A working schedule for each specialist, so nobody gets booked at a time they are not working."],
-      ["Protected client record", "Your clients and their appointment history in one record, visible only to team members you grant access."],
-      ["Client manage link", "Each client gets a secure link for their own appointment to cancel or reschedule themselves, within the policy you set."],
-      ["One-tap WhatsApp reminders", "When a reminder is due you get a ready-written message; one tap opens it in WhatsApp and you send it from your own number."],
-      ["Team roles & invitations", "Invite your team with clear roles — owner, manager, receptionist and specialist — each with fitting permissions."],
-      ["Loyalty that rewards returning", "Points per completed visit or per SAR, toward a reward you set in advance, redeemed only by your decision — points are a courtesy, not money, and no price changes automatically."],
-      ["Verified reviews from real visits", "After each completed appointment your client gets a one-time secure review link, and no public average appears before 3 verified reviews. You reply from the studio."],
-      ["Reports, commissions & full backup", "Period reports with comparison and CSV export on actual collections, per-specialist commissions each sees only their own, and a one-click full backup of your salon data."],
-    ],
-    reminderHonest: "Manual, one tap — not automatic",
-    howKicker: "From sign-up to first booking",
-    howTitle: "Start it yourself, or let us set it all up",
-    steps: [
-      ["Create your account", `Start your ${TRIAL_DAYS}-day free trial with no card, and add your salon's basic details.`],
-      ["Set up services & team", "Enter services, prices, durations, specialist schedules and opening hours."],
-      ["Choose a template & publish", "Pick one of the four templates, add your photos and logo, then publish and share your link and QR code."],
-      ["Receive bookings", "Follow requests in your calendar, send reminders in one tap, and let clients manage their appointments via their own link."],
-    ],
-    managedTitle: "Managed setup: your salon ready within 48 hours",
-    managedText:
-      "Send us your salon details, services and photos, and we build your page and configure services, team and template — ready within 48 hours of receiving complete data. An optional service, priced and agreed before we start.",
-    templatesKicker: "Four live design directions",
-    templatesTitle: "Choose a look that feels like your salon",
-    templatesLead:
-      "All four templates live in the owner workspace, and switching never changes your services or appointments. Three are included on every plan; The Majlis Edit premium template is free to preview and saves on the Growth plan. The live example below uses one template for now — switch templates in the studio to see the rest on your own data.",
-    templateCards: [
-      ["The Blade — النصل", "A luxury industrial workshop in charcoal, steel and burnt copper — designed specifically for barbershops.", "Built on precision"],
-      ["Lulua — لؤلؤة", "Pearl, champagne and soft arches with a spa feel — a template dedicated to women's salons only.", "Women only"],
-      ["The Stage — المسرح", "A black-and-white fashion magazine with giant type — a bold presence for salons that stand out.", "Unforgettable"],
-      ["The Majlis Edit", "Quiet Saudi hospitality — stone ivory, deep palm green and matte copper, with a documentary service menu showing price and minutes. Premium on Growth; preview open to everyone.", "Hospitality, time respected"],
-    ],
-    liveExample: "Live example: Atelier 09 — a demo salon, not a paying customer",
-    templateExampleBadge: "Live example in one template — switch it in the studio",
-    templatesNote:
-      "The live example “Atelier 09” is a demo salon we created to show the product as it is, shown in one template for now; try booking there, and switch templates in the studio to see the others on your own salon data.",
-    pricingKicker: "Published pricing, no surprises",
-    pricingTitle: "One clear plan, sized to your team",
-    pricingLead:
-      "Every plan includes the full core feature set; plans differ in specialist, service and salon limits — and Growth alone adds The Majlis Edit premium template. Prices are monthly and final: the published amount is what you transfer, with nothing added on top.",
-    trialBanner: `A ${TRIAL_DAYS}-day free trial on any plan — no card required, no commitment.`,
-    planFor: {
-      solo: "For the barber or specialist working alone who wants a professional booking page.",
-      small: "For a small salon with a growing team that needs one shared calendar.",
-      growth: "For a larger salon with a wide team and busy daily bookings.",
-    } as Record<string, string>,
-    featuredTag: "Best fit for small teams",
-    perMonth: "SAR / month",
-    vatIncluded: "final price",
-    specialistLine: (limit: number) =>
-      limit === 1 ? "1 specialist" : `Up to ${limit} specialists`,
-    servicesLine: (limit: number, unlimited: boolean) =>
-      unlimited ? "Unlimited active services" : `Up to ${limit} active services`,
-    salonsLine: (limit: number) =>
-      limit === 1 ? "1 salon per account" : `Up to ${limit} salons per account`,
-    sharedFeaturesTitle: "And every plan includes the full core feature set:",
-    premiumTemplateLine: "The Majlis Edit premium template (preview open to all)",
-    planCta: "Start the free trial",
-    activationTitle: "Activation, simply: bank transfer, then we activate via WhatsApp",
-    activationText:
-      "When your trial ends, choose your plan and transfer the subscription amount by bank transfer, then send us the transfer notice on WhatsApp and we activate your subscription as soon as it is confirmed. No complex contracts, no hidden fees — you pay only for the plan you chose.",
-    activationHonest:
-      "In full transparency: There is no online payment gateway at present, which is why activation happens by bank transfer and WhatsApp.",
-    activationCta: "Activate via WhatsApp",
-    activationFallbackCta: "Start your trial first",
-    activationFallbackNote:
-      "Our WhatsApp number is not published yet. Start your trial now, and we will arrange activation when you choose a plan.",
-    faqKicker: "Clear answers before you begin",
-    faqTitle: "Questions salon owners ask",
-    faqs: [
-      ["Does the free trial need a card?", `No. Your ${TRIAL_DAYS}-day trial starts with no card and no commitment, and you can try the full platform: page, booking, calendar and client record.`],
-      ["How do I pay after the trial?", "By bank transfer for your published monthly plan price (the final amount, nothing added); send the transfer notice on WhatsApp and we activate your subscription once confirmed. There is no online payment gateway at present."],
-      ["Is Menuun only for barbershops?", "We started with barbershops first — The Blade template is designed for them — and the platform works fully for women's salons too, with Lulua dedicated to them only."],
-      ["What is managed setup, and how long does it take?", "An optional service where we build your page and configure your services, team and template for you, ready within 48 hours of receiving your complete data. Request a quote and we agree the price before starting."],
-      ["Are WhatsApp reminders automatic?", "No — honestly: a reminder is a ready-written message that appears when due; you tap once to open it in WhatsApp and send it yourself from your salon's number. Your client relationship stays personal and direct."],
-      ["How does a client cancel or reschedule?", "Through a secure manage link for their own appointment, sent at booking; they cancel or reschedule themselves within the cancellation policy and notice period you set."],
-      ["Who can see my client data?", "Only you and the team members you invite, according to their role — owner, manager, receptionist and specialist each have their own permissions, and the client record is protected by them."],
-      ["Does the platform support Arabic and English?", "Yes — a full Arabic RTL experience and an English LTR experience across your salon page and workspace."],
-    ],
-    finalTitle: "Your salon deserves a page that fits it — and a calmer day running it.",
-    finalText: `Start your ${TRIAL_DAYS}-day free trial with no card, or see the live example first to view what your customers will see.`,
-    finalPrimary: "Start the free trial",
-    finalSecondary: "See the live example",
-    footerText: "A platform for appointment-led service businesses, starting with barbershops and women's salons.",
-    footerNav: [
-      ["Features", "#features"],
-      ["Templates", "#templates"],
-      ["Pricing", "#pricing"],
-      ["FAQs", "#faq"],
-      ["Sign in", "/login/"],
-    ],
-    skip: "Skip to content",
-    menuOpen: "Open menu",
-    menuClose: "Close menu",
-    langLabel: "التبديل إلى العربية",
-    signInTitle: "Welcome back",
-    signUpTitle: "Get started with Menuun",
-    backHome: "Back to the homepage",
-    whatsappManagedMessage: "Hello Menuun, I would like a quote for managed setup for my salon.",
-  },
 } as const;
 
-const featureIcons = [Scissors, CalendarDays, Users, ShieldCheck, Link2, BellRing, BadgeCheck, Sparkles, Star, BarChart3];
-const proofIcons = [Globe2, CalendarDays, QrCode, MessageCircle];
-const templateArtClasses = [styles.artForge, styles.artOasis, styles.artAtelier, styles.artMajlis];
+export type HomeCopy = (typeof copy)["ar"] | typeof import("./home-copy-en").copyEn;
+
+const featureIcons = [Scissors, CalendarDays, Users, BadgeCheck, Link2, BellRing, Users, Sparkles, BadgeCheck, CalendarDays, Users, BellRing, BadgeCheck];
+const proofIcons = [Users, Link2, BellRing, Sparkles, BadgeCheck, CalendarDays, BadgeCheck, Link2];
+
 
 function Logo({ lang }: { lang: Language }) {
   const isArabic = lang === "ar";
@@ -355,17 +239,58 @@ function Logo({ lang }: { lang: Language }) {
   );
 }
 
+const templateSkinClasses = [styles.skinBlade, styles.skinLulua, styles.skinStage, styles.skinMajlis];
+const templateArtClasses = [styles.artForge, styles.artOasis, styles.artAtelier, styles.artMajlis];
+
+/* Mini salon phone that reshapes itself per template skin (pure CSS). */
+function TemplatePhone({ t, index, className }: { t: HomeCopy; index: number; className?: string }) {
+  const [salon, kicker, title, text, cta, rows] = t.templatePreview[index];
+  return (
+    <article
+      className={`${styles.phone} ${templateSkinClasses[index]} public-salon-preview ${className ?? ""}`}
+      aria-label={t.liveExample}
+      data-capability="opening-hours"
+      key={index}
+    >
+      <div className={styles.phoneScreen}>
+        <div className={styles.phoneTop}>
+          <span className="homepage-public-monogram" dir="ltr">A.</span>
+          <span dir="ltr">{salon}</span>
+          <span aria-hidden="true">☰</span>
+        </div>
+        <div className={styles.phoneHero}>
+          <small>{kicker}</small>
+          <h3>{title}</h3>
+          <p>{text}</p>
+          <span className={styles.phoneCta}>{cta}</span>
+        </div>
+        <div className={styles.phoneServices}>
+          <small>{t.phoneServices}</small>
+          {rows.map(([name, duration]) => (
+            <div key={name}>{name}<span>{duration}</span></div>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function AppContent() {
   const [lang, setLang] = useState<Language>("ar");
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const t = copy[lang];
+  const [templateIdx, setTemplateIdx] = useState(0);
+  const [enCopy, setEnCopy] = useState<HomeCopy | null>(null);
+  const t: HomeCopy = lang === "en" && enCopy ? enCopy : copy.ar;
+  const loadEnglish = () => {
+    import("./home-copy-en").then((m) => setEnCopy(m.copyEn));
+  };
   const isArabic = lang === "ar";
 
   // Initial language from the project-wide locale cookie (set by owner/public pages).
   useEffect(() => {
     const cookie = document.cookie.split("; ").find((entry) => entry.startsWith("menuun-locale="));
-    if (cookie?.split("=")[1] === "en") setLang("en");
+    if (cookie?.split("=")[1] === "en") { setLang("en"); loadEnglish(); }
   }, []);
 
   useEffect(() => {
@@ -375,7 +300,7 @@ function AppContent() {
       ? "Menuun — صفحة حجز وتقويم مواعيد لصالونات الحلاقة والصالونات النسائية"
       : "Menuun — Booking page and appointment calendar for barbershops and salons";
     const description = isArabic
-      ? `صفحة صالون بهويتك وحجز مباشر وتقويم مواعيد وجدولة مختصين وسجل عملاء محمي. تجربة مجانية ${TRIAL_DAYS} يوماً بلا بطاقة، وأسعار معلنة شاملة الضريبة.`
+      ? `صفحة صالون بهويتك وحجز مباشر وتقويم مواعيد وجدولة مختصين وسجل عملاء محمي. تجربة مجانية ${TRIAL_DAYS} يوماً بلا بطاقة، وأسعار معلنة نهائية.`
       : `A branded salon page with direct booking, an appointment calendar, specialist scheduling and a protected client record. ${TRIAL_DAYS}-day free trial, no card, published final pricing.`;
     document.querySelector('meta[name="description"]')?.setAttribute("content", description);
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
@@ -394,6 +319,7 @@ function AppContent() {
 
   const toggleLang = () => {
     const next: Language = lang === "ar" ? "en" : "ar";
+    if (next === "en") loadEnglish();
     setLang(next);
     document.cookie = "menuun-locale=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax";
   };
@@ -436,7 +362,7 @@ function AppContent() {
               aria-controls="homepage-navigation"
               onClick={() => setMenuOpen(!menuOpen)}
             >
-              {menuOpen ? <X size={22} /> : <Menu size={22} />}
+              <span aria-hidden="true" className={styles.menuGlyph}>{menuOpen ? "✕" : "☰"}</span>
             </button>
           </div>
         </div>
@@ -453,7 +379,7 @@ function AppContent() {
               <div className={styles.heroCtas}>
                 <Link className={styles.btnPrimary} href="/signup/">{t.primaryCta}<ArrowUpLeft size={18} aria-hidden="true" /></Link>
                 <Link className={styles.btnGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
-                  <CirclePlay size={19} aria-hidden="true" />{t.demoCta}
+                  <Sparkles size={19} aria-hidden="true" />{t.demoCta}
                 </Link>
               </div>
               <ul className={styles.microTrust}>
@@ -489,27 +415,28 @@ function AppContent() {
                   </div>
                 </div>
               </article>
-              <article className={`${styles.phone} public-salon-preview`} aria-label={t.liveExample} data-capability="opening-hours">
-                <div className={styles.phoneScreen}>
-                  <div className={styles.phoneTop}>
-                    <span className="homepage-public-monogram" dir="ltr">A.</span>
-                    <span dir="ltr">ATELIER 09</span>
-                    <span aria-hidden="true">☰</span>
-                  </div>
-                  <div className={styles.phoneHero}>
-                    <small>{t.phoneKicker}</small>
-                    <h3>{t.phoneTitle}</h3>
-                    <p>{t.phoneText}</p>
-                    <span className={styles.phoneCta}>{t.phoneCta}</span>
-                  </div>
-                  <div className={styles.phoneServices}>
-                    <small>{t.phoneServices}</small>
-                    {t.phoneRows.map(([name, duration]) => (
-                      <div key={name}>{name}<span>{duration}</span></div>
-                    ))}
-                  </div>
+              {t.heroChips.map((chip, index) => (
+                <span key={chip} className={`${styles.floatChip} ${styles["floatChip" + index]}`} aria-hidden="true">
+                  <i />{chip}
+                </span>
+              ))}
+              <TemplatePhone t={t} index={templateIdx} />
+              <div className={styles.switcher}>
+                <span>{t.switchLabel}</span>
+                <div role="group" aria-label={t.switchLabel}>
+                  {t.templateCards.map(([name], index) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={templateIdx === index}
+                      className={templateIdx === index ? styles.switchOn : undefined}
+                      onClick={() => setTemplateIdx(index)}
+                    >
+                      {name.split(" — ")[0]}
+                    </button>
+                  ))}
                 </div>
-              </article>
+              </div>
               <p className={styles.stageNote}>{t.stageNote}</p>
             </div>
           </div>
@@ -517,14 +444,19 @@ function AppContent() {
 
         {/* Honest proof strip — capabilities, not invented numbers */}
         <section className={styles.proof} aria-label={isArabic ? "قدرات المنصة" : "Platform capabilities"}>
-          <div className={`${styles.wrap} ${styles.proofInner}`}>
-            {t.proof.map((item, index) => {
-              const Icon = proofIcons[index] ?? BadgeCheck;
-              return <span key={item}><Icon size={19} aria-hidden="true" />{item}</span>;
-            })}
+          <div className={styles.proofTrack}>
+            {[false, true].map((duplicate) => (
+              <div className={styles.proofInner} key={String(duplicate)} aria-hidden={duplicate || undefined}>
+                {t.proof.map((item, index) => {
+                  const Icon = proofIcons[index] ?? BadgeCheck;
+                  return <span key={item}><Icon size={19} aria-hidden="true" />{item}</span>;
+                })}
+              </div>
+            ))}
           </div>
         </section>
 
+        <BookingSimulation lang={lang} />
         {/* Features */}
         <section className={styles.section} id="features" data-section="benefits">
           <div className={styles.wrap}>
@@ -591,29 +523,11 @@ function AppContent() {
               <h2>{t.templatesTitle}</h2>
               <p>{t.templatesLead}</p>
             </div>
-            <div className={styles.templateGrid}>
-              {t.templateCards.map(([name, text, artLine], index) => (
-                <Link
-                  className={styles.templateCard}
-                  key={name}
-                  href="/s/atelier-09"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`${name} — ${t.liveExample}`}
-                >
-                  <div className={`${styles.templateArt} ${templateArtClasses[index]}`} aria-hidden="true">
-                    <small dir="ltr">{name.toUpperCase()}</small>
-                    <b>{artLine}</b>
-                  </div>
-                  <div className={styles.templateBody}>
-                    <h3>{name}</h3>
-                    <p>{text}</p>
-                    <span className={styles.liveBadge}><i aria-hidden="true" />{t.templateExampleBadge}</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-            <p className={styles.templateNote}>{t.templatesNote}</p>
+            <TemplateShowcase t={t} templateIdx={templateIdx} onSelect={setTemplateIdx} Phone={TemplatePhone} artClasses={templateArtClasses} />
+            <p className={styles.templateNote}>
+              {t.templatesNote}{" "}
+              <Link href="/s/atelier-09" target="_blank" rel="noreferrer">{t.demoCta}</Link>
+            </p>
           </div>
         </section>
 
@@ -654,7 +568,7 @@ function AppContent() {
                         <span>{t.servicesLine(plan.max_active_services, plan.services_unlimited)}</span>
                       </li>
                       <li>
-                        <Globe2 size={18} aria-hidden="true" />
+                        <BadgeCheck size={18} aria-hidden="true" />
                         <span>{t.salonsLine(plan.max_salons)}</span>
                       </li>
                       {plan.premium_templates && (
@@ -685,7 +599,7 @@ function AppContent() {
             </div>
 
             <div className={styles.activation}>
-              <div className={styles.activationIcon}><Wallet size={27} aria-hidden="true" /></div>
+              <div className={styles.activationIcon}><BadgeCheck size={27} aria-hidden="true" /></div>
               <div className={styles.activationText}>
                 <h3>{t.activationTitle}</h3>
                 <p>{t.activationText}</p>
@@ -722,7 +636,7 @@ function AppContent() {
                       onClick={() => setOpenFaq(openFaq === index ? null : index)}
                     >
                       {question}
-                      <ChevronDown size={20} aria-hidden="true" />
+                      <span aria-hidden="true" className={styles.faqChevron}>⌄</span>
                     </button>
                   </h3>
                   {openFaq === index && <p id={"homepage-faq-answer-" + index}>{answer}</p>}
@@ -740,7 +654,7 @@ function AppContent() {
             <div className={styles.finalCtas}>
               <Link className={styles.btnLime} href="/signup/">{t.finalPrimary}<ArrowUpLeft size={18} aria-hidden="true" /></Link>
               <Link className={styles.finalGhost} href="/s/atelier-09" target="_blank" rel="noreferrer">
-                <CirclePlay size={19} aria-hidden="true" />{t.finalSecondary}
+                <Sparkles size={19} aria-hidden="true" />{t.finalSecondary}
               </Link>
             </div>
           </div>

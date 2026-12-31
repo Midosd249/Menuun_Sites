@@ -1,0 +1,78 @@
+/* Studio queue panel: display-link card, privacy settings, today board. */
+
+.wrap { display: grid; gap: 16px; }
+.hint { margin: 0; opacity: 0.82; line-height: 1.7; }
+.notice {
+  margin: 0; padding: 10px 14px; border-radius: 12px; font-weight: 700;
+  background: rgba(46, 160, 67, 0.14); border: 1px solid rgba(46, 160, 67, 0.4);
+}
+.error {
+  margin: 0; padding: 10px 14px; border-radius: 12px; font-weight: 700;
+  background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.4);
+}
+
+.card {
+  border: 1px solid rgba(127, 127, 127, 0.28);
+  border-radius: 18px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.cardTitle {
+  margin: 0; font-size: 18px; font-weight: 800;
+  display: flex; align-items: center; gap: 8px;
+}
+.cardHint { margin: 0; opacity: 0.8; line-height: 1.7; }
+
+.linkBox { display: grid; gap: 10px; justify-items: start; }
+.linkText {
+  margin: 0; word-break: break-all; font-weight: 700;
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(127, 127, 127, 0.12);
+}
+.qr { border-radius: 12px; background: #fff; padding: 6px; }
+
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dangerBtn, .ghostBtn {
+  border-radius: 999px; padding: 7px 14px; font-weight: 700; cursor: pointer;
+  border: 1px solid rgba(220, 53, 69, 0.55); background: transparent; color: inherit;
+}
+.ghostBtn { border-color: rgba(127, 127, 127, 0.45); }
+.dangerBtn:disabled, .ghostBtn:disabled { opacity: 0.55; cursor: default; }
+.confirmText { font-weight: 700; }
+
+.radioGroup { display: grid; gap: 8px; }
+.radioLabel, .checkLabel {
+  display: flex; gap: 9px; align-items: center; font-weight: 600; cursor: pointer;
+}
+
+.boardHead {
+  display: flex; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; align-items: center;
+}
+.lane { display: grid; gap: 10px; }
+.lane + .lane { border-top: 1px dashed rgba(127, 127, 127, 0.35); padding-top: 14px; }
+.laneHead {
+  display: flex; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; align-items: center;
+}
+.laneTitle { margin: 0; font-size: 16px; font-weight: 800; }
+
+.entryList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.entry {
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  align-items: center; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  border-inline-start: 5px solid rgba(127, 127, 127, 0.45);
+}
+.state_serving { border-inline-start-color: #2ea043; }
+.state_called { border-inline-start-color: #e8a100; background: rgba(232, 161, 0, 0.1); }
+.state_waiting { border-inline-start-color: #0969da; }
+.state_upcoming { opacity: 0.88; }
+.entryMain { display: grid; gap: 3px; min-width: min(320px, 100%); }
+.entryName { font-weight: 800; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.entryCode {
+  font-size: 13px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+  background: rgba(127, 127, 127, 0.16); letter-spacing: 0.06em;
+}
+.entryMeta { opacity: 0.78; font-size: 14px; line-height: 1.6; }
