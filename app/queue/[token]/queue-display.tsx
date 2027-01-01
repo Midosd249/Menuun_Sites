@@ -16,10 +16,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
-  detectNewCalls, isMissingQueueBackend, queueErrorMessage,
-  sanitizeQueueDisplayPayload,
+  detectNewCalls, displayLabel, isMissingQueueBackend, queueErrorMessage,
+  queueSummary, sanitizeQueueDisplayPayload, sortDisplayLanes,
   type QueueDisplayEntry, type QueueDisplayPayload,
 } from "@/lib/queue-display.mjs";
+import { qrSvgDataUrl } from "@/lib/qr.mjs";
 import styles from "./queue.module.css";
 
 type Lang = "ar" | "en";
@@ -49,6 +50,15 @@ const copy = {
     soundOn: "الصوت مفعّل", soundOff: "تفعيل صوت المناداة",
     fullscreen: "ملء الشاشة", exitFullscreen: "إنهاء ملء الشاشة",
     switchLang: "English", approx: "تقدير تقريبي",
+    stateServing: "يُخدم الآن", stateCalled: "يُنادى الآن",
+    stateWaiting: "وصل وينتظر", stateUpcoming: "قادم",
+    turnNo: (n: string) => `دورك رقم ${n}`,
+    apptAt: (n: string) => `الموعد ${n}`,
+    estStart: (n: string) => `البدء التقريبي ${n}`,
+    aheadOfYou: (n: string) => `قبلك ${n}`,
+    summaryServing: "يُخدم الآن", summaryCalled: "يُنادى",
+    summaryWaiting: "منتظرون", summaryUpcoming: "قادم اليوم",
+    nextTicker: "التالي", scanBook: "امسح للحجز أو متابعة دورك",
   },
   en: {
     board: "Queue board", nowServing: "Now serving", nextCalled: "Next — being called",
@@ -68,6 +78,15 @@ const copy = {
     soundOn: "Sound on", soundOff: "Enable call sound",
     fullscreen: "Fullscreen", exitFullscreen: "Exit fullscreen",
     switchLang: "العربية", approx: "Approximate estimate",
+    stateServing: "Being served", stateCalled: "Being called",
+    stateWaiting: "Arrived, waiting", stateUpcoming: "Upcoming",
+    turnNo: (n: string) => `Your turn #${n}`,
+    apptAt: (n: string) => `Appointment ${n}`,
+    estStart: (n: string) => `Est. start ${n}`,
+    aheadOfYou: (n: string) => `${n} ahead of you`,
+    summaryServing: "Serving", summaryCalled: "Called",
+    summaryWaiting: "Waiting", summaryUpcoming: "Coming today",
+    nextTicker: "Next", scanBook: "Scan to book or follow your turn",
   },
 };
 
@@ -86,9 +105,10 @@ function timeLabel(iso: string | null, tz: string, lang: Lang) {
   }
 }
 
-function entryLabel(entry: QueueDisplayEntry) {
-  if (entry.display_name && entry.code) return `${entry.display_name} · ${entry.code}`;
-  return entry.display_name || entry.code || "—";
+function stateLabel(state: QueueDisplayEntry["state"], t: typeof copy.ar) {
+  return state === "serving" ? t.stateServing
+    : state === "called" ? t.stateCalled
+    : state === "waiting" ? t.stateWaiting : t.stateUpcoming;
 }
 
 export default function QueueDisplay({
@@ -227,9 +247,14 @@ export default function QueueDisplay({
         ? payload.salon.name_ar || payload.salon.name_en
         : payload.salon.name_en || payload.salon.name_ar)
     : null;
-  const lanes = (payload?.lanes ?? []).filter(
+  const mode = payload?.settings.display_mode ?? "code";
+  const lanes = sortDisplayLanes(payload?.lanes ?? []).filter(
     (lane) => filter === "all" || String(lane.barber_id ?? "unassigned") === filter,
   );
+  const summary = queueSummary(lanes);
+  const bookingUrl = payload?.salon.slug
+    ? `https://salon.menuun.com/s/${payload.salon.slug}` : null;
+  const bookingQr = bookingUrl ? qrSvgDataUrl(bookingUrl, { size: 240 }) : "";
   const serving = lanes.flatMap((lane) =>
     lane.entries.filter((e) => e.state === "serving")
       .map((e) => ({ entry: e, lane })));
@@ -348,6 +373,23 @@ export default function QueueDisplay({
             </nav>
           )}
 
+
+          {hasAny && (
+            <section className={styles.summaryStrip} aria-label={t.board}>
+              <span className={styles.summaryItem}>
+                <strong>{num(summary.serving.length, lang)}</strong> {t.summaryServing}
+              </span>
+              <span className={`${styles.summaryItem} ${styles.summaryCalled}`}>
+                <strong>{num(summary.called.length, lang)}</strong> {t.summaryCalled}
+              </span>
+              <span className={styles.summaryItem}>
+                <strong>{num(summary.waitingCount, lang)}</strong> {t.summaryWaiting}
+              </span>
+              <span className={styles.summaryItem}>
+                <strong>{num(summary.upcomingCount, lang)}</strong> {t.summaryUpcoming}
+              </span>
+            </section>
+          )}
           {!hasAny && (
             <section className={styles.centerState} role="status">
               <p className={styles.centerTitle}>{t.empty}</p>
@@ -363,7 +405,7 @@ export default function QueueDisplay({
                     flashKeys.has(String(entry.entry_key)) ? styles.flash : ""}`}
                   aria-live="polite">
                   <p className={styles.heroLabel}>{t.nextCalled}</p>
-                  <p className={styles.heroCode}>{entryLabel(entry)}</p>
+                  <p className={styles.heroCode}>{displayLabel(entry, mode)}</p>
                   <p className={styles.heroMeta}>
                     {[
                       (lang === "ar" ? lane.barber_name : lane.barber_name_en || lane.barber_name),
@@ -378,7 +420,7 @@ export default function QueueDisplay({
                 <article key={String(entry.entry_key)}
                   className={`${styles.heroCard} ${styles.heroServing}`}>
                   <p className={styles.heroLabel}>{t.nowServing}</p>
-                  <p className={styles.heroCode}>{entryLabel(entry)}</p>
+                  <p className={styles.heroCode}>{displayLabel(entry, mode)}</p>
                   <p className={styles.heroMeta}>
                     {[
                       (lang === "ar" ? lane.barber_name : lane.barber_name_en || lane.barber_name),
@@ -394,93 +436,103 @@ export default function QueueDisplay({
 
           <section className={styles.lanes}>
             {lanes.map((lane) => {
-              const waiting = lane.entries.filter((e) => e.state === "waiting");
-              const upcoming = lane.entries.filter((e) => e.state === "upcoming");
-              if (waiting.length === 0 && upcoming.length === 0) return null;
+              const entries = lane.entries.filter(
+                (e) => e.state === "waiting" || e.state === "upcoming");
+              if (entries.length === 0) return null;
               const laneName = (lang === "ar"
                 ? lane.barber_name || lane.barber_name_en
                 : lane.barber_name_en || lane.barber_name) || t.unassigned;
+              const laneWaiting = entries.filter((e) => e.state === "waiting").length;
               return (
                 <div key={String(lane.barber_id ?? "unassigned")}
                   className={styles.lane}>
-                  <h2 className={styles.laneTitle}>{laneName}</h2>
-                  {waiting.length > 0 && (
-                    <>
-                      <h3 className={styles.laneSub}>{t.waiting}</h3>
-                      <ol className={styles.entryList}>
-                        {waiting.map((entry) => (
-                          <li key={String(entry.entry_key)}
-                            className={styles.entryRow}>
-                            <span className={styles.position}>
-                              {entry.position !== null
-                                ? num(entry.position, lang) : "·"}
+                  <div className={styles.laneHead}>
+                    <h2 className={styles.laneTitle}>{laneName}</h2>
+                    <span className={styles.laneCount}>
+                      {num(entries.length, lang)} {lang === "ar" ? "في الدور" : "in queue"} · {num(laneWaiting, lang)} {t.summaryWaiting}
+                    </span>
+                  </div>
+                  <ol className={styles.entryList}>
+                    {entries.map((entry) => (
+                      <li key={String(entry.entry_key)}
+                        className={`${styles.entryRow} ${
+                          entry.state === "waiting"
+                            ? styles.entryWaiting : styles.entryUpcoming}`}>
+                        <span className={styles.position} aria-label={
+                          entry.position !== null
+                            ? t.turnNo(num(entry.position, lang)) : undefined}>
+                          {entry.position !== null
+                            ? num(entry.position, lang) : "·"}
+                        </span>
+                        <span className={styles.entryMain}>
+                          <span className={styles.entryCode}>
+                            {displayLabel(entry, mode)}
+                            <span className={`${styles.statePill} ${
+                              entry.state === "waiting"
+                                ? styles.pillWaiting : styles.pillUpcoming}`}>
+                              {stateLabel(entry.state, t)}
                             </span>
-                            <span className={styles.entryMain}>
-                              <span className={styles.entryCode}>
-                                {entryLabel(entry)}
-                              </span>
-                              <span className={styles.entryMeta}>
-                                {[
-                                  (lang === "ar"
-                                    ? entry.service_names_ar
-                                    : entry.service_names_en).join(" + "),
-                                  entry.party_size > 1
-                                    ? t.group(num(entry.party_size, lang)) : null,
-                                ].filter(Boolean).join(" · ")}
-                              </span>
-                            </span>
-                            <span className={styles.entryWait}>
-                              {entry.position_ahead === 0
+                          </span>
+                          <span className={styles.entryMeta}>
+                            {[
+                              (lang === "ar"
+                                ? entry.service_names_ar
+                                : entry.service_names_en).join(" + "),
+                              entry.party_size > 1
+                                ? t.group(num(entry.party_size, lang)) : null,
+                              entry.position !== null
+                                ? t.turnNo(num(entry.position, lang)) : null,
+                            ].filter(Boolean).join(" · ")}
+                          </span>
+                        </span>
+                        <span className={styles.entrySide}>
+                          <span className={styles.entryTime}>
+                            {t.apptAt(timeLabel(entry.starts_at, tz, lang))}
+                          </span>
+                          <span className={styles.entryWait}>
+                            {entry.state === "waiting"
+                              ? entry.position_ahead === 0
                                 ? t.yourTurnSoon
                                 : entry.estimated_wait_minutes !== null
                                   ? t.waitApprox(num(entry.estimated_wait_minutes, lang))
-                                  : ""}
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                    </>
-                  )}
-                  {upcoming.length > 0 && (
-                    <>
-                      <h3 className={styles.laneSub}>{t.upcoming}</h3>
-                      <ol className={styles.entryList}>
-                        {upcoming.map((entry) => (
-                          <li key={String(entry.entry_key)}
-                            className={`${styles.entryRow} ${styles.entryUpcoming}`}>
-                            <span className={styles.position}>
-                              {entry.position !== null
-                                ? num(entry.position, lang) : "·"}
-                            </span>
-                            <span className={styles.entryMain}>
-                              <span className={styles.entryCode}>
-                                {entryLabel(entry)}
-                              </span>
-                              <span className={styles.entryMeta}>
-                                {[
-                                  (lang === "ar"
-                                    ? entry.service_names_ar
-                                    : entry.service_names_en).join(" + "),
-                                  entry.party_size > 1
-                                    ? t.group(num(entry.party_size, lang)) : null,
-                                ].filter(Boolean).join(" · ")}
-                              </span>
-                            </span>
-                            <span className={styles.entryTime}>
-                              {timeLabel(entry.starts_at, tz, lang)}
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                    </>
-                  )}
+                                  : ""
+                              : entry.estimated_start_at
+                                ? t.estStart(timeLabel(entry.estimated_start_at, tz, lang))
+                                : ""}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               );
             })}
           </section>
           <footer className={styles.footer}>
-            <span>{t.approx}</span>
-            <span dir="ltr">Menuun</span>
+            {summary.next ? (
+              <p className={styles.ticker} aria-live="polite">
+                <span className={styles.tickerLabel}>{t.nextTicker}</span>
+                <strong>{displayLabel(summary.next.entry, mode)}</strong>
+                <span>
+                  {[
+                    (lang === "ar"
+                      ? summary.next.lane.barber_name
+                      : summary.next.lane.barber_name_en || summary.next.lane.barber_name),
+                    summary.next.entry.position !== null
+                      ? t.turnNo(num(summary.next.entry.position, lang)) : null,
+                    t.apptAt(timeLabel(summary.next.entry.starts_at, tz, lang)),
+                  ].filter(Boolean).join(" · ")}
+                </span>
+              </p>
+            ) : <span>{t.approx}</span>}
+            {bookingQr ? (
+              <span className={styles.qrBox}>
+                {/* Locally generated QR to the salon booking page. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className={styles.qr} src={bookingQr} alt="" />
+                <span>{t.scanBook}</span>
+              </span>
+            ) : <span dir="ltr">Menuun</span>}
           </footer>
         </>
       )}

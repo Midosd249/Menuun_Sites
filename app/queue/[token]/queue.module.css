@@ -235,3 +235,87 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* --- Queue board v2 (2027-01-01): contrast + hierarchy --- */
+/* globals.css paints h1-h4 in dark ink; on this dark board every
+   heading must be explicitly light (salon + specialist names were
+   dark-on-dark in Ahmed's screenshot). */
+.screen h1, .screen h2, .screen h3 { color: #f7f7f2; }
+.salonName { color: #ffffff; text-shadow: 0 2px 18px rgba(0,0,0,.35); }
+.laneTitle { color: #ffffff; }
+.clock { color: #ffffff; }
+.logo { object-fit: cover; }
+
+.summaryStrip {
+  display: flex; flex-wrap: wrap; gap: 10px;
+}
+.summaryItem {
+  display: inline-flex; align-items: baseline; gap: 8px;
+  padding: 10px 18px; border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,255,255,.18);
+  font-size: clamp(15px, 1.7vw, 21px); font-weight: 700;
+}
+.summaryItem strong {
+  font-size: clamp(22px, 2.6vw, 34px); font-weight: 900;
+  color: var(--q-accent); font-variant-numeric: tabular-nums;
+}
+.summaryCalled { border-color: var(--q-accent); }
+.summaryCalled strong { color: #ffffff; }
+
+.laneHead {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.laneHead .laneTitle { margin: 0; }
+.laneCount { font-weight: 800; color: var(--q-accent); font-size: clamp(14px,1.5vw,19px); }
+
+.entryWaiting { border-inline-start: 5px solid #ffb020; }
+.entryUpcoming { border-inline-start: 5px solid rgba(255,255,255,.25); opacity: 1; }
+.entryCode { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.statePill {
+  font-size: clamp(12px, 1.3vw, 16px); font-weight: 800;
+  padding: 3px 12px; border-radius: 999px; line-height: 1.6;
+}
+.pillWaiting { background: #ffb020; color: #241a00; }
+.pillUpcoming { background: rgba(255,255,255,.16); color: #f7f7f2; }
+.entrySide { flex: 0 0 auto; display: grid; gap: 2px; text-align: end; }
+.entrySide .entryTime { color: #ffffff; }
+.entrySide .entryWait { font-size: clamp(13px,1.4vw,18px); opacity: .92; }
+.position { background: var(--q-accent); color: #171815; border-color: var(--q-accent); }
+.entryUpcoming .position { background: rgba(255,255,255,.14); color: #f7f7f2; }
+
+.footer { align-items: center; gap: 16px; opacity: 1; }
+.ticker {
+  margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 20px; border-radius: 16px;
+  background: color-mix(in srgb, var(--q-accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--q-accent) 55%, transparent);
+  font-size: clamp(16px, 2vw, 24px); font-weight: 700;
+  animation: queueTickerPulse 2.4s ease-in-out infinite;
+}
+.ticker strong { font-size: clamp(22px, 2.8vw, 36px); font-weight: 900; }
+.tickerLabel {
+  background: var(--q-accent); color: #171815; font-weight: 900;
+  padding: 2px 14px; border-radius: 999px;
+}
+@keyframes queueTickerPulse {
+  0%,100% { filter: brightness(1); }
+  50% { filter: brightness(1.14); }
+}
+.qrBox {
+  display: inline-flex; align-items: center; gap: 12px;
+  font-weight: 700; font-size: clamp(13px,1.4vw,17px); text-align: start;
+}
+.qr {
+  width: clamp(64px, 7vw, 96px); height: clamp(64px, 7vw, 96px);
+  border-radius: 12px; background: #fff; padding: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker { animation: none; }
+}
+@media (max-width: 640px) {
+  .entrySide { text-align: end; }
+  .footer { flex-direction: column; align-items: stretch; }
+  .qrBox { justify-content: center; }
+}

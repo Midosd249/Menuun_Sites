@@ -480,3 +480,58 @@ test("queue display end-to-end (PGlite)", async (t) => {
   assert.equal(cleared.arrived_at, null);
   assert.equal(cleared.called_at, null);
 });
+
+test("queue display modes: server display_name survives, label honours mode", async () => {
+  const q = await import("../lib/queue-display.mjs");
+  // Exact shape private.get_queue_display returns (display_name, no
+  // customer_name): the 2027-01-01 defect dropped it in sanitizing.
+  const serverEntry = {
+    entry_key: "e9", code: "F3FD", display_name: "أحمد",
+    state: "upcoming", position: 1, position_ahead: 0, party_size: 1,
+    service_names_ar: ["باقة العريس"], specialist_names: ["خالد"],
+    starts_at: "2027-01-01T17:30:00Z", estimated_wait_minutes: 90,
+  };
+  for (const mode of q.DISPLAY_MODES) {
+    const payload = q.sanitizeQueueDisplayPayload({
+      ok: true, settings: { display_mode: mode },
+      salon: { name_ar: "أتيليه 09", slug: "atelier-09" },
+      lanes: [{ barber_id: "b1", barber_name: "خالد", entries: [serverEntry] }],
+    });
+    const out = payload.lanes[0].entries[0];
+    if (mode === "code") {
+      assert.equal(out.display_name, null, "code mode hides name");
+      assert.equal(q.displayLabel(out, mode), "F3FD");
+    } else {
+      assert.equal(out.display_name, "أحمد", `${mode}: name preserved`);
+    }
+    if (mode === "first_name") assert.equal(q.displayLabel(out, mode), "أحمد");
+    if (mode === "code_first_name") {
+      assert.equal(q.displayLabel(out, mode), "أحمد · F3FD");
+    }
+  }
+  // Full name in display_name is still cut to first name; missing name
+  // falls back to code, never blank.
+  assert.equal(q.displayLabel(
+    { display_name: "أحمد محمد علي", code: "F3FD" }, "code_first_name"),
+    "أحمد · F3FD");
+  assert.equal(q.displayLabel({ display_name: null, code: "F3FD" }, "first_name"), "F3FD");
+});
+
+test("queue board order: lanes by earliest turn, summary counts + next", async () => {
+  const q = await import("../lib/queue-display.mjs");
+  const lanes = q.sortDisplayLanes([
+    { barber_id: "k", barber_name: "خالد", entries: [
+      { entry_key: "k1", state: "upcoming", position: 1, starts_at: "2027-01-01T17:30:00Z" },
+    ] },
+    { barber_id: "s", barber_name: "سمير", entries: [
+      { entry_key: "s2", state: "upcoming", position: 2, starts_at: "2027-01-01T16:00:00Z" },
+      { entry_key: "s1", state: "waiting", position: 1, starts_at: "2027-01-01T15:30:00Z" },
+    ] },
+  ]);
+  assert.equal(lanes[0].barber_name, "سمير", "earlier lane first, not alphabetical");
+  assert.deepEqual(lanes[0].entries.map((e) => e.entry_key), ["s1", "s2"]);
+  const summary = q.queueSummary(lanes);
+  assert.equal(summary.waitingCount, 1);
+  assert.equal(summary.upcomingCount, 2);
+  assert.equal(summary.next.entry.entry_key, "s1");
+});

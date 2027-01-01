@@ -119,3 +119,18 @@ export function isMissingQueueBackend(
 ): boolean;
 export const QUEUE_ERROR_MESSAGES: Record<string, { ar: string; en: string }>;
 export function queueErrorMessage(error: unknown, locale?: "ar" | "en"): string;
+export function displayLabel(
+  entry?: Partial<QueueDisplayEntry> & Record<string, unknown>,
+  mode?: QueueDisplayMode,
+): string;
+export function sortDisplayLanes(
+  lanes?: QueueDisplayLane[],
+): QueueDisplayLane[];
+export function queueSummary(lanes?: QueueDisplayLane[]): {
+  serving: Array<{ entry: QueueDisplayEntry; lane: QueueDisplayLane }>;
+  called: Array<{ entry: QueueDisplayEntry; lane: QueueDisplayLane }>;
+  waitingCount: number;
+  upcomingCount: number;
+  total: number;
+  next: { entry: QueueDisplayEntry; lane: QueueDisplayLane } | null;
+};
