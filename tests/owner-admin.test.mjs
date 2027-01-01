@@ -53,3 +53,50 @@ test("migration: admin-only RPCs, support limits, no client password path", () =
   assert.ok(!/password/i.test(sql.replace(/--.*$/gm, "")));
   assert.ok(sql.includes("kphypflbkbcvgcaupxxm"));
 });
+
+import { customersCsv, paymentsCsv, attentionReason } from "../lib/owner-admin.mjs";
+
+test("completion: CSV export + attention reasons", () => {
+  const csv = customersCsv([{ name: "سارة", email: "s@x.sa", stage: "confirmed", note: 'قال "نعم", شكراً' }]);
+  assert.ok(csv.includes("المرحلة"));
+  assert.ok(csv.includes('"قال ""نعم"", شكراً"'));
+  assert.ok(paymentsCsv([{ invoice_number: "INV-1", amount_sar: 119 }]).includes("INV-1"));
+  assert.equal(attentionReason({ stage: "confirmed" }, NOW), "incomplete");
+  assert.equal(attentionReason({ stage: "stale" }, NOW), "stale");
+  assert.equal(attentionReason({ stage: "published", trial_ends_at: daysAgo(-2) }, NOW), "trial_ending");
+  assert.equal(attentionReason({ stage: "paid" }, NOW), null);
+  const sql = readFileSync(new URL("../supabase/migrations/20270114090000_owner_admin_complete.sql", import.meta.url), "utf8");
+  for (const k of ["trial_ending", "trial_expired", "bookings_30d", "reviews_count", "admin_push_devices"]) {
+    assert.ok(sql.includes(k), k);
+  }
+  assert.ok(sql.includes("kphypflbkbcvgcaupxxm"));
+});
+
+import { isValidRequiredPhone } from "../lib/auth/email-confirm.mjs";
+
+test("fix: named-arg wrappers, 48h support, published pages, required phone", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20270115090000_owner_admin_fix.sql", import.meta.url), "utf8");
+  // The bug: unnamed wrapper args + named client calls = PostgREST 404.
+  assert.ok(sql.includes("public.request_support(\n  p_salon_id uuid, p_level text"));
+  assert.ok(sql.includes("p_hours integer"));
+  assert.ok(sql.includes("p_hours not in (24, 48, 168)"));
+  assert.ok(sql.includes("admin_published_pages"));
+  assert.ok(sql.includes("template_key"));
+  assert.ok(sql.includes("notify pgrst, 'reload schema'"));
+  assert.ok(sql.includes("kphypflbkbcvgcaupxxm"));
+  const btn = readFileSync(new URL("../app/owner/support-button.tsx", import.meta.url), "utf8");
+  assert.ok(btn.includes('value={48}'));
+  const cc = readFileSync(new URL("../app/admin/command-center.tsx", import.meta.url), "utf8");
+  assert.ok(cc.includes("admin_published_pages"));
+  assert.ok(cc.includes("صفحات العملاء"));
+  const signup = readFileSync(new URL("../app/signup/signup-form.tsx", import.meta.url), "utf8");
+  assert.ok(signup.includes("isValidRequiredPhone"));
+  assert.ok(!signup.includes("اختياري الآن"));
+  assert.equal(isValidRequiredPhone(""), false);
+  assert.equal(isValidRequiredPhone("0501234567"), true);
+  assert.equal(isValidRequiredPhone("+966501234567"), true);
+  assert.equal(isValidRequiredPhone("966501234567"), true);
+  assert.equal(isValidRequiredPhone("+201012345678"), true);
+  assert.equal(isValidRequiredPhone("12345"), false);
+  assert.equal(isValidRequiredPhone("050123"), false);
+});

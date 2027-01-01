@@ -33,6 +33,7 @@ import {
 import { subscriptionErrorMessage } from "@/lib/plans.mjs";
 import styles from "./admin.module.css";
 import CommandCenter from "./command-center";
+import { paymentsCsv } from "@/lib/owner-admin.mjs";
 
 type Lang = "ar" | "en";
 export type AdminSalonRow = {
@@ -429,6 +430,17 @@ export default function AdminPanel() {
               </button>
               <button type="button" className={styles.ghost} disabled={busy} onClick={() => void runAction(() => loadDetail(rowId(selected)))}>
                 {ar ? "تحديث سجل الدفعات والأحداث" : "Refresh payments & events"}
+              </button>
+              <button type="button" className={styles.ghost} disabled={!payments?.length}
+                onClick={() => {
+                  const blob = new Blob(["\ufeff" + paymentsCsv(payments || [], ar)],
+                    { type: "text/csv;charset=utf-8" });
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(blob);
+                  a.download = `menuun-payments-${selected.slug}.csv`; a.click();
+                  URL.revokeObjectURL(a.href);
+                }}>
+                {ar ? "تصدير دفعات هذا الصالون CSV" : "Export payments CSV"}
               </button>
             </div>
             <div style={{ marginTop: 20 }}>

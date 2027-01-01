@@ -6,3 +6,6 @@ export function whatsappOutreach(args: { phone?: string | null; name?: string | 
 export function salonHealth(facts: Record<string, unknown>, now?: number): { level: string; idleDays: number | null; reasons: string[] };
 export function maskPhone(phone?: string | null): string;
 export function supportGrantState(grant: Record<string, unknown> | null, now?: number): string;
+export declare function customersCsv(rows: any[], ar?: boolean): string;
+export declare function paymentsCsv(rows: any[], ar?: boolean): string;
+export declare function attentionReason(c: any, now?: number): string | null;

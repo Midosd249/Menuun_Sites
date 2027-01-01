@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Check, ChevronLeft, ChevronRight, Plus, Rocket, Trash2 } from "lucide-react";
 import { isReservedSlug, MAX_SALONS_PER_ACCOUNT } from "@/lib/reserved-slugs.mjs";
+import { isValidRequiredPhone, normalizePhone } from "@/lib/auth/email-confirm.mjs";
 import {
   LEGACY_DRAFT_KEY, RPC, TRIAL_DAYS, draftStorageKey, parseStoredDraft,
   serializeDraft, slugSuggestion, starterServices, subscriptionState, trialEndDate,
@@ -30,7 +31,7 @@ type DraftService = { name_ar: string; name_en: string; price_sar: number; durat
 type Draft = {
   step: number; type: SalonType; nameAr: string; nameEn: string; slug: string;
   services: DraftService[]; opens: string; closes: string; closedDays: number[];
-  template: string; publish: boolean; consent: boolean; specialist: string;
+  template: string; publish: boolean; consent: boolean; specialist: string; phone: string;
 };
 
 const TEMPLATES = [
@@ -52,7 +53,7 @@ function defaultDraft(): Draft {
     step: 0, type: "men", nameAr: "", nameEn: "", slug: "",
     services: starterServices("men").map((s) => ({ ...s, include: true })),
     opens: "10:00", closes: "22:00", closedDays: [5],
-    template: "rose", publish: true, consent: false, specialist: "",
+    template: "rose", publish: true, consent: false, specialist: "", phone: "",
   };
 }
 
@@ -77,6 +78,8 @@ export default function ActivationWizard({ db, lang, onCreated, initialDraft }: 
         // device; never restore it.
         localStorage.removeItem(LEGACY_DRAFT_KEY);
         const { data: { user } } = await db.auth.getUser();
+        const accountPhone = String(user?.user_metadata?.phone ?? "");
+        if (accountPhone && !touchedRef.current) setDraft((d) => d.phone ? d : { ...d, phone: accountPhone });
         const key = draftStorageKey(user?.id);
         if (!live || !key) return;
         const restoredDraft = parseStoredDraft(localStorage.getItem(key));
@@ -130,6 +133,7 @@ export default function ActivationWizard({ db, lang, onCreated, initialDraft }: 
       if (draft.nameAr.trim().length < 2) return ar ? "اكتب اسم الصالون بالعربية (حرفان على الأقل)." : "Enter the Arabic salon name (at least 2 characters).";
       if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(draft.slug)) return ar ? "الرابط المختصر أحرف إنجليزية صغيرة وأرقام وشرطات فقط." : "The slug may only use lowercase letters, numbers and hyphens.";
       if (isReservedSlug(draft.slug)) return ar ? "هذا الرابط محجوز للمنصة، اختر رابطاً آخر." : "That slug is reserved by the platform. Choose another.";
+      if (!isValidRequiredPhone(draft.phone)) return ar ? "رقم الجوال مطلوب للتواصل معك. أدخله بصيغة صحيحة مثل 05xxxxxxxx أو +9665xxxxxxxx." : "A mobile number is required so we can contact you. Use 05xxxxxxxx or +9665xxxxxxxx.";
     }
     if (step === 2) {
       const included = draft.services.filter((s) => s.include);
@@ -190,7 +194,9 @@ export default function ActivationWizard({ db, lang, onCreated, initialDraft }: 
       const id = String(salonId);
       // Everything below is best-effort setup on the salon that now exists:
       // a partial failure warns honestly instead of pretending or rolling back.
-      const tpl = await db.from("salons").update({ template_key: draft.template }).eq("id", id).select("id").maybeSingle();
+      const phone = normalizePhone(draft.phone);
+      await db.auth.updateUser({ data: { phone } }).catch(() => {});
+      const tpl = await db.from("salons").update({ template_key: draft.template, whatsapp: phone, phone }).eq("id", id).select("id").maybeSingle();
       if (tpl.error || !tpl.data) warnings.push(ar ? "تعذر حفظ القالب المختار — اختره من إعدادات المظهر." : "The chosen template could not be saved — pick it in Appearance settings.");
       const svc = await db.from("services").insert(
         draft.services.filter((s) => s.include).map((s, i) => ({
@@ -312,6 +318,10 @@ export default function ActivationWizard({ db, lang, onCreated, initialDraft }: 
                 const nameEn = e.target.value;
                 set({ nameEn, slug: draft.slug && draft.slug !== slugSuggestion(draft.nameEn) ? draft.slug : slugSuggestion(nameEn) });
               }} placeholder="Elite Salon" />
+            </label>
+            <label className={styles.field}>{ar ? "رقم جوالك للتواصل *" : "Your mobile for contact *"}
+              <input type="tel" autoComplete="tel" inputMode="tel" required dir="ltr" value={draft.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="05xxxxxxxx" />
+              <span className={styles.hint}>{ar ? "مطلوب حتى نستطيع التواصل معك عند التفعيل والدعم." : "Required so we can contact you for activation and support."}</span>
             </label>
             <label className={styles.field}>{ar ? "رابط صفحتك *" : "Your page link *"}
               <input value={draft.slug} dir="ltr" pattern="[a-z0-9][a-z0-9-]{0,62}" onChange={(e) => set({ slug: e.target.value.trim().toLowerCase() })} placeholder="elite-salon" />
