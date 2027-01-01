@@ -38,6 +38,8 @@ import FeaturedServicesBar, { useFeaturedServices } from "./featured-services";
 import { useOwnerLocale } from "./locale-context";
 import NewBookingAlerts from "./new-booking-alerts";
 import SubscriptionPanel, { SubscriptionBanner } from "./subscription-panel";
+import SupportButton from "./support-button";
+import { maskPhone } from "@/lib/owner-admin.mjs";
 
 // Heavy tab/section components load on first use, not in the studio's
 // First Load JS: the default overview paints with only the shell,
@@ -412,14 +414,15 @@ export default function OwnerPage() {
 
   const role = salon?.role;
   const allowedTabs = useMemo(() => allowedTabsFor(role), [role]);
-  const canEdit = safeBool(canEditContent, role, role === "owner" || role === "manager");
-  const canRevenue = safeBool(canViewRevenue, role, role === "owner" || role === "manager");
+  const supportMode = role === "support_edit" || role === "support_view";
+  const canEdit = role === "support_edit" || (!supportMode && safeBool(canEditContent, role, role === "owner" || role === "manager"));
+  const canRevenue = role === "support_edit" || (!supportMode && safeBool(canViewRevenue, role, role === "owner" || role === "manager"));
   const canTeam = safeBool(canManageTeam, role, role === "owner");
-  const canPay = role !== "specialist" && safeBool(canRecordPayment, role, role !== "specialist");
+  const canPay = !supportMode && role !== "specialist" && safeBool(canRecordPayment, role, role !== "specialist");
   // Batch 4: reminders + policies are front-desk surfaces. A
   // specialist never sees them (the RPCs reject specialist too —
   // this gate keeps the UI honest instead of erroring after tap).
-  const canFrontDesk = role === "owner" || role === "manager" || role === "receptionist";
+  const canFrontDesk = supportMode || role === "owner" || role === "manager" || role === "receptionist";
   const roleRef = useRef<string | undefined>(undefined);
   roleRef.current = role;
   const featured = useFeaturedServices(db, salon?.id || null);
@@ -564,6 +567,26 @@ export default function OwnerPage() {
     // Every active role enters the studio; visibleTabs decides what each
     // role sees. (Previously only owner/manager memberships were kept.)
     const memberships = (m || []) as { salon_id: string; role: string }[];
+    // Support mode: a platform admin with a live client-granted permit
+    // enters that salon under their own identity (manager-level for
+    // edit grants, read-only receptionist view for view grants; the
+    // database enforces both). ?support=<salon_id> selects it.
+    let supportSalonId: string | null = null;
+    try {
+      const { data: grants } = await client.rpc("my_support_salons");
+      if (Array.isArray(grants)) {
+        for (const g of grants as { salon_id: string; level: string }[]) {
+          if (!memberships.some((x) => x.salon_id === g.salon_id)) {
+            memberships.push({ salon_id: g.salon_id,
+              role: g.level === "edit" ? "support_edit" : "support_view" });
+          }
+        }
+        const wanted = new URLSearchParams(window.location.search).get("support");
+        if (wanted && memberships.some((x) => x.salon_id === wanted)) {
+          supportSalonId = wanted;
+        }
+      }
+    } catch { /* support backend not migrated yet */ }
     setHasMembership(memberships.length > 0);
     const ids = [...new Set(memberships.map((x) => x.salon_id))];
     if (!ids.length) {
@@ -587,7 +610,7 @@ export default function OwnerPage() {
     setSalons(list);
     let persisted: string | null = null;
     try { persisted = sessionStorage.getItem("menuun-owner-selected-salon"); } catch { /* ignore */ }
-    const preferred = chosen?.id || selectedSalonIdRef.current || persisted;
+    const preferred = chosen?.id || supportSalonId || selectedSalonIdRef.current || persisted;
     const active = list.find((x) => x.id === preferred) || list[0] || null;
     selectedSalonIdRef.current = active?.id || null;
     try { if (active) sessionStorage.setItem("menuun-owner-selected-salon", active.id); } catch { /* ignore */ }
@@ -657,7 +680,9 @@ export default function OwnerPage() {
     setServices(((sv.data as Service[] | null) || []));
     setBarbers((b.data || []) as Barber[]);
     const appointmentRows = ((appts.data as Appointment[] | null) || []);
-    setAppointments(appointmentRows);
+    setAppointments(active.role?.startsWith("support_")
+      ? appointmentRows.map((a: any) => ({ ...a, customer_phone: a.customer_phone ? maskPhone(a.customer_phone) : a.customer_phone }))
+      : appointmentRows);
     setAppointmentsTruncated(Boolean((appts as any).truncated));
     setBusinessHours((h.data || []) as BusinessHour[]);
     // Non-fatal, separate loads: new columns and payments degrade
@@ -1136,7 +1161,8 @@ export default function OwnerPage() {
                   <AppointmentList rows={todayRows} emptyText={t.todayEmpty} highlightId={nextTodayId} highlightLabel={t.next} {...appointmentListProps} />
                 </section>
 
-                {db && role === "owner" && (
+                {salon && <SupportButton salonId={salon.id} ar={lang === "ar"} isOwner={role === "owner"} supportMode={supportMode} />}
+                {db && role === "owner" && salon && (
                   <SubscriptionBanner db={db} salonId={salon.id} lang={lang}
                     onOpen={() => { setShowSubscription(true); navigate({ tab: "settings", section: null, edit: null, focus: null }); }} />
                 )}

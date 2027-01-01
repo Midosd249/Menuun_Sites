@@ -52,6 +52,7 @@ export default function SignupForm() {
     setBusy(true);
     try {
       const supabase = createSupabaseBrowserClient();
+      fetch("/api/admin/dispatch", { method: "POST" }).catch(() => {});
       const { data, error: signupError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
