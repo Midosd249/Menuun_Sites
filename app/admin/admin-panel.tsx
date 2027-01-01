@@ -32,6 +32,7 @@ import {
 } from "../owner/batch5-contract.mjs";
 import { subscriptionErrorMessage } from "@/lib/plans.mjs";
 import styles from "./admin.module.css";
+import CommandCenter from "./command-center";
 
 type Lang = "ar" | "en";
 export type AdminSalonRow = {
@@ -310,13 +311,7 @@ export default function AdminPanel() {
           </button>
         </header>
 
-        <section className={styles.funnel} aria-label={ar ? "قمع التفعيل" : "Activation funnel"}>
-          <div className={styles.stat}><strong>{funnel.total}</strong><span>{ar ? "صالون مسجّل" : "Registered salons"}</span></div>
-          <div className={styles.stat}><strong>{funnel.unpublished}</strong><span>{ar ? "سجّل ولم ينشر" : "Registered, not published"}</span></div>
-          <div className={styles.stat}><strong>{funnel.incompleteKnown ? funnel.incomplete : "—"}</strong><span>{ar ? "لم يكمل (بلا خدمات/مختصين)" : "Incomplete (no services/specialists)"}</span></div>
-          <div className={`${styles.stat} ${funnel.trialExpired ? styles.alert : ""}`}><strong>{funnel.trialExpired}</strong><span>{ar ? "تجربة/اشتراك منتهٍ" : "Expired trial/subscription"}</span></div>
-          <div className={styles.stat}><strong>{funnel.active}</strong><span>{ar ? "اشتراك فعّال مدفوع" : "Paid active subscriptions"}</span></div>
-        </section>
+        <CommandCenter ar={ar} />
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         {notice && <p className={styles.ok} role="status">{notice}</p>}

@@ -77,7 +77,7 @@ test("studio language toggle persists locale via set_my_locale, silently pre-mig
 test("complete dialog: no payment UI for specialists, payments unproven by default", () => {
   assert.ok(page.includes("useState(false)") && page.includes("const [paymentsAvailable, setPaymentsAvailable] = useState(false);"));
   assert.ok(!page.includes("useState(true);\n  const [businessHours"), "paymentsAvailable must not start true");
-  assert.ok(page.includes('const canPay = role !== "specialist" &&'));
+  assert.ok(page.includes('const canPay = !supportMode && role !== "specialist" &&'));
   assert.ok(page.includes("canPay={canPay}"), "dialog receives canPay");
   const complete = page.slice(page.indexOf('if (dialog.type === "complete")'), page.indexOf('return (\n    <Dialog title={t.paymentTitle}'));
   assert.ok(complete.includes("{canPay && (paymentsAvailable ? ("), "payment fields gated on canPay");

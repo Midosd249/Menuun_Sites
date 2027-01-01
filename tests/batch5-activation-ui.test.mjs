@@ -123,7 +123,7 @@ test("admin panel is fail-closed and invoice makes no ZATCA claim", () => {
   assert.match(admin, /adminActivate|RPC\.adminActivate/);
   assert.match(admin, /p_payment_reference/);
   assert.match(admin, /p_payment_method/);
-  assert.match(admin, /سجّل ولم ينشر/); // activation funnel
+  assert.match(admin, /CommandCenter/); // owner command center replaces the funnel
 });
 
 test("assumed RPC names are the documented contract", () => {
