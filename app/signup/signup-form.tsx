@@ -8,7 +8,7 @@ import {
   buildSignupMetadata,
   classifyAuthError,
   confirmationRedirectUrl,
-  isPlausiblePhone,
+  isValidRequiredPhone,
 } from "@/lib/auth/email-confirm.mjs";
 import ResendConfirmation from "@/app/auth/resend-confirmation";
 
@@ -41,11 +41,11 @@ export default function SignupForm() {
       setError(ar ? "أدخل اسمك الكامل للمتابعة." : "Enter your full name to continue.");
       return;
     }
-    if (!isPlausiblePhone(phone)) {
+    if (!isValidRequiredPhone(phone)) {
       setError(
         ar
-          ? "رقم الجوال غير مكتمل. أدخله بصيغة صحيحة أو اتركه فارغاً الآن."
-          : "That mobile number looks incomplete. Fix it or leave it blank for now.",
+          ? "رقم الجوال مطلوب للتواصل معك. أدخله بصيغة صحيحة مثل 05xxxxxxxx أو +9665xxxxxxxx."
+          : "A mobile number is required so we can contact you. Use a valid format such as 05xxxxxxxx or +9665xxxxxxxx.",
       );
       return;
     }
@@ -159,12 +159,12 @@ export default function SignupForm() {
                 <input type="text" autoComplete="name" required minLength={2} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={ar ? "الاسم الكامل" : "Full name"} style={inputStyle} />
               </label>
               <label style={{ display: "grid", gap: 7, fontSize: 13 }}>
-                {ar ? "رقم الجوال (اختياري الآن)" : "Mobile number (optional for now)"}
-                <input type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xxxxxxxx" style={{ ...inputStyle, direction: "ltr", textAlign: ar ? "right" : "left" }} />
+                {ar ? "رقم الجوال *" : "Mobile number *"}
+                <input type="tel" autoComplete="tel" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xxxxxxxx" style={{ ...inputStyle, direction: "ltr", textAlign: ar ? "right" : "left" }} />
                 <span style={{ color: "#8a8f80", fontSize: 12, lineHeight: 1.7 }}>
                   {ar
-                    ? "يساعدنا على دعمك وتفعيل حسابك لاحقاً، ويمكنك إضافته أو تعديله من داخل حسابك."
-                    : "Helps us support and activate your account later; you can add or change it inside your account."}
+                    ? "مطلوب للتواصل معك عند التفعيل والدعم. لن نشاركه مع أي طرف آخر."
+                    : "Required so we can contact you for activation and support. We never share it."}
                 </span>
               </label>
               <label style={{ display: "grid", gap: 7, fontSize: 13 }}>

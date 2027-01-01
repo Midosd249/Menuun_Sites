@@ -7,10 +7,10 @@
 // above it already verified is_platform_admin() before mounting this.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, MessageCircle, Snowflake, Trash2, LifeBuoy, CalendarPlus, Check } from "lucide-react";
+import { Bell, MessageCircle, Snowflake, Trash2, LifeBuoy, CalendarPlus, Check, Download, Globe, ExternalLink } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
-  STAGES, customerStage, stageLabel, stageNextAction, whatsappOutreach, salonHealth,
+  STAGES, customerStage, stageLabel, stageNextAction, whatsappOutreach, salonHealth, customersCsv, attentionReason,
 } from "@/lib/owner-admin.mjs";
 import styles from "./admin.module.css";
 
@@ -21,26 +21,31 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [support, setSupport] = useState<Customer[]>([]);
+  const [pages, setPages] = useState<Customer[]>([]);
+  const [pagesFilter, setPagesFilter] = useState("published");
   const [stageFilter, setStageFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [noteDraft, setNoteDraft] = useState<Record<string, string>>({});
+  const [alertStatus, setAlertStatus] = useState<{ push: boolean; email: boolean } | null>(null);
 
   const db = useCallback(() => createSupabaseBrowserClient(), []);
 
   const load = useCallback(async () => {
     const client = db();
-    const [ov, cu, sup] = await Promise.all([
+    const [ov, cu, sup, pg] = await Promise.all([
       client.rpc("admin_overview"),
       client.rpc("admin_customers", { p_search: search.trim() || null }),
       client.rpc("admin_support_inbox"),
+      client.rpc("admin_published_pages"),
     ]);
     if (ov.error) throw ov.error;
     setOverview(ov.data as Overview);
     setCustomers(Array.isArray(cu.data) ? cu.data : []);
     setSupport(Array.isArray(sup.data) ? sup.data : []);
+    setPages(Array.isArray(pg.data) ? pg.data : []);
   }, [db, search]);
 
   useEffect(() => {
@@ -54,6 +59,9 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
       load().catch(() => {});
     }, 60000);
     fetch("/api/admin/dispatch", { method: "POST" }).catch(() => {});
+    fetch("/api/admin/dispatch").then((r) => r.json())
+      .then((d) => setAlertStatus({ push: !!d.push_configured, email: !!d.email_configured }))
+      .catch(() => {});
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -63,10 +71,9 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
   })), [customers]);
   const visible = stageFilter === "all"
     ? withStage : withStage.filter((c) => c.stage === stageFilter);
-  const attention = withStage.filter((c) =>
-    ["registered", "confirmed", "salon_created", "stale", "expired"].includes(c.stage)
-    || (c.trial_ends_at && Date.parse(c.trial_ends_at) - Date.now() < 3 * 86400000
-        && Date.parse(c.trial_ends_at) > Date.now()));
+  const attention: Customer[] = withStage
+    .map((c) => ({ ...c, reason: attentionReason(c) }))
+    .filter((c) => c.reason);
 
   async function act(fn: () => Promise<void>, ok: string) {
     if (busy) return;
@@ -143,6 +150,15 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
             </button>
           </div>
         </div>
+        <p className={styles.muted} style={{ marginTop: 10 }}>
+          {ar ? "حالة التنبيهات:" : "Alert status:"}{" "}
+          {ar ? `Push على ${(overview?.admin_push_devices ?? 0)} جهاز` : `Push on ${overview?.admin_push_devices ?? 0} device(s)`}
+          {(overview?.admin_push_devices ?? 0) === 0 && (ar ? " — فعّله من جوالك بالزر أعلاه ليصلك المشترك الجديد فوراً" : " — enable it on your phone above")}
+          {" · "}
+          {alertStatus?.email
+            ? (ar ? "بريد التنبيه مفعّل" : "email alerts on")
+            : (ar ? "بريد التنبيه غير مفعّل بعد (RESEND_API_KEY في Vercel)" : "email alerts off (RESEND_API_KEY in Vercel)")}
+        </p>
         <ul className={styles.events} style={{ listStyle: "none", padding: 0, marginTop: 12 }}>
           {(overview?.events || []).slice(0, 10).map((e: Customer) => (
             <li key={e.id}>
@@ -154,6 +170,8 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
                 salon_frozen: ar ? "جُمّد صالون" : "Salon frozen",
                 salon_deleted: ar ? "حُذف صالون" : "Salon deleted",
                 trial_extended: ar ? "مُددت تجربة" : "Trial extended",
+                trial_ending: ar ? "تجربة تنتهي قريباً" : "Trial ending soon",
+                trial_expired: ar ? "انتهت تجربة" : "Trial expired",
               }[e.kind as string] || e.kind}</strong>
               <span>{e.payload?.salon_name || e.payload?.name || e.payload?.email || ""}</span>
               <span className={styles.muted}>
@@ -197,13 +215,92 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
         </section>
       )}
 
+
+      <section className={styles.card} aria-label={ar ? "الصفحات المنشورة للعملاء" : "Published customer pages"}>
+        <div className={styles.actions} style={{ justifyContent: "space-between" }}>
+          <h2 style={{ margin: 0 }}>
+            <Globe size={18} aria-hidden="true" /> {ar ? "صفحات العملاء" : "Customer pages"}
+            {" "}({pages.filter((x) => x.is_published).length} {ar ? "منشورة" : "published"} / {pages.length})
+          </h2>
+          <select value={pagesFilter} onChange={(e) => setPagesFilter(e.target.value)}
+            aria-label={ar ? "مرشح النشر" : "Publish filter"}
+            style={{ minHeight: 44, borderRadius: 9, border: "1px solid #dfe4da", padding: "0 10px", font: "inherit", fontSize: 13 }}>
+            <option value="published">{ar ? "المنشورة فقط" : "Published only"}</option>
+            <option value="all">{ar ? "كل الصفحات" : "All pages"}</option>
+            <option value="unpublished">{ar ? "غير المنشورة" : "Unpublished"}</option>
+          </select>
+        </div>
+        <div className={styles.tableWrap}>
+          <table className={styles.grid}>
+            <thead><tr>
+              <th>{ar ? "الصفحة" : "Page"}</th>
+              <th>{ar ? "الحالة والقالب" : "Status & template"}</th>
+              <th>{ar ? "آخر تحديث" : "Last updated"}</th>
+              <th>{ar ? "معاينة" : "Preview"}</th>
+            </tr></thead>
+            <tbody>
+              {pages
+                .filter((x) => pagesFilter === "all"
+                  || (pagesFilter === "published" ? x.is_published : !x.is_published))
+                .map((x) => (
+                  <tr key={x.salon_id}>
+                    <td>
+                      <strong>{x.name_ar}</strong>
+                      <div className={styles.muted} dir="ltr">salon.menuun.com/s/{x.slug}</div>
+                      <div className={styles.muted}>
+                        {[x.owner_name, x.owner_email, x.city].filter(Boolean).join(" · ")}
+                      </div>
+                    </td>
+                    <td data-label={ar ? "الحالة" : "Status"}>
+                      <span className={styles.badge}>
+                        {x.is_published ? (ar ? "منشورة" : "Published") : (ar ? "غير منشورة" : "Unpublished")}
+                      </span>
+                      <div className={styles.muted}>
+                        {ar ? "القالب" : "Template"}: {{
+                          rose: ar ? "النصل" : "The Blade",
+                          oasis: ar ? "لؤلؤة" : "Lulua",
+                          atelier: ar ? "المسرح" : "The Stage",
+                          majlis: ar ? "المجلس" : "The Majlis Edit",
+                        }[x.template_key as string] || x.template_key || "—"}
+                        {" · "}{x.services_count} {ar ? "خدمة" : "services"}
+                        {" · "}{x.bookings_count} {ar ? "حجز" : "bookings"}
+                      </div>
+                    </td>
+                    <td data-label={ar ? "آخر تحديث" : "Updated"}>
+                      {x.updated_at ? new Date(x.updated_at).toLocaleString(ar ? "ar-SA" : "en-GB") : "—"}
+                    </td>
+                    <td>
+                      <a className={styles.btn} href={`/s/${x.slug}`} target="_blank" rel="noreferrer">
+                        <ExternalLink size={15} aria-hidden="true" /> {ar ? "فتح الصفحة" : "Open page"}
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              {!pages.length && (
+                <tr><td colSpan={4} className={styles.muted}>
+                  {ar ? "لا صفحات بعد (أو ترحيل الإصلاح لم يُطبق)." : "No pages yet (or fix migration pending)."}
+                </td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section className={styles.card} aria-label={ar ? "العملاء ومراحلهم" : "Customers by stage"}>
         <h2 style={{ marginTop: 0 }}>{ar ? "العملاء — أين كل عميل وفي أي مرحلة؟" : "Customers by stage"}</h2>
         {attention.length > 0 && (
-          <p className={styles.warn}>
-            {ar ? `يحتاج انتباهك: ${attention.length} عميلاً (جديد لم يكمل، راكد، منتهٍ، أو تجربة توشك).`
-              : `Needs attention: ${attention.length} customers.`}
-          </p>
+          <div className={styles.warn}>
+            <strong>{ar ? `يحتاج انتباهك (${attention.length}):` : `Needs attention (${attention.length}):`}</strong>
+            <ul style={{ margin: "8px 0 0", paddingInlineStart: 18, lineHeight: 2 }}>
+              {attention.slice(0, 8).map((c) => (
+                <li key={c.user_id}>
+                  {c.salon_name || c.name || c.email} — {stageLabel(c.stage, ar)}
+                  {c.reason === "trial_ending" && c.trial_ends_at
+                    ? ` (${ar ? "تنتهي" : "ends"} ${new Date(c.trial_ends_at).toLocaleDateString(ar ? "ar-SA" : "en-GB")})` : ""}
+                  {" · "}{stageNextAction(c.stage, ar)}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className={styles.toolbar}>
           <input value={search} onChange={(e) => setSearch(e.target.value)}
@@ -212,6 +309,17 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
           <button type="button" className={styles.btn} disabled={busy}
             onClick={() => void act(load, ar ? "حُدّثت القائمة." : "Refreshed.")}>
             {ar ? "بحث/تحديث" : "Search"}
+          </button>
+          <button type="button" className={styles.ghost} disabled={!visible.length}
+            onClick={() => {
+              const blob = new Blob(["\ufeff" + customersCsv(visible, ar)],
+                { type: "text/csv;charset=utf-8" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = "menuun-customers.csv"; a.click();
+              URL.revokeObjectURL(a.href);
+            }}>
+            <Download size={15} aria-hidden="true" /> {ar ? "تصدير العملاء CSV" : "Export customers CSV"}
           </button>
           <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)}
             aria-label={ar ? "مرشح المرحلة" : "Stage filter"}
@@ -245,6 +353,10 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
                       <strong>{c.salon_name || c.name || c.email}</strong>
                       <div className={styles.muted} dir="ltr">{c.email}</div>
                       {c.slug && <div className={styles.muted} dir="ltr">/s/{c.slug}</div>}
+                      {c.city && <div className={styles.muted}>{c.city}</div>}
+                      {c.phone && <div className={styles.muted} dir="ltr">{c.phone}</div>}
+                      {(c.salons_count ?? 1) > 1 && (
+                        <div className={styles.muted}>{ar ? `لديه ${c.salons_count} صالونات (يُعرض الأول)` : `${c.salons_count} salons (first shown)`}</div>)}
                       <div className={styles.muted}>
                         {ar ? "سجّل" : "joined"} {new Date(c.created_at).toLocaleDateString(ar ? "ar-SA" : "en-GB")}
                         {c.last_contacted_at && ` · ${ar ? "آخر تواصل" : "contacted"} ${new Date(c.last_contacted_at).toLocaleDateString(ar ? "ar-SA" : "en-GB")} (${c.contact_count})`}
@@ -253,10 +365,24 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
                     <td data-label={ar ? "المرحلة" : "Stage"}>
                       <span className={styles.badge}>{stageLabel(c.stage, ar)}</span>
                       <div className={styles.muted}>{stageNextAction(c.stage, ar)}</div>
+                      {c.plan_key && (
+                        <div className={styles.muted}>
+                          {ar ? "الباقة" : "Plan"}: {c.plan_key}
+                          {c.current_period_end ? ` · ${ar ? "حتى" : "until"} ${new Date(c.current_period_end).toLocaleDateString(ar ? "ar-SA" : "en-GB")}` : ""}
+                        </div>)}
                       {c.trial_ends_at && c.stage !== "paid" && (
                         <div className={styles.muted}>
                           {ar ? "التجربة حتى" : "trial until"} {new Date(c.trial_ends_at).toLocaleDateString(ar ? "ar-SA" : "en-GB")}
                         </div>)}
+                      {c.last_activity_at && (
+                        <div className={styles.muted}>
+                          {ar ? "آخر نشاط" : "Last activity"} {new Date(c.last_activity_at).toLocaleDateString(ar ? "ar-SA" : "en-GB")}
+                          {c.last_sign_in_at ? ` · ${ar ? "آخر دخول" : "last sign-in"} ${new Date(c.last_sign_in_at).toLocaleDateString(ar ? "ar-SA" : "en-GB")}` : ""}
+                        </div>)}
+                      {c.frozen && c.frozen_reason && (
+                        <div className={styles.muted}>{ar ? "سبب التجميد" : "Freeze reason"}: {c.frozen_reason}</div>)}
+                      {c.support_active && (
+                        <div className={styles.muted}>{ar ? "تصريح دعم فعّال الآن" : "Support permit active"}</div>)}
                     </td>
                     <td data-label={ar ? "الصحة" : "Health"}>
                       {c.salon_id ? (
@@ -268,6 +394,9 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
                           </span>
                           <div className={styles.muted}>
                             {c.services_count} {ar ? "خدمة" : "services"} · {c.specialists_count} {ar ? "مختص" : "team"} · {c.bookings_count} {ar ? "حجز" : "bookings"}
+                            <br />{ar ? "حجوزات 7/30 يوماً" : "Bookings 7/30d"}: {c.bookings_7d ?? 0}/{c.bookings_30d ?? "—"}
+                            {c.reviews_count != null ? ` · ${c.reviews_count} ${ar ? "تقييم" : "reviews"}` : ""}
+                            {c.is_published ? ` · ${ar ? "منشور" : "published"}` : ` · ${ar ? "غير منشور" : "unpublished"}`}
                           </div>
                         </>
                       ) : <span className={styles.muted}>—</span>}
@@ -294,6 +423,12 @@ export default function CommandCenter({ ar }: { ar: boolean }) {
                                 p_salon_id: c.salon_id, p_days: 7, p_reason: null,
                               }), ar ? "مُددت التجربة 7 أيام." : "Trial extended 7 days.")}>
                               <CalendarPlus size={15} aria-hidden="true" /> {ar ? "تمديد تجربة 7 أيام" : "+7d trial"}
+                            </button>
+                            <button type="button" className={styles.ghost} disabled={busy}
+                              onClick={() => void act(() => rpc("admin_extend_trial", {
+                                p_salon_id: c.salon_id, p_days: 14, p_reason: null,
+                              }), ar ? "مُددت التجربة 14 يوماً." : "Trial extended 14 days.")}>
+                              {ar ? "تمديد 14 يوماً" : "+14d"}
                             </button>
                             {c.frozen ? (
                               <button type="button" className={styles.ghost} disabled={busy}

@@ -20,7 +20,18 @@ const COPY: Record<string, { ar: string; en: string }> = {
   account_created: { ar: "مشترك جديد سجّل في Menuun للصالونات", en: "New Menuun Salons signup" },
   salon_created: { ar: "صالون جديد أُنشئ في Menuun", en: "New salon created on Menuun" },
   support_requested: { ar: "طلب دعم جديد بتصريح مؤقت", en: "New support request" },
+  trial_ending: { ar: "تجربة عميل تنتهي خلال 3 أيام", en: "A customer trial ends within 3 days" },
+  trial_expired: { ar: "انتهت تجربة عميل", en: "A customer trial has expired" },
 };
+
+// Honest alert-channel status for the admin panel (no secrets).
+export async function GET() {
+  return NextResponse.json({
+    ok: true,
+    push_configured: pushConfigured(),
+    email_configured: !!process.env.RESEND_API_KEY?.trim(),
+  }, { headers: { "Cache-Control": "no-store" } });
+}
 
 export async function POST() {
   const secret = process.env.MENUUN_SERVER_SECRET?.trim();

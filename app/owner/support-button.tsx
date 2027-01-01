@@ -22,7 +22,7 @@ export default function SupportButton({
 }) {
   const [open, setOpen] = useState(false);
   const [grant, setGrant] = useState<Grant>(null);
-  const [audit, setAudit] = useState<{ action: string; created_at: string }[]>([]);
+  const [audit, setAudit] = useState<{ action: string; created_at: string; detail_keys?: string[] }[]>([]);
   const [level, setLevel] = useState("edit");
   const [hours, setHours] = useState(24);
   const [topic, setTopic] = useState("setup");
@@ -164,7 +164,9 @@ export default function SupportButton({
                     <h3 style={{ fontSize: 14 }}>{ar ? "سجل الدعم" : "Support log"}</h3>
                     <ul style={{ fontSize: 12, lineHeight: 2, paddingInlineStart: 18 }}>
                       {audit.slice(0, 10).map((a, i) => (
-                        <li key={i}>{a.action} · {new Date(a.created_at).toLocaleString(ar ? "ar-SA" : "en-GB")}</li>
+                        <li key={i}>{a.action}
+                        {a.detail_keys?.length ? ` (${ar ? "تغيّر" : "changed"}: ${a.detail_keys.join("، ")})` : ""}
+                        {" · "}{new Date(a.created_at).toLocaleString(ar ? "ar-SA" : "en-GB")}</li>
                       ))}
                     </ul>
                   </>
@@ -195,6 +197,7 @@ export default function SupportButton({
                   <select value={hours} onChange={(e) => setHours(Number(e.target.value))}
                     style={{ minHeight: 48, borderRadius: 10, border: "1px solid #dfe4da", padding: "0 10px", font: "inherit" }}>
                     <option value={24}>{ar ? "24 ساعة" : "24 hours"}</option>
+                    <option value={48}>{ar ? "48 ساعة" : "48 hours"}</option>
                     <option value={168}>{ar ? "7 أيام" : "7 days"}</option>
                   </select>
                 </label>

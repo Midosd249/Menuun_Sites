@@ -2,6 +2,7 @@ export const RESEND_COOLDOWN_SECONDS: number;
 export function cooldownRemaining(startedAtMs: number, nowMs: number): number;
 export function normalizePhone(value: unknown): string;
 export function isPlausiblePhone(value: unknown): boolean;
+export function isValidRequiredPhone(value: unknown): boolean;
 export function buildSignupMetadata(input?: { fullName?: string; phone?: string }): {
   full_name: string;
   phone?: string;
