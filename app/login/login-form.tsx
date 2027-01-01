@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { classifyAuthError } from "@/lib/auth/email-confirm.mjs";
+import ResendConfirmation from "@/app/auth/resend-confirmation";
 
 type Language = "ar" | "en";
 const copy = {
@@ -12,7 +14,7 @@ const copy = {
     email: "البريد الإلكتروني", password: "كلمة المرور", submit: "تسجيل الدخول",
     busy: "جارٍ تسجيل الدخول…", signup: "إنشاء حساب", forgot: "نسيت كلمة المرور؟",
     toggle: "English", invalid: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-    unconfirmed: "أكد بريدك الإلكتروني من الرسالة التي أرسلناها إليك أولاً.",
+    unconfirmed: "بريدك الإلكتروني لم يُؤكَّد بعد. افتح رابط التأكيد في الرسالة التي أرسلناها إليك، أو اطلب رابطاً جديداً أدناه.",
     throttled: "محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.",
     unavailable: "تعذر تسجيل الدخول الآن. تحقق من الاتصال والإعدادات وحاول مجدداً.",
     auth_unavailable: "خدمة تسجيل الدخول غير مهيأة في هذه البيئة.",
@@ -24,7 +26,7 @@ const copy = {
     email: "Email address", password: "Password", submit: "Sign in",
     busy: "Signing in…", signup: "Create an account", forgot: "Forgot password?",
     toggle: "العربية", invalid: "The email or password is incorrect.",
-    unconfirmed: "Confirm your email using the message we sent you first.",
+    unconfirmed: "Your email isn't confirmed yet. Open the confirmation link we emailed you, or request a new one below.",
     throttled: "Too many attempts. Wait a moment and try again.",
     unavailable: "Sign-in is unavailable. Check your connection and configuration.",
     auth_unavailable: "Authentication is not configured in this environment.",
@@ -52,6 +54,7 @@ export default function LoginForm({ nextPath, initialError = "" }: { nextPath: s
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState(initialError ? messageFor(new Error(initialError), "ar") : "");
   const c = copy[lang];
 
@@ -60,6 +63,7 @@ export default function LoginForm({ nextPath, initialError = "" }: { nextPath: s
     if (busy) return;
     setBusy(true);
     setError("");
+    setUnconfirmed(false);
     try {
       const supabase = createSupabaseBrowserClient();
       const { error: authError } = await supabase.auth.signInWithPassword({
@@ -71,6 +75,7 @@ export default function LoginForm({ nextPath, initialError = "" }: { nextPath: s
       router.refresh();
     } catch (reason) {
       setError(messageFor(reason, lang));
+      setUnconfirmed(classifyAuthError(reason) === "email_not_confirmed");
     } finally {
       setBusy(false);
     }
@@ -93,6 +98,11 @@ export default function LoginForm({ nextPath, initialError = "" }: { nextPath: s
             <input autoComplete="current-password" type="password" required value={password} onChange={e => setPassword(e.target.value)} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #d7d8cf", borderRadius: 10, padding: 12 }} />
           </label>
           {error && <p role="alert" style={{ color: "#a82f25", fontSize: 13, lineHeight: 1.7, margin: 0 }}>{error}</p>}
+          {unconfirmed && (
+            <div style={{ border: "1px solid #e4e2d9", borderRadius: 12, padding: 14, background: "#fbfaf5" }}>
+              <ResendConfirmation key={email.trim()} lang={lang} initialEmail={email.trim()} showEmailField={false} />
+            </div>
+          )}
           <button type="submit" disabled={busy} style={{ border: 0, borderRadius: 10, padding: 13, background: busy ? "#aebd86" : "#d3f36b", color: "#171815", fontWeight: 700, cursor: busy ? "wait" : "pointer" }}>{busy ? c.busy : c.submit}</button>
         </form>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 18, fontSize: 13 }}>
