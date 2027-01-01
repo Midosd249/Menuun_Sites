@@ -63,7 +63,7 @@ const copy = {
     modeHint: "لا يوجد خيار لعرض الاسم الكامل أو رقم الجوال على الشاشة أبداً.",
     showService: "إظهار اسم الخدمة", showSpecialist: "إظهار اسم المختص",
     soundDefault: "تنبيه صوتي عند المناداة (يُفعَّل بضغطة على الشاشة نفسها)",
-    saveSettings: "حفظ الإعدادات", saved: "حُفظت الإعدادات ✓",
+    saveSettings: "حفظ الإعدادات", saved: "حُفظت الإعدادات ✓ تظهر على الشاشة خلال ثوانٍ",
     boardTitle: "دور اليوم",
     callNextAll: "نادِ التالي (الأقدم وصولاً)",
     callNextLane: "نادِ التالي",
@@ -113,7 +113,7 @@ const copy = {
     modeHint: "There is never an option to show a full name or phone number on the screen.",
     showService: "Show service name", showSpecialist: "Show specialist name",
     soundDefault: "Call chime (enabled by one tap on the screen itself)",
-    saveSettings: "Save settings", saved: "Settings saved ✓",
+    saveSettings: "Save settings", saved: "Settings saved ✓ — the screen updates within seconds",
     boardTitle: "Today's queue",
     callNextAll: "Call next (earliest arrived)",
     callNextLane: "Call next",
@@ -252,14 +252,19 @@ export default function QueuePanel({
     await load(true);
   });
 
-  const saveSettings = () => run("settings", async () => {
-    if (!settingsDraft) return;
+  // Settings save immediately on change (2027-01-01: a chosen mode
+  // that was never saved looked broken on the TV). The button stays
+  // as an explicit re-save.
+  const saveSettings = (next?: QueueSettings) => run("settings", async () => {
+    const draft = next ?? settingsDraft;
+    if (!draft) return;
+    setSettingsDraft(draft);
     const { data, error } = await db.rpc("update_queue_display_settings", {
       p_salon_id: salonId,
-      p_display_mode: settingsDraft.display_mode,
-      p_show_service: settingsDraft.show_service,
-      p_show_specialist: settingsDraft.show_specialist,
-      p_sound_default: settingsDraft.sound_default,
+      p_display_mode: draft.display_mode,
+      p_show_service: draft.show_service,
+      p_show_specialist: draft.show_specialist,
+      p_sound_default: draft.sound_default,
     });
     if (error) throw error;
     const saved = (data as { settings?: QueueSettings })?.settings;
@@ -424,7 +429,7 @@ export default function QueuePanel({
               <label key={mode} className={styles.radioLabel}>
                 <input type="radio" name="queue-display-mode" value={mode}
                   checked={settings.display_mode === mode}
-                  onChange={() => setSettingsDraft({ ...settings, display_mode: mode })} />
+                  onChange={() => { void saveSettings({ ...settings, display_mode: mode }); }} />
                 {label}
               </label>
             ))}
@@ -432,17 +437,17 @@ export default function QueuePanel({
           <p className={styles.cardHint}>{t.modeHint}</p>
           <label className={styles.checkLabel}>
             <input type="checkbox" checked={settings.show_service}
-              onChange={(e) => setSettingsDraft({ ...settings, show_service: e.target.checked })} />
+              onChange={(e) => { void saveSettings({ ...settings, show_service: e.target.checked }); }} />
             {t.showService}
           </label>
           <label className={styles.checkLabel}>
             <input type="checkbox" checked={settings.show_specialist}
-              onChange={(e) => setSettingsDraft({ ...settings, show_specialist: e.target.checked })} />
+              onChange={(e) => { void saveSettings({ ...settings, show_specialist: e.target.checked }); }} />
             {t.showSpecialist}
           </label>
           <label className={styles.checkLabel}>
             <input type="checkbox" checked={settings.sound_default}
-              onChange={(e) => setSettingsDraft({ ...settings, sound_default: e.target.checked })} />
+              onChange={(e) => { void saveSettings({ ...settings, sound_default: e.target.checked }); }} />
             {t.soundDefault}
           </label>
           <div className={styles.actions}>
