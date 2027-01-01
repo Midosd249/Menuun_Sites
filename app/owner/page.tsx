@@ -26,7 +26,7 @@ import dynamic from "next/dynamic";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CalendarDays, Check, Clock3, Copy, Eye, Languages, LogOut, MessageCircle,
-  Phone, Plus, QrCode, RefreshCw, Scissors, Settings2, Star, Users, X,
+  Phone, Plus, QrCode, RefreshCw, Scissors, Settings2, ShieldCheck, Star, Users, X,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { requestSalonRevalidate, requestSalonRevalidateVerified } from "@/lib/revalidate-salon-client";
@@ -39,7 +39,7 @@ import { useOwnerLocale } from "./locale-context";
 import NewBookingAlerts from "./new-booking-alerts";
 import SubscriptionPanel, { SubscriptionBanner } from "./subscription-panel";
 import SupportButton from "./support-button";
-import { maskPhone } from "@/lib/owner-admin.mjs";
+import { isPlatformOwnerEmail, maskPhone } from "@/lib/owner-admin.mjs";
 
 // Heavy tab/section components load on first use, not in the studio's
 // First Load JS: the default overview paints with only the shell,
@@ -1041,6 +1041,13 @@ export default function OwnerPage() {
               >
                 {salons.map((s) => <option key={s.id} value={s.id}>{s.name_ar || s.name_en || s.slug}</option>)}
               </select>
+            )}
+            {isPlatformOwnerEmail(email) && (
+              <a className="owner-icon-button owner-admin-link" href="/admin"
+                aria-label={lang === "ar" ? "إدارة المنصة" : "Platform admin"}>
+                <ShieldCheck size={18} aria-hidden="true" />
+                <span>{lang === "ar" ? "إدارة المنصة" : "Platform admin"}</span>
+              </a>
             )}
             <button
               className="owner-icon-button"

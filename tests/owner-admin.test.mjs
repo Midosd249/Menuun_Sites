@@ -100,3 +100,27 @@ test("fix: named-arg wrappers, 48h support, published pages, required phone", ()
   assert.equal(isValidRequiredPhone("12345"), false);
   assert.equal(isValidRequiredPhone("050123"), false);
 });
+
+import { isPlatformOwnerEmail } from "../lib/owner-admin.mjs";
+
+test("mobile overflow fix + platform-admin shortcut only for Ahmed", () => {
+  assert.equal(isPlatformOwnerEmail("ahmed16060080@gmail.com"), true);
+  assert.equal(isPlatformOwnerEmail(" Ahmed16060080@Gmail.com "), true);
+  assert.equal(isPlatformOwnerEmail("midosd2.mm@gmail.com"), false);
+  assert.equal(isPlatformOwnerEmail(""), false);
+  assert.equal(isPlatformOwnerEmail(null), false);
+  const page = readFileSync(new URL("../app/owner/page.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("isPlatformOwnerEmail(email)"));
+  assert.ok(page.includes('href="/admin"'));
+  assert.ok(page.includes("إدارة المنصة"));
+  const adminCss = readFileSync(new URL("../app/admin/admin.module.css", import.meta.url), "utf8");
+  // Stacked label-over-value cells, no squeezed flex columns on mobile.
+  assert.ok(adminCss.includes(".grid td[data-label]{display:block"));
+  assert.ok(!adminCss.includes(".grid td[data-label]{display:flex"));
+  assert.ok(adminCss.includes("overflow-x:clip"));
+  const batch5 = readFileSync(new URL("../app/owner/batch5.module.css", import.meta.url), "utf8");
+  assert.ok(batch5.includes(".btn,.ghost{white-space:normal"));
+  const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.ok(globals.includes(".owner-app{overflow-x:clip"));
+  assert.ok(globals.includes(".owner-admin-link span{display:inline!important"));
+});

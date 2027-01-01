@@ -1578,3 +1578,19 @@ input,select,textarea{font-size:16px}
 
 .appt-check-row{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}
 .appt-check-row input{width:22px;height:22px;flex:0 0 auto}
+
+/* 2027-01-01 Ahmed: studio horizontal overflow + platform-admin shortcut.
+   The shell must never scroll sideways on a phone; panels wrap instead. */
+.owner-app{overflow-x:clip;max-width:100%}
+.owner-main{min-width:0}
+.owner-panel{overflow-wrap:anywhere}
+.owner-admin-link{background:#17382d!important;border-color:#17382d!important;color:#f8faf4!important;font-weight:700}
+.owner-admin-link:hover{background:#1f4a3a!important}
+@media(max-width:760px){
+  /* Keep the admin shortcut labelled on mobile (other icon buttons
+     hide their text); Ahmed asked for one-tap access, not an icon hunt. */
+  .owner-admin-link span{display:inline!important;font-size:12px}
+  .owner-topbar{min-width:0}
+  .owner-topbar>div{min-width:0}
+  .owner-top-actions{min-width:0;max-width:100%}
+}

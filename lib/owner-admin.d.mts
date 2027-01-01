@@ -9,3 +9,5 @@ export function supportGrantState(grant: Record<string, unknown> | null, now?: n
 export declare function customersCsv(rows: any[], ar?: boolean): string;
 export declare function paymentsCsv(rows: any[], ar?: boolean): string;
 export declare function attentionReason(c: any, now?: number): string | null;
+export declare const PLATFORM_OWNER_EMAIL: string;
+export declare function isPlatformOwnerEmail(email?: string | null): boolean;

@@ -1,4 +1,4 @@
-.wrap{display:grid;gap:18px}
+.wrap{display:grid;gap:18px;min-width:0;max-width:100%}
 :global([dir="ltr"]) .wrap{font-family:var(--font-ui-en),Manrope,sans-serif;word-spacing:.14em}
 .progress{display:grid;gap:8px}
 .progressBar{height:8px;border-radius:99px;background:#e7ebdf;overflow:hidden}
@@ -48,6 +48,15 @@
 .muted{color:#697469;font-size:12px;line-height:1.9}
 @media(max-width:760px){
   .choiceGrid,.plans,.grid2{grid-template-columns:minmax(0,1fr)}
+  /* Long nowrap CTA text ("طلب خطة فريق صغير — 119 ر.س/شهر عبر واتساب")
+     pushed the whole studio wider than the phone and clipped the
+     countdown/plans (Ahmed's 2027-01-01 screenshot). */
+  .btn,.ghost{white-space:normal;text-align:center;min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .statusHead{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start}
+  .badge{white-space:normal;max-width:100%}
+  .plan,.choice{min-width:0;overflow-wrap:anywhere}
+  .actions{min-width:0}
+  .actions>*{min-width:0;max-width:100%}
   .serviceRow{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
   .serviceRow .wide{grid-column:2/4}
   .serviceRow .enField{grid-column:2/4}
